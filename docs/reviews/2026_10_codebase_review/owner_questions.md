@@ -649,6 +649,77 @@ the JS competition stats panel computes Euclidean distances regardless of metric
 utility surface computes contours with marching squares. Are any of these acceptable?
 
 **Answer:**
+**Decision: no exceptions; the plotting layers only render (option b).** Every distance,
+indifference curve or other shape that depends on the distance/loss configuration is
+computed by the C++ core and reaches R, Python and JS ready to draw
+(`Design_Document.md:157, 166–170`).
+
+- **Indifference curves and preferred-to regions.** When no `dist_config` is given,
+  `layer_ic` and `layer_preferred_regions` use the core's Euclidean default through
+  `ic_polygon_2d`, as `layer_winset` already does. The local circle code is removed.
+- **Competition stats panel.** R/Python compute the per-frame "Centroid dist." and
+  "Median dist." averages (all competitors, seat holders) with the core, under the trace's
+  own `dist_config`, and put them in the payload. JS only displays them. This covers the 1D
+  panel too, which today uses |Δ| and ignores the weight.
+- **Utility-surface rings.** R/Python get each ring from `level_set_polygon_2d` at the
+  payload's `level_values`. JS draws the rings and clips them to the plot box. Marching
+  squares is removed.
+- **What JS may still compute:** coordinate transforms, clipping to the plot box, zoom/pan,
+  trails, KDE heatmaps from raw voter positions, and measurements of a polygon it was given
+  that don't depend on the metric (winset area by the shoelace formula).
+- **Background.** The rule was added on 2026-03-11 (`cae5cd9`).
+  - The local circle predates it (`69885c0`, 2026-03-08). It was kept "unchanged" as a
+    "fast Euclidean circle path" when non-Euclidean support was added (`ba2bd26`).
+  - The stats panel (`afe15fb`, 2026-03-14) and the marching-squares rings (`3d5d8d2`,
+    2026-04-06) came later. Competition runs already accepted a `dist_cfg` then, so the
+    panel has been wrong for non-Euclidean or weighted runs since it was added.
+  - The rule exists only in the design doc and no `.cursor/rules` file. That is the likely
+    reason later sessions missed it (inference, not checked against session transcripts).
+- **Performance** (review scratchpad, Python binding, macOS arm64, best of 3; R not
+  timed):
+  - Core indifference curves: 5.7 vs 5.3 ms for 1,000 voters, and 57 vs 54 ms for 10,000.
+    They match the local circle to 2×10⁻¹⁶.
+  - Stats distances for 12 competitors × 501 frames × 2 points: 34 ms. A competition run of
+    that size with 5,000 voters takes about 1,000 ms.
+  - Five core level sets: 0.03 ms, against 16 ms for the existing 60×60 grid. For Manhattan
+    and Chebyshev, the core returns the exact 4-corner curve, where marching squares rounds
+    the corners.
+  - No feature depends on computing these in JS: zoom and the overlay toggles don't change
+    the inputs, and the ring levels are fixed in the payload.
+- **For reviewers.** Report any distance, indifference curve, level set, cutline, Voronoi
+  cell, winset or other metric-dependent quantity computed in R, Python or JS instead of the
+  core; any "fast path", "heuristic" or Euclidean special case in plotting code; and any
+  stats or labels shown under a metric other than the run's.
+
+Implies:
+- Add a rules file (e.g. `.cursor/rules/Visualization-Renderers-Only.mdc`,
+  `alwaysApply: true`) stating the rule and the allowed JS computations above, and import
+  it in `socialchoicelab/CLAUDE.md`, so every session loads it.
+- `python/src/socialchoicelab/plots.py:1307–1309, 1366–1368` and
+  `r/R/spatial_voting_canvas.R:261–263, 324–325` should drop the local circle.
+  `plots.py:86` (`_circle_pts`) and R's `.circle_pts` should be removed if nothing else
+  uses them.
+- `animate_competition_canvas` (`plots.py:730`, `r/R/competition_canvas.R:415`) should
+  add per-frame distance stats to the payload, computed with the trace's `dist_config`.
+  `competition_canvas.js:2318–2323` (`stDist`) and `:1955–1973` (1D) should read them
+  instead of computing.
+- `plot_utility_surface` (`plots.py:1655`, `r/R/functions.R:432`) should add ring polygons
+  from `level_set_polygon_2d`. `utility_surface_canvas.js:147–200` should draw them,
+  clipped to the plot box, instead of running marching squares. Check by eye that the rings
+  sit on the surface mesh.
+- `docs/development/visualization_design.md:107–108` ("historical Euclidean circle
+  construction") and `ROADMAP.md:122` ("marching-squares contours") should be updated.
+- **Website:** it serves the library's `competition_canvas.js` (`main.py:43–59`) but builds
+  its own payload (`socialchoicestudiowebsite/backend/app/simulation.py:63`,
+  `_build_canvas_payload`). That builder must add the new stats fields, or the panel will be
+  empty there.
+- Tests (R and Python, identical results):
+  - `layer_ic` / `layer_preferred_regions` without `dist_config` give the same polygons as
+    with an explicit Euclidean config.
+  - The payload stats equal core `calculate_distance` values for a Manhattan and a weighted
+    trace, in 2D and 1D.
+  - Utility-surface rings for Manhattan have exactly 4 corners and equal
+    `level_set_polygon_2d`.
 
 ### Q14. Yolk and Heart in the bindings
 `scs_yolk_2d` and the three Heart functions are in the C API but not bound in Python (and
@@ -656,6 +727,67 @@ not exposed in R). Should they stay unbound until replaced? Should `layer_yolk` 
 takes a user-supplied centre and radius) stay?
 
 **Answer:**
+**Decision: the Yolk stays unbound in R and Python until its solver is replaced, and
+`layer_yolk` is removed until then (option b). The Heart is never bound in its current
+form.**
+
+- **Heart.** Q1 withdraws the Heart and removes the three `scs_heart_*` functions from the
+  C API, so there is nothing to bind.
+- **Yolk binding.** `yolk_2d` is added to R and Python only when all three conditions hold:
+  - the solver is replaced (S02b-002);
+  - Q22 (even number of voters, supermajority) and Q23 (Yolk centre and the uncovered set)
+    are answered;
+  - tests that fail on today's solver pass. They include the triangle (0,0), (4,0), (0,3),
+    whose Yolk is the incircle (r = 1 at (1,1)), and at least one other asymmetric case.
+- **Metric.** The Yolk is Euclidean only. Today `scs_yolk_2d` validates `dist_cfg` and then
+  ignores it. The R and Python bindings must reject a non-Euclidean or unequally weighted
+  config with an end-user error.
+- **`layer_yolk`.** It is removed from R and Python now. It comes back in the same change
+  that binds `yolk_2d`, and it then draws only a Yolk computed by the core, from `voters`
+  or from a `yolk_2d` result. It does not accept a hand-typed centre and radius.
+- **C API and C++ core.** `scs_yolk_2d` and `yolk_2d` stay. Replacing their solver is
+  covered by S02b-002, not by this answer.
+- **Background.**
+  - `yolk_2d` returns the voter centroid for almost every input (S02b-002, P0). For the
+    triangle above it returns r = 1.333 at (1.333, 1). No existing test can catch the error
+    (S04c-001, S04f-001).
+  - `layer_yolk` computes nothing. It draws a circle from a centre and radius the caller
+    types in. The Python notebook uses it to draw an invented circle (70, 58, r = 20) under
+    the title "Yolk (approximate)".
+  - Removing the layer means users cannot draw a Yolk taken from a paper or another tool
+    until the layer returns. That cost is accepted.
+- **For reviewers.** Do not report the missing Yolk or Heart bindings as a parity gap.
+  Report any R or Python binding of `scs_yolk_2d` before the three conditions hold, any
+  binding of a Heart function, any remaining `layer_yolk` code, test, example or doc as "to
+  be removed", and any doc that says R or Python users can compute the Yolk or the Heart.
+
+Implies:
+- Remove `layer_yolk` from `python/src/socialchoicelab/plots.py:69, 1437–1458` and
+  `r/R/spatial_voting_canvas.R:414–443`, along with `r/NAMESPACE:47`,
+  `r/man/layer_yolk.Rd`, `r/_pkgdown.yml:119`, `docs/python/api/plots.md:19` and the link
+  at `spatial_voting_canvas.R:97`.
+- Remove the Yolk drawing, hover, legend and toggle code from both copies of
+  `spatial_voting_canvas.js` (`:33–34, 585–589, 639, 762, 797–800, 902–912, 1189–1197`),
+  keeping the two copies identical.
+- Remove the `"yolk"` theme entries: `palette.py:93, 104, 303`, `plots.py:132, 152–153`,
+  `palette.R:69, 79, 240` and `spatial_voting_canvas.R:38, 58–59`.
+- Remove the unused `SCS_Yolk2d` struct from Python's cdef (`_loader.py:141–145`).
+- Remove or rewrite the Yolk tests in `python/tests/test_plots.py`,
+  `python/tests/test_palette.py`, `r/tests/testthat/test_plots.R` and
+  `r/tests/testthat/test_palette.R`. Keep `python/tests/test_service.py:102–107`, which
+  checks that a Yolk overlay request is rejected.
+- Remove the Yolk cell and the second `layer_yolk` call from
+  `python/notebooks/spatial_voting.ipynb` (lines 395–399 and 424).
+- `README.md:16` lists the yolk and the heart among the concepts the library computes. Drop
+  both until they are available and correct.
+- Update `docs/development/visualization_design.md:21, 54, 147` and the Yolk entries in
+  `docs/architecture/canvas_overlay_schema.md`. Add a `CHANGELOG.md` entry for the removal.
+- `core_2d`, which is bound in R and Python, uses the Yolk centre as its first candidate
+  point (`include/socialchoicelab/geometry/core.h:162`). Recheck `core_2d` when the solver
+  is replaced.
+- When `yolk_2d` is bound: add R and Python tests that give identical results, the
+  known-answer cases above, and the non-Euclidean error.
+- Website: not affected (it doesn't use the Yolk or the Heart).
 
 ---
 

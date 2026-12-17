@@ -13,6 +13,8 @@
 
 ## Next sitting
 
+- [ ] Before any code fixes: make the check on the Mac (`scripts/pre-push.sh`) run for C++ changes too. It has skipped them since 2026-03-09.
+- [ ] Before any code fixes: add a rule to `.cursor/rules/` that code changes are made and tested in a separate copy first, and correct `docs/development/Git_Reference.md`, which says the opposite.
 - [ ] Build-verify `app/Dockerfile`.
 - [ ] Decide: hosting provider for the web app.
 - [ ] Decide: when and how to run the user pilot.
