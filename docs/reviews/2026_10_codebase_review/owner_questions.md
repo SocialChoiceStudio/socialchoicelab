@@ -957,3 +957,174 @@ length is drawn every round, so the move isn't really the same. Should a Hunter 
 gained votes reuse its last step length?
 
 **Answer:**
+
+---
+
+## Raised by Stage 7 (plotting and JS): needed before the fix phase
+
+These came out of the four Stage 7 reports. None blocks Stage 8 or Stage 9. Each lists the
+options the reviewers saw; pick one, or write your own. Questions that two slices asked
+are merged, and each names the findings it came from.
+
+One reviewer question needs no answer from the owner and is left for Stage 8 to check: does
+the website still send the older 2D payload fields (`voronoi_cells`, `winsets`, flat
+`indifference_curves`)? If it does, the unused branches in `competition_canvas.js` cannot
+be removed in the JS alone (S07d-012).
+
+### Q34. The last frame of a competition animation
+Each round's frame shows an election held at that round's positions. Then the competitors
+move. The last frame, "Final", shows the positions after the last move, with the vote
+shares, seat holders, indifference curves and winsets of the election held before that
+move (S07b-001; the cause in the core is S02d-008). In a checked run the Final frame showed
+36.6% for a competitor whose share at the positions drawn is 37.6%.
+Options: (a) hold one more election at the final positions, so the last frame has its own
+shares, seats and overlays (a change in the core, which also fixes `final_vote_shares` for
+R and Python users); (b) keep the last frame as a picture of where the competitors ended
+up, labelled "Final positions", with no shares, seats or overlays; (c) drop the last frame.
+
+**Answer:**
+
+### Q35. The winset "Area" number when there are several seat holders
+The statistics panel of the animation shows one "Area" number. With several seat holders it
+is the sum of every holder's winset area. Where the winsets overlap, the number is larger
+than the area shaded on screen (1.14 to 2.13 times in the runs measured, S07d-001).
+Options: (a) the area of the union, which is the shaded region (the core has to supply it,
+because Q13 lets the browser measure only a polygon it was given); (b) one number per seat
+holder; (c) keep the sum and label it as a sum.
+
+**Answer:**
+
+### Q36. The legend line "Seats: N"
+The number shown is how many competitors hold a seat in the first frame, not the number of
+seats. A 3-seat run in which one competitor wins every seat says "Seats: 1" (S07d-004). The
+data sent to the browser has no seat count today.
+Options: (a) show the number of seats in the run (R and Python add it to the data);
+(b) show the number of seat holders, labelled as such, and update it each frame; (c) show
+both.
+
+**Answer:**
+
+### Q37. Names and titles that contain HTML markup
+Python builds its pages by pasting titles, voter names, competitor names and axis labels
+into the page text. A name containing `</script><script>...` adds a working script to the
+saved page; this also happens when the name comes from a loaded `.scsview` file (S07a-004,
+S07b-002). R is safe for that text, but `<!--<script>` in a name breaks the page in both
+languages (S07a-006).
+Options: (a) escape the text, so every name works and none can run as code (the reviewers'
+suggestion and the usual choice); (b) reject names that contain `<` with an error.
+
+**Answer:**
+
+### Q38. A matrix of voters passed to the plot functions
+The documentation says voters are a flat vector `x0, y0, x1, y1, ...`. Given an n x 2
+matrix (one row per voter), Python reads it by rows, which is what the user means. R reads
+it column by column with no error, so the wrong voters are drawn (S07a-003; the same kind
+of problem as S05a-001).
+Options: (a) accept an n x 2 matrix in both languages and read it by rows; (b) reject a
+matrix in both languages with an error that says to pass a flat vector.
+
+**Answer:**
+
+### Q39. Do layer functions change the figure they are given?
+In R, `layer_ic(fig, ...)` returns a new figure and leaves `fig` as it was. In Python the
+same call changes `fig` itself. Building two figures from one base figure therefore gives
+the second figure the layers of the first, in Python only (S07a-002).
+Options: (a) Python returns a copy, as R does; (b) keep Python as it is and document the
+difference. Is the Python behaviour relied on anywhere, for example a notebook that calls
+`layer_x(fig, ...)` without keeping the result?
+
+**Answer:**
+
+### Q40. How a winset with a hole is sent and drawn
+Today a hole is sent as a separate polygon and painted over the winset in a fixed
+near-white colour. Grid lines, axes and other layers under the hole are hidden, the colour
+is not the plot's background colour (it shows as a grey patch in the black-and-white
+theme), and hovering inside the hole still says "Win set" (S07c-003, S07a-009).
+Options: (a) send each piece with its hole rings and cut the holes out when drawing (this
+changes the data R and Python send); (b) keep the painted hole and use the plot's
+background colour.
+
+**Answer:**
+
+### Q41. Axis ranges
+Two decisions:
+1. The automatic range always includes the origin. Voters between 100 and 101.5 on both
+   axes get an axis from 0 to 101.5, so the data fill about 1% of the plot (S07a-008,
+   S07b-012). Should the origin always be inside the automatic range, or only when the data
+   are near it?
+2. When the user gives `xlim` and `ylim`, the browser stretches them to a square plot area
+   (S07c-014). A square keeps the two scales equal, so Euclidean indifference curves stay
+   round. Should explicit limits be used exactly, giving a plot that may not be square, or
+   stay stretched to a square?
+
+**Answer:**
+
+### Q42. Should a layer use the figure's theme?
+A figure stores its theme, but each `layer_*` function has its own `theme` argument with
+the default `"dark2"`. A figure made with `theme = "bw"` followed by `layer_winset(fig, ws)`
+gets a green winset on a black-and-white figure (S07a-015).
+Options: (a) a layer uses the figure's theme unless told otherwise; (b) keep the separate
+argument and document it.
+
+**Answer:**
+
+### Q43. The `name` argument of the layer functions
+The layer functions accept `name`, but it is not sent to the browser. The legend, tooltip
+and toggle texts are fixed in the JavaScript, so the argument has no effect (S07c-012).
+Options: (a) `name` sets the legend text; (b) remove the argument.
+
+**Answer:**
+
+### Q44. UK spellings in R only
+Five R layer functions accept `line_colour` and `fill_colour` beside `line_color` and
+`fill_color`. Python accepts only the US spelling (S07a-012).
+Options: (a) add the UK spellings to Python; (b) remove them from R.
+
+**Answer:**
+
+### Q45. Colours in the competition animation
+Two decisions:
+1. `theme = "bw"` raises an error in the competition animation in both languages, although
+   the documentation says the themes match `plot_spatial_voting` (S07b-006). Should the
+   animation support a black-and-white theme (competitors would need different shapes or
+   line styles), or should the documentation say it does not?
+2. The default theme has 8 colours, so with 9 or more competitors two competitors share a
+   colour (S07b-007). Options: (a) the default becomes `"auto"`, which picks a 12-colour
+   palette above 8; (b) keep the default and warn; (c) add shapes or patterns for larger
+   fields. And what should happen above 12?
+
+**Answer:**
+
+### Q46. What the plot functions return, and the save functions
+For the competition animation and for `load_competition_canvas`, R returns a widget and
+Python returns the page as text. R has `save_competition_canvas` and no
+`save_utility_surface`; Python has `save_utility_surface` and no `save_competition_canvas`
+(it writes the file through the `payload_path` argument). A 1D animation is 900 by 400 by
+default in R and 900 by 800 in Python (S07b-013). The parity rule says names and behaviour
+should match.
+Which of these differences are intended? For the others, which language's version should
+both use?
+
+**Answer:**
+
+### Q47. The centroid and median markers in a 1D animation
+In 2D the markers come from the core (`centroid_2d`, `marginal_median_2d`). In 1D, R and
+Python compute the mean and median of the voter positions themselves (S07b-008). The
+result does not depend on the distance settings, but Q13 says the plotting layers only
+draw what the core computes.
+Options: (a) the core supplies the 1D values too; (b) allow this case and add it to Q13's
+list of allowed computations.
+
+**Answer:**
+
+### Q48. Two layout checks that need a look at a real page
+The reviewers could not open a browser, so two layout findings are unconfirmed:
+1. In a 2D animation with winsets switched on, an extra row of controls appears. The
+   controls bar keeps its height while the canvas is sized as if the bar had grown, so the
+   row may be cut off or may overlap the plot (S07d-007).
+2. In the static plot, the control rows and the legend are sized from fixed numbers, so
+   extra rows may be cut off (S07c-009).
+Please look once at each and say what you see. If a row is cut off or overlaps, should the
+plot shrink to make room?
+
+**Answer:**
