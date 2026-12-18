@@ -54,17 +54,19 @@ _TIED = {name: ({0, 1, 2} if name == "pairwise_ranking_from_matrix" else {0, 1})
 
 @pytest.mark.parametrize("name,is_ranking,call", _CASES, ids=[c[0] for c in _CASES])
 def test_unregistered_stream_name_raises(name, is_ranking, call):
-    sm = scl.StreamManager(1, ["registered"])
-    with pytest.raises(scl.SCSInvalidArgumentError, match=r'"typo" is not registered'):
-        call(tie_break="random", stream_manager=sm, stream_name="typo")
+    # Close each manager explicitly: relying on garbage collection can freeze
+    # Python (StreamManager.__del__ during a cffi lookup).
+    with scl.StreamManager(1, ["registered"]) as sm:
+        with pytest.raises(scl.SCSInvalidArgumentError, match=r'"typo" is not registered'):
+            call(tie_break="random", stream_manager=sm, stream_name="typo")
 
 
 @pytest.mark.parametrize("name,is_ranking,call", _CASES, ids=[c[0] for c in _CASES])
 def test_registered_stream_breaks_tie_reproducibly(name, is_ranking, call):
     results = []
     for _ in range(2):
-        sm = scl.StreamManager(42, ["registered"])
-        results.append(call(tie_break="random", stream_manager=sm, stream_name="registered"))
+        with scl.StreamManager(42, ["registered"]) as sm:
+            results.append(call(tie_break="random", stream_manager=sm, stream_name="registered"))
     first, second = results
     if is_ranking:
         first = [int(i) for i in first]
