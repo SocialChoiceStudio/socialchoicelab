@@ -24,7 +24,7 @@ Excluded: `old_codebases/`, `agent_conversations/`, vendored third-party code
 | 7 | Plotting + JS: 7a static plot bindings, 7b competition/surface bindings, 7c static JS, 7d competition JS (prompts/stage_07_plotting_js.md) | 4 | Sonnet / medium | done (stage_07a–d); 0 P0, 13 P1, 35 P2, 18 P3, with overlap between slices |
 | 8 | Shiny app + `service.py` + website backend and page (library at `10e7286`, website at `03d9c52`; prompts/stage_08_app_website.md) | 1 | Sonnet / high | done (stage_08_app_website.md); 0 P0, 6 P1, 14 P2, 8 P3; all 6 P1 re-checked by the review session |
 | 9 | Docs and hygiene, split in four for size at `cd45c04`: 9a status and root documents and rule files, 9c architecture and development documents; 9b build, CI, scripts and hooks, 9d demos, duplicated and generated files (prompts/stage_09_docs_hygiene.md) | 4 | Haiku / medium | done (stage_09a–d); 0 P0, 13 P1, 29 P2, 44 P3 as the reviewers rated them. Re-check of the 13 P1 by the review session: 6 hold, 5 are confirmed but rated P2, 1 repeats S05a-008, 1 is not confirmed (notes in each report) |
-| 10 | Adversarial verification of every P0/P1 | per finding | Opus (C++/C API), Sonnet (rest) | — |
+| 10 | Adversarial verification of every P0/P1: 158 findings (15 P0, 143 P1) at `cbeb486`, one checker per report by the owner's choice (prompts/stage_10_verification.md) | 32 | Opus (Stage 2, Stage 3, Copilot findings), Sonnet (rest) | done (stage_10_verification.md, stage_10_verdicts/); none refuted; 107 confirmed as rated, 37 confirmed with another severity, 6 partly right, 5 decided work, 3 fixed. After the check: 11 P0, 100 P1, 41 P2, 2 P3, 4 none |
 | 11 | Synthesis: dedupe, cross-cutting themes, ranked fix plan | 1 | Opus / high | — |
 
 Exact files and line ranges for every slice are in
@@ -53,6 +53,8 @@ at a time so the rubric can be adjusted between them.
 - `owner_questions.md` — design questions raised by reviewers, with the owner's answers.
 - `prompts/stage_NN_*.md` — the exact prompt given to each agent.
 - `stage_NN_<area>.md` — each agent's findings.
+- `stage_10_verification.md`: the Stage 10 verdict on every P0 and P1 finding;
+  `stage_10_verdicts/` holds each checker's full verdicts.
 - `copilot_findings.md` — verified issues from GitHub Copilot's reviews of PRs #1 and #3
   (SCP-nnn); Stages 10 and 11 include them.
 - `findings_ledger.md` — merged, deduplicated findings (built in Stage 11).
