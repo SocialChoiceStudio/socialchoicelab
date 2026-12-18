@@ -69,6 +69,18 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
   names apply to every function that takes a stream name, that any other name gives an
   error, and that any name is accepted when none are registered.
 
+#### Unregistered stream name: the error now says how to fix it
+
+- **The message named the stream but gave no fix.** `StreamManager::get_stream` and
+  `reset_stream` said `stream name not in registered set (typo?): "typo"`. They now say
+  `StreamManager: the stream name "typo" is not registered. Register the name on the
+  StreamManager first, or pass a stream name that is already registered.` This reaches
+  R and Python through the draw methods, `reset_stream`, the profile generators and
+  `draw_voters`.
+- **Tests.** `test_prng.cpp` and `test_c_api.cpp` check the new message from the core
+  and from the C API; `test_stream_name_errors.R` and `test_stream_name_errors.py` check
+  it from R and Python.
+
 #### Salience weights in 2D shapes (review findings S02a-001, S02b-001, S02b-003)
 
 - **Equal non-unit weights gave shapes of the wrong size.** With Euclidean distance and

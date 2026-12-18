@@ -3831,3 +3831,43 @@ TEST(CApi_RandomTieBreak, RegisteredStream_PicksTiedAltAndRepeats) {
   }
   scs_profile_destroy(p);
 }
+
+// ---------------------------------------------------------------------------
+// Unregistered stream name in draws, profile generators and voter sampling:
+// the error names the stream and says how to fix it.
+// ---------------------------------------------------------------------------
+
+TEST(CApi_UnregisteredStream, DrawsGeneratorsAndSampling_NameStreamAndFix) {
+  SCS_StreamManager* mgr = make_manager_with_allowlist(1, "registered");
+  ASSERT_NE(mgr, nullptr);
+  auto expect_message = [](const char* err) {
+    const std::string msg(err);
+    EXPECT_NE(msg.find("\"typo\" is not registered"), std::string::npos) << msg;
+    EXPECT_NE(msg.find("Register the name"), std::string::npos) << msg;
+  };
+  char err[512] = {};
+
+  double x = 0.0;
+  EXPECT_EQ(scs_uniform_real(mgr, "typo", 0.0, 1.0, &x, err, 512),
+            SCS_ERROR_INVALID_ARGUMENT);
+  expect_message(err);
+
+  std::memset(err, 0, sizeof(err));
+  EXPECT_EQ(scs_reset_stream(mgr, "typo", 7, err, 512),
+            SCS_ERROR_INVALID_ARGUMENT);
+  expect_message(err);
+
+  std::memset(err, 0, sizeof(err));
+  EXPECT_EQ(scs_profile_impartial_culture(3, 3, mgr, "typo", err, 512),
+            nullptr);
+  expect_message(err);
+
+  std::memset(err, 0, sizeof(err));
+  SCS_VoterSamplerConfig cfg{SCS_VOTER_SAMPLER_UNIFORM, -1.0, 1.0};
+  double out[6] = {};
+  EXPECT_EQ(scs_draw_voters(3, 2, &cfg, mgr, "typo", out, 6, err, 512),
+            SCS_ERROR_INVALID_ARGUMENT);
+  expect_message(err);
+
+  scs_stream_manager_destroy(mgr);
+}

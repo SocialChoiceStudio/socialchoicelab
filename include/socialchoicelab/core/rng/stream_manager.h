@@ -96,9 +96,7 @@ class StreamManager {
   PRNG& get_stream(const std::string& name) {
     if (!allowed_stream_names_.empty() &&
         allowed_stream_names_.find(name) == allowed_stream_names_.end()) {
-      throw std::invalid_argument(
-          "StreamManager: stream name not in registered set (typo?): \"" +
-          name + "\"");
+      throw std::invalid_argument(unregistered_name_message(name));
     }
     auto it = streams_.find(name);
     if (it == streams_.end()) {
@@ -152,9 +150,7 @@ class StreamManager {
   void reset_stream(const std::string& name, uint64_t seed) {
     if (!allowed_stream_names_.empty() &&
         allowed_stream_names_.find(name) == allowed_stream_names_.end()) {
-      throw std::invalid_argument(
-          "StreamManager: stream name not in registered set (typo?): \"" +
-          name + "\"");
+      throw std::invalid_argument(unregistered_name_message(name));
     }
     auto it = streams_.find(name);
     if (it != streams_.end()) {
@@ -297,6 +293,14 @@ class StreamManager {
     // Combine master seed with name hash, then apply SplitMix64-style finalizer
     uint64_t raw = master_seed_ ^ (name_hash << 1) ^ (name_hash >> 1);
     return finalize_splitmix64(raw);
+  }
+
+  // End-user message for a name outside the allowlist: what failed, the
+  // name given, and how to fix it.
+  static std::string unregistered_name_message(const std::string& name) {
+    return "StreamManager: the stream name \"" + name +
+           "\" is not registered. Register the name on the StreamManager "
+           "first, or pass a stream name that is already registered.";
   }
 
   uint64_t master_seed_;
