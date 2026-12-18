@@ -41,8 +41,12 @@ StreamManager <- R6::R6Class(
       invisible(self)
     },
 
-    #' @description Register allowed stream names. Only registered names may
-    #'   be used with PRNG draw functions.
+    #' @description Register allowed stream names. Once any names are
+    #'   registered, every function that takes a stream name (the draw
+    #'   methods, profile generators, voter sampling and
+    #'   \code{tie_break = "random"}) accepts only registered names, and any
+    #'   other name stops with an error that names it. If no names are
+    #'   registered, any name is accepted.
     #' @param stream_names Character vector of stream names.
     #' @return \code{self} invisibly.
     register = function(stream_names) {

@@ -3669,3 +3669,165 @@ TEST(CApi_NonFiniteInput, VoronoiRejectsNonFiniteBbox) {
               SCS_ERROR_INVALID_ARGUMENT);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Random tie-break with a real StreamManager (S03b-001, S04f-002)
+//
+// Every entry point that takes SCS_TIEBREAK_RANDOM is run with a manager
+// whose allowlist is {"registered"}. An unregistered name must return
+// SCS_ERROR_INVALID_ARGUMENT with a message naming the stream (before the
+// fix it aborted the process). A registered name must break a real tie,
+// pick one of the tied alternatives, and repeat with the same seed.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Two voters: V0 ranks A>B>C, V1 ranks B>A>C. A and B tie under plurality,
+// Borda, antiplurality and the scoring rule (2, 1, 0); C is last under all.
+SCS_Profile* make_ab_tie_profile(char* err, int err_len) {
+  double u[] = {3, 2, 1,   // V0
+                2, 3, 1};  // V1
+  return scs_profile_from_utility_matrix(u, 2, 3, err, err_len);
+}
+
+// One random tie-break entry point. `run` fills `out` with one winner, or
+// with a full ranking of the three alternatives.
+struct RandomTieBreakCase {
+  const char* name;
+  bool is_ranking;
+  int (*run)(const SCS_Profile* p, SCS_StreamManager* mgr, const char* sn,
+             std::vector<int>* out, char* err, int err_len);
+};
+
+int run_plurality(const SCS_Profile* p, SCS_StreamManager* mgr, const char* sn,
+                  std::vector<int>* out, char* err, int err_len) {
+  out->assign(1, -1);
+  return scs_plurality_one_winner(p, SCS_TIEBREAK_RANDOM, mgr, sn, out->data(),
+                                  err, err_len);
+}
+
+int run_borda(const SCS_Profile* p, SCS_StreamManager* mgr, const char* sn,
+              std::vector<int>* out, char* err, int err_len) {
+  out->assign(1, -1);
+  return scs_borda_one_winner(p, SCS_TIEBREAK_RANDOM, mgr, sn, out->data(), err,
+                              err_len);
+}
+
+int run_borda_ranking(const SCS_Profile* p, SCS_StreamManager* mgr,
+                      const char* sn, std::vector<int>* out, char* err,
+                      int err_len) {
+  out->assign(3, -1);
+  return scs_borda_ranking(p, SCS_TIEBREAK_RANDOM, mgr, sn, out->data(), 3, err,
+                           err_len);
+}
+
+int run_antiplurality(const SCS_Profile* p, SCS_StreamManager* mgr,
+                      const char* sn, std::vector<int>* out, char* err,
+                      int err_len) {
+  out->assign(1, -1);
+  return scs_antiplurality_one_winner(p, SCS_TIEBREAK_RANDOM, mgr, sn,
+                                      out->data(), err, err_len);
+}
+
+int run_scoring_rule(const SCS_Profile* p, SCS_StreamManager* mgr,
+                     const char* sn, std::vector<int>* out, char* err,
+                     int err_len) {
+  const double weights[] = {2.0, 1.0, 0.0};
+  out->assign(1, -1);
+  return scs_scoring_rule_one_winner(p, weights, 3, SCS_TIEBREAK_RANDOM, mgr,
+                                     sn, out->data(), err, err_len);
+}
+
+int run_rank_by_scores(const SCS_Profile*, SCS_StreamManager* mgr,
+                       const char* sn, std::vector<int>* out, char* err,
+                       int err_len) {
+  const double scores[] = {3.0, 3.0, 0.0};
+  out->assign(3, -1);
+  return scs_rank_by_scores(scores, 3, SCS_TIEBREAK_RANDOM, mgr, sn,
+                            out->data(), 3, err, err_len);
+}
+
+int run_pairwise_ranking(const SCS_Profile*, SCS_StreamManager* mgr,
+                         const char* sn, std::vector<int>* out, char* err,
+                         int err_len) {
+  // A ties B; both beat C. Copeland scores: A = B > C.
+  const SCS_PairwiseResult m[] = {
+    SCS_PAIRWISE_TIE,  SCS_PAIRWISE_TIE,  SCS_PAIRWISE_WIN,
+    SCS_PAIRWISE_TIE,  SCS_PAIRWISE_TIE,  SCS_PAIRWISE_WIN,
+    SCS_PAIRWISE_LOSS, SCS_PAIRWISE_LOSS, SCS_PAIRWISE_TIE};
+  out->assign(3, -1);
+  return scs_pairwise_ranking_from_matrix(m, 3, SCS_TIEBREAK_RANDOM, mgr, sn,
+                                          out->data(), 3, err, err_len);
+}
+
+const RandomTieBreakCase kRandomTieBreakCases[] = {
+  {"scs_plurality_one_winner", false, run_plurality},
+  {"scs_borda_one_winner", false, run_borda},
+  {"scs_borda_ranking", true, run_borda_ranking},
+  {"scs_antiplurality_one_winner", false, run_antiplurality},
+  {"scs_scoring_rule_one_winner", false, run_scoring_rule},
+  {"scs_rank_by_scores", true, run_rank_by_scores},
+  {"scs_pairwise_ranking_from_matrix", true, run_pairwise_ranking},
+};
+
+SCS_StreamManager* make_manager_with_allowlist(uint64_t seed,
+                                               const char* allowed) {
+  char err[256] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(seed, err, 256);
+  if (!mgr) return nullptr;
+  const char* names[] = {allowed};
+  if (scs_register_streams(mgr, names, 1, err, 256) != SCS_OK) {
+    scs_stream_manager_destroy(mgr);
+    return nullptr;
+  }
+  return mgr;
+}
+
+}  // namespace
+
+TEST(CApi_RandomTieBreak, UnregisteredStream_ReturnsInvalidArgument) {
+  char err[512] = {};
+  SCS_Profile* p = make_ab_tie_profile(err, 512);
+  ASSERT_NE(p, nullptr) << err;
+  for (const auto& c : kRandomTieBreakCases) {
+    SCOPED_TRACE(c.name);
+    SCS_StreamManager* mgr = make_manager_with_allowlist(1, "registered");
+    ASSERT_NE(mgr, nullptr);
+    std::memset(err, 0, sizeof(err));
+    std::vector<int> out;
+    EXPECT_EQ(c.run(p, mgr, "typo", &out, err, 512),
+              SCS_ERROR_INVALID_ARGUMENT);
+    const std::string msg(err);
+    EXPECT_NE(msg.find("\"typo\""), std::string::npos) << msg;
+    EXPECT_NE(msg.find("not registered"), std::string::npos) << msg;
+    scs_stream_manager_destroy(mgr);
+  }
+  scs_profile_destroy(p);
+}
+
+TEST(CApi_RandomTieBreak, RegisteredStream_PicksTiedAltAndRepeats) {
+  char err[512] = {};
+  SCS_Profile* p = make_ab_tie_profile(err, 512);
+  ASSERT_NE(p, nullptr) << err;
+  for (const auto& c : kRandomTieBreakCases) {
+    SCOPED_TRACE(c.name);
+    std::vector<int> first;
+    std::vector<int> second;
+    for (std::vector<int>* out : {&first, &second}) {
+      SCS_StreamManager* mgr = make_manager_with_allowlist(42, "registered");
+      ASSERT_NE(mgr, nullptr);
+      ASSERT_EQ(c.run(p, mgr, "registered", out, err, 512), SCS_OK) << err;
+      scs_stream_manager_destroy(mgr);
+    }
+    // First place is one of the tied alternatives A (0) or B (1).
+    EXPECT_TRUE(first[0] == 0 || first[0] == 1) << first[0];
+    if (c.is_ranking) {
+      // The other tied alternative is second and C (2) is last.
+      EXPECT_EQ(first[1], 1 - first[0]);
+      EXPECT_EQ(first[2], 2);
+    }
+    // Same seed and stream name give the same result.
+    EXPECT_EQ(first, second);
+  }
+  scs_profile_destroy(p);
+}
