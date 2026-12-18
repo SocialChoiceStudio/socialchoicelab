@@ -799,6 +799,115 @@ partly duplicates the plot payload builder. Is that the intended long-term desig
 website in scope for parity updates when the library API changes?
 
 **Answer:**
+**Decision: thin website (option a). The website is a live project and a pure front end. It
+installs the library as a normal package, calls public library functions only, and keeps no
+copy of library logic. It is not part of R/Python parity and is not updated in the same
+save as a library change; it is brought up to date as its own step.** (Answered
+2026-12-18.)
+
+- **Finding the library.** The website installs `socialchoicelab` into its own environment,
+  as the Shiny app does (`app/Dockerfile:40–41`), and imports it the usual way. The
+  search-path insertion in `bootstrap.py` and the `SOCIALCHOICELAB_PYTHON_SRC` variable go.
+  `SCS_LIB_PATH` stays, because the compiled library is still found that way.
+- **Animation data.** The website does not assemble the animation data (the "payload")
+  itself. A function in the library's service layer
+  (`python/src/socialchoicelab/service.py`) takes a plain request and returns plain data:
+  the run results and the same animation data that `animate_competition_canvas` builds.
+  The website passes that data to the page unchanged.
+- **Scripts.** The website gets the scripts the page needs from the library, in the order
+  the library says, through a public function or documented location. It does not name
+  individual library script files itself.
+- **Public names only.** The website calls no library name that starts with `_`.
+- **Updates.** A library change that alters anything the website calls says so in its notes
+  (the workspace rule, `SocialChoiceStudioDev/CLAUDE.md:22`). The website is then updated as
+  a separate step, in its own repository. The website's tests, run against the current
+  library, are the check. They must include a test that loads the page's scripts and fails
+  when a script is missing or stops with an error.
+- **Parity.** The R/Python parity rule covers R and Python only. The service layer is
+  Python-only by an earlier decision (`docs/architecture/application_service_layer.md`
+  § "Why Python-only"; K13 in the Stage 1 map), so the new service function needs no R
+  port.
+- **Background** (checked 2026-12-18; library at `c1e769e`, website at `03d9c52`).
+  - *How the website finds the library today.* `backend/app/bootstrap.py:10–18, 46–63`
+    adds `../socialchoicelab/python/src` (or `SOCIALCHOICELAB_PYTHON_SRC`) to Python's
+    search path. `main.py:43–62` reads `competition_canvas.js` out of that folder.
+    `backend/requirements.txt` does not list the library.
+  - *The Shiny app, for comparison.* The library is installed as a package and imported
+    normally (`app/app.py:30–31`). `app.py` holds no payload code: it calls
+    `run_spatial_voting_mvp` (`service.py:199`) and shows the result.
+  - *The copy.* `simulation.py:63–115` (`_build_canvas_payload`) repeats the 2D payload
+    code of `plots.py:941–963, 1170–1200`, and `simulation.py:47–60` repeats
+    `plots.py:91–100` (`_padded_range`, `_range_with_origin`).
+  - *Where the copy has drifted.* Competitor names get no strategy label (`plots.py:877`).
+    The trail length is taken from rounds + 1, where the library uses rounds
+    (`simulation.py:112`, `plots.py:890–896`). There is no `overlays_static` field
+    (`plots.py:1198`) and no overlay data at all. The voter colour comes from the private
+    helper `_voter_point_color`, with a hard-coded fallback colour (`simulation.py:89–94`).
+  - *The copy shares S07b-001.* `simulation.py:70–71` pairs the "Final" positions with the
+    last pre-move vote shares, exactly as the library does.
+  - *What a library change did to the website.* The website's files were last edited on
+    2026-03-14. On 2026-03-25 (`4bbb436`) the library moved shared drawing code into
+    `scs_canvas_core.js`, and `competition_canvas.js:21–23` now stops with an error unless
+    that file is loaded first. The page loads only `competition_canvas.js`
+    (`static/index.html:28`). Loaded that way in Node (not in a browser), the script stops
+    with that error and registers no widget, so the page would show "Competition canvas
+    renderer is not loaded." (`static/app.js:81–88`). The animation on the website has
+    therefore not worked since 2026-03-25.
+  - *The Python half still works.* `simulation.run_competition`, called directly with the
+    README's example request, returned 30 rounds and a payload against today's library.
+  - *The website's tests could not be run.* Its `.venv` points at `/opt/anaconda3`, which is
+    not on the machine. The environment was not rebuilt for this answer.
+  - *S07d-012 is settled.* The website's payload has exactly 15 fields. None of them is
+    `voronoi_cells`, `winsets` or a flat `indifference_curves`, so no builder in R, Python
+    or the website sends those older fields.
+  - *Rules.* Only the workspace `CLAUDE.md` (lines 6 and 22) mentions the website. The
+    library's own rule files and documents never do.
+- **For reviewers (Stage 8).** The website is reviewed as a live project, against this
+  answer.
+  - Do not re-report what "Implies" lists. Do report **other** places where the website
+    repeats library logic, uses a private library name, or hard-codes something the library
+    owns. Three to check, not yet verified: the stream names in `simulation.py:14–18`, the
+    option lists in `models.py:10–14`, and the voter generation in `simulation.py:118–130`.
+  - Rebuild the website's environment in the scratchpad, run `backend/tests`, and confirm
+    the 2026-03-25 break in a real browser if one is available. Say what you could not run.
+  - Report anything the `/api/competition/run` response returns that the library computes
+    differently, and any error message that breaks the end-user rule.
+  - The website is not an R/Python parity target. Do not report a missing R equivalent of a
+    website or service-layer function.
+
+Implies:
+- Library: add a competition function to `python/src/socialchoicelab/service.py` (plain
+  request in, plain data out, including the animation data), with tests in
+  `python/tests/test_service.py` and a section in
+  `docs/architecture/application_service_layer.md`. The document's "out of scope" note on
+  candidate competition (`:83`) and `docs/architecture/nontechnical_mvp_design.md:38` need a
+  matching update.
+- Library: inside `plots.py`, separate building the competition payload (`:941–1209`) from
+  wrapping it in a page (`_html_from_payload`, `:415`), so the service function reuses the
+  same code and nothing is copied. This is internal to Python and changes no behaviour, so
+  R needs no matching change. If it is made a public plotting function instead, R gets the
+  same function (parity rule).
+- Library: give front ends a public way to get the scripts a canvas page needs, in load
+  order (today `scs_canvas_core.js`, then `competition_canvas.js`).
+- Library: add the website rule to `socialchoicelab/.cursor/rules/` (a change to anything
+  the website calls is flagged), so sessions that start inside the library see it. Mention
+  the website in `docs/README.md`.
+- Website: remove `backend/app/bootstrap.py`, `_load_socialchoicelab`
+  (`simulation.py:25–35`), `_padded_range`, `_range_with_origin` and
+  `_build_canvas_payload` (`simulation.py:47–115`). Call the new service function.
+- Website: serve the scripts the library names (`main.py:43–62`, `static/index.html:28`).
+  This also repairs the animation.
+- Website: install the library as a package. Update `README.md:23–40` and
+  `backend/requirements.txt`. Rebuild `.venv`.
+- Website tests: add the script-loading test. Replace the search-path tests
+  (`backend/tests/test_api.py:125, 171`).
+- Because the website will take its animation data from the library, the Q13 item that
+  says the website's builder "must add the new stats fields" is met by this change and
+  needs no separate website work. The S07b-001 fix reaches the website the same way.
+- `competition_canvas.js`: the unused branches for the older payload fields (S07d-012) can
+  be removed without checking the website again.
+- Workspace `CLAUDE.md:6` ("Needs ../socialchoicelab and SCS_LIB_PATH") should be reworded
+  once the website installs the library.
 
 ---
 
@@ -809,6 +918,86 @@ website in scope for parity updates when the library API changes?
 committed (fbc52da…aa19b05). Treat these as stale and report them?
 
 **Answer:**
+**Decision: yes, both are stale and are reported. Afterwards the project keeps one slim
+status file: `WHERE_WE_ARE.md` is cut to a short current snapshot, `.cursor/HANDOFF.md` is
+deleted, and no status document says whether work is saved (option a).** (Answered
+2026-12-18.)
+
+- **What counts as true.** The saved history (git and GitHub) is the record of what is
+  saved. `CHANGELOG.md` is the record of what changed. Where a status document disagrees
+  with either, the status document is wrong.
+- **`WHERE_WE_ARE.md`.** It becomes a short snapshot: the latest release, the current
+  phase, what is in progress, and known issues. The 43 session logs (lines 46–445) move to
+  `docs/status/archive/`.
+- **`.cursor/HANDOFF.md`.** It is deleted, and every pointer to it is removed. Anything in
+  it that is recorded nowhere else moves to the snapshot or to `ROADMAP.md` first.
+- **No "saved or not" statements.** A status document never says that work is uncommitted,
+  unpushed, or ahead of GitHub. Such a sentence becomes false in the save that stores it.
+- **Who keeps the snapshot current.** It is edited only when the phase changes (a release,
+  or a block of work starting or finishing), in the same save as that change. It is not
+  edited at the end of every session.
+- **Background** (checked 2026-12-18 at `c1e769e`).
+  - *The statements.* `WHERE_WE_ARE.md:5, 48, 50, 63`, `.cursor/HANDOFF.md:4, 13, 18` and
+    `docs/status/ROADMAP.md:170` say the October work is uncommitted. `HANDOFF.md:4` also
+    says `main` is 3 commits ahead of GitHub.
+  - *The history.* The work was saved on 2026-10-10 in `16ea4e8`, `ec5f91f`, `fbc52da`,
+    `a640587` and `aa19b05`. Local `main` and GitHub match. The last of those saves,
+    `aa19b05`, is the one that stored the two documents, so they were false from the moment
+    they were saved.
+  - *How far behind.* Both documents are dated 2026-10-08 (`WHERE_WE_ARE.md:9`,
+    `HANDOFF.md:3`). There have been 21 saves since. Neither mentions this review or the
+    salience-weight fix of 2026-10-29 (`01f5aba`). `CHANGELOG.md:50–59` does record that
+    fix.
+  - *Who reads them.* `socialchoicelab/CLAUDE.md:15` and the workspace `CLAUDE.md:5` tell
+    every new session to start with these two documents.
+  - *Size and overlap.* `WHERE_WE_ARE.md` has 445 lines, 400 of them session logs back to
+    February. `HANDOFF.md:18–49` repeats the top session log (`WHERE_WE_ARE.md:48–63`).
+    Trimming and de-duplicating are already listed in `follow_up_queue.md:25–26`.
+  - *Recorded only here.* "Desktop packaging is cancelled" appears only in
+    `HANDOFF.md:57–59` and `WHERE_WE_ARE.md:61`.
+  - *The lapsed routine.* `scripts/end-of-session.sh:5, 33–39` expects `WHERE_WE_ARE.md` to
+    be updated in every session. Its check looks for the text `Last updated: <today>`, which
+    cannot match the bold form the file uses (`WHERE_WE_ARE.md:9`), so its warning always
+    prints.
+  - *A missing plan file.* `.cursor/plans/nontechnical-user-release_61acb40c.plan.md` is
+    named in `HANDOFF.md:8`, `WHERE_WE_ARE.md:5`, `app/app.py:4–5` and three documents in
+    `docs/architecture/` (`application_service_layer.md`, `nontechnical_mvp_design.md`,
+    `hosted_mvp_design.md`). The file is not in the repository. It is in the owner's home
+    folder (`~/.cursor/plans/`).
+  - *Also behind.* `docs/status/project_log.md` ends at 2026-03-30. This answer does not
+    decide whether that file is kept.
+- **For reviewers (Stage 9a).**
+  - Report stale statements as **one finding per document**, listing the lines, not one
+    finding per line. Do not re-report the lines listed above.
+  - Do report other documents that say work is unsaved, unpushed or "in the working tree",
+    and other pointers to files that are not in the repository.
+  - Check the "Known Issues" section of `WHERE_WE_ARE.md` (lines 15–41) against the answers
+    to Q1 and Q14 (Heart withdrawn; `layer_yolk` removed), and report what disagrees.
+  - `project_log.md`, `MILESTONE_GATES.md` and `ROADMAP.md`: report where they disagree with
+    the saved history or `CHANGELOG.md`. Whether to keep `project_log.md` is an open
+    question; report it as one, with the options.
+  - Stage 9b: report scripts and hooks that still expect a per-session status update.
+
+Implies:
+- Cut `docs/status/WHERE_WE_ARE.md` to the snapshot. Move lines 46–445 to a new file in
+  `docs/status/archive/` and list it in `docs/status/archive/README.md`.
+- Before deleting `.cursor/HANDOFF.md`, move "desktop packaging is cancelled"
+  (`HANDOFF.md:57–59`) to `ROADMAP.md`. Its other two decisions are already recorded
+  (`docs/architecture/application_service_layer.md` § "Why Python-only";
+  `follow_up_queue.md:21`).
+- Remove the pointers to `HANDOFF.md`: `socialchoicelab/CLAUDE.md:15`, workspace
+  `CLAUDE.md:5`, `docs/development/DEVELOPMENT.md:12`, `docs/status/ROADMAP.md:170`.
+- Reword `ROADMAP.md:170` ("closed, uncommitted").
+- Add a rules file in `.cursor/rules/` (imported in `socialchoicelab/CLAUDE.md`) with the
+  two rules above: no "saved or not" statements, and the snapshot is edited only on a phase
+  change. Update `.cursor/rules/Cpp-Core-And-C-API-Workflow.mdc:12` and the status-file
+  descriptions in `docs/README.md:8, 17` to match.
+- `scripts/end-of-session.sh:5, 33–39` and `docs/development/git_reference.md:26–61`: drop
+  the per-session `WHERE_WE_ARE.md` step.
+- The plan file: either copy it into the repository (for example under
+  `docs/status/archive/`) and fix the six pointers, or remove the pointers.
+- Delete `follow_up_queue.md:25–26` when this is done.
+- Website: not affected.
 
 ### Q17. Doc file names
 Links point to `design_document.md` and `development.md`, but the files are
@@ -816,6 +1005,100 @@ Links point to `design_document.md` and `development.md`, but the files are
 convention?
 
 **Answer:**
+**Decision: the rule as written, with no exceptions (option a). Every document in `docs/`
+is `snake_case.md`, except files named `README.md`. The lower-case links are right and
+seven file names are wrong.** (Answered 2026-12-18.)
+
+- **The seven renames.**
+
+  | Name on GitHub today | Correct name |
+  |---|---|
+  | `docs/architecture/Design_Document.md` | `design_document.md` |
+  | `docs/development/DEVELOPMENT.md` | `development.md` |
+  | `docs/development/Git_Reference.md` | `git_reference.md` |
+  | `docs/status/PROJECT_LOG.md` | `project_log.md` |
+  | `docs/status/WHERE_WE_ARE.md` | `where_we_are.md` |
+  | `docs/status/ROADMAP.md` | `roadmap.md` |
+  | `docs/status/MILESTONE_GATES.md` | `milestone_gates.md` |
+
+- **The three status files are not an exception.** `ROADMAP.md`, `WHERE_WE_ARE.md` and
+  `MILESTONE_GATES.md` are inside `docs/`, so they follow the `docs/` rule. Capital-letter
+  names are for the root documents only (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+  `SECURITY.md`, `CLAUDE.md`).
+- **References.** Every reference to one of the seven files uses the lower-case name: links
+  in documents, mentions in rule files and scripts, and comments in code.
+- **The name on GitHub is the one that counts.** A file's name is the name the saved history
+  records, not the name the Mac shows.
+- **Background** (checked 2026-12-18 at `c1e769e`).
+  - *The rule.* `.cursor/rules/File-Naming-Conventions.mdc:16` and the same table in
+    `docs/development/DEVELOPMENT.md:108–118`. Its own examples are `development.md`,
+    `design_document.md` and `where_we_are.md`. The workspace `CLAUDE.md:18` repeats it.
+  - *Which files break it.* The seven above are the only tracked documents under `docs/`
+    (outside the generated `docs/site/`) whose names break the rule.
+  - *The March rename never reached GitHub.* `WHERE_WE_ARE.md:391` (session 2026-03-05)
+    says ten documents were renamed to `snake_case.md`. For these seven, the saved history
+    has no rename: each has had its present name since it was first saved on 2026-03-04
+    (`f9bb18c`, `b3d4289`). The repository has `core.ignorecase = true` and the Mac's disk
+    treats names that differ only in letter case as the same name. That is the likely
+    reason the rename was not recorded (inference, not confirmed).
+  - *The Mac and GitHub disagree on two.* On the owner's Mac the files are
+    `docs/status/project_log.md` and `docs/development/git_reference.md`. On GitHub they
+    are `PROJECT_LOG.md` and `Git_Reference.md`.
+  - *References, counted in tracked files outside `docs/reviews/`, `docs/site/`, `r/docs/`
+    and `docs/status/archive/`.*
+
+    | File | Lower-case references | Capital-letter references |
+    |---|---|---|
+    | design_document | 23 | 1 |
+    | development | 21 | 2 |
+    | git_reference | 5 | 1 |
+    | project_log | 9 | 0 |
+    | where_we_are | 20 | 23 |
+    | roadmap | 11 | 56 |
+    | milestone_gates | 8 | 17 |
+    | Total | 97 | 100 |
+
+  - *Who is affected.* The lower-case links open on the Mac. On GitHub, where letter case
+    matters, a link whose case differs from the file's does not open. The Python
+    documentation site is built from `docs/python/api` only (`docs/mkdocs.yml:6`), so it is
+    not affected.
+  - *Code comments.* Eight code files cite a status file in capitals: `include/scs_api.h`,
+    `include/socialchoicelab/competition/engine.h`,
+    `include/socialchoicelab/geometry/voronoi_2d.h`,
+    `python/src/socialchoicelab/_competition.py`, `python/src/socialchoicelab/plots.py`,
+    `r/R/competition.R`, `r/R/competition_canvas.R` and `r/src/competition.c`.
+  - *Scripts.* `scripts/end-of-session.sh:5, 33–36` and `scripts/end-of-milestone.sh:74–78`
+    already use the lower-case names.
+  - *The archive.* `docs/status/archive/` holds 73 more references to the seven files, in
+    both spellings.
+- **For reviewers (Stage 9a and 9b).**
+  - Do not report the seven renames, or the capital-letter references to those seven files,
+    one by one. They are decided work.
+  - Do report any other document under `docs/` whose name breaks the rule, any other file
+    whose name on the Mac and on GitHub differ in letter case, and any link whose target
+    does not exist under either spelling.
+  - Do not report links inside `docs/status/archive/`. Archived plans are left as written.
+  - Stage 9b: report files in other parts of the repository that break the rule for their
+    type (C++ headers, sources and tests; shell scripts).
+
+Implies:
+- Rename the seven files with `git mv`, so the saved history records the change. A rename
+  made in Finder or an editor is not recorded while `core.ignorecase` is `true`. Check the
+  result with `git ls-files docs`.
+- Correct the capital-letter references (100, in 23 files outside the archive), including
+  `socialchoicelab/CLAUDE.md:15`, the workspace `CLAUDE.md:5`, `docs/README.md`,
+  `docs/architecture/canvas_overlay_schema.md:10`, `docs/development/setup_checklist.md:51`
+  and `docs/status/follow_up_queue.md:17`.
+- The eight code files change in comments only, but they are code files, so that part goes
+  through the normal code checks. `r/R/competition.R:142` is a documentation comment whose
+  sentence is in no `r/man/` page today; check whether the help pages need regenerating.
+- Do the `WHERE_WE_ARE.md` rename together with the Q16 trim of that file, so the links to
+  it are edited once.
+- Leave `docs/status/archive/` unchanged.
+- The rule file needs no change. The website's copy of the rule
+  (`socialchoicestudiowebsite/.cursor/rules/File-Naming-Conventions.mdc`) is the same and
+  also needs none.
+- Website: not affected.
 
 ---
 
