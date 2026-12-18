@@ -1411,3 +1411,58 @@ Please look once at each and say what you see. If a row is cut off or overlaps, 
 plot shrink to make room?
 
 **Answer:**
+
+---
+
+## Raised by Stage 8 (app and website): needed before the fix phase
+
+These came out of the Stage 8 report. None blocks Stage 9. Each lists the options the
+reviewer saw; pick one, or write your own.
+
+One reviewer question needs no answer from the owner: whether the app's "Winset empty" line
+should mean that no majority can beat the status quo. Q5 already decides it (emptiness is
+decided exactly), and the Q5 work corrects the line (S08-006).
+
+### Q49. Who will be able to reach the Shiny app and the website?
+The website's title says "Local GUI" and its README starts it on the owner's own computer.
+The Shiny app's design note describes a public address for non-technical users, and its
+Dockerfile is written for a host. Q15 calls the website a live project. Neither front end
+limits what a visitor can ask for. In the app, 70 typed voters keep the page busy for 8
+seconds and 100 voters for 23 seconds, and while one visitor's figure is being computed
+nobody else is served (S08-004). The website accepted 30 of its largest requests at once,
+using 6 GB of memory (S08-005). How serious these two findings are depends on who can reach
+the pages.
+Options: (a) both stay on one person's own computer for now, and limits are work to do
+before any hosting; (b) one or both will be put on a public address, so the limits are
+needed first (say which, and roughly when); (c) reachable only by invited people (a class,
+a pilot group), which needs limits but not protection against attack.
+
+**Answer:**
+
+### Q50. Limits for a hosted page
+Only needed if Q49 is (b) or (c). A host needs these numbers: the largest number of typed
+voters in the app (measured cost: 20 voters 0.2 s, 40 voters 1.5 s, 60 voters 5 s, 100
+voters 23 s); the largest request and the longest competitor name for the website (today
+5,000 voters, 12 competitors, 500 rounds and 100 seats are allowed, and names have no
+limit); how many runs may go at once; and how long a run may take before it is stopped.
+Options: (a) the owner names the numbers; (b) the fix phase proposes numbers from the
+measurements (for example 50 typed voters, names up to 100 characters, 4 runs at once, 30
+seconds) and the owner approves them then.
+
+**Answer:**
+
+### Q51. What a supermajority fraction means
+The service layer turns the fraction into a number of voters as "at least this fraction of
+the voters, rounded up". Read that way, 0.67 is a little more than two thirds: with 3 voters
+it needs all 3, with 6 it needs 5, with 9 it needs 7 (two thirds would be 2, 4 and 6). The
+app opens with 3 voters and the slider at 0.67, so the first supermajority a user sees is
+unanimity, and the help text says "0.67 means a two-thirds majority" (S08-021). Separately,
+the rounding has an arithmetic error that is fixed whatever the answer here: 0.56 of 25
+voters gives 15 instead of 14 (S08-003).
+Options: (a) keep "at least this fraction, rounded up", correct the help text, and show
+"k of n" in the summary line so the user sees how many voters are required; (b) let the
+user choose the number of voters k directly (from the simple-majority number up to n), with
+the fraction shown beside it; (c) offer named rules (simple majority, three fifths, two
+thirds, three quarters, unanimity) computed exactly, in place of a free slider.
+
+**Answer:**

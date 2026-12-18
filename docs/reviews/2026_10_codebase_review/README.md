@@ -22,7 +22,7 @@ Excluded: `old_codebases/`, `agent_conversations/`, vendored third-party code
 | 5 | Bindings: 5a R code, 5b R C glue, 5c Python infra (incl. cdef vs. `scs_api.h` diff), 5d Python objects (line counts at `95f1860` in prompts/stage_05_bindings.md) | 4 | Sonnet / high | done (stage_05a–d); 9 P0, 17 P1, 23 P2, 24 P3, with overlap between slices |
 | 6 | Parity: 6a signature inventory; 6b non-plot behaviour + binding tests; 6c static plot tests; 6d competition canvas tests (prompts/stage_06_parity.md) | 4 | 6a Haiku; 6b–6d Sonnet / high | done (stage_06a–d); 1 P0, 22 P1, 22 P2, 11 P3 |
 | 7 | Plotting + JS: 7a static plot bindings, 7b competition/surface bindings, 7c static JS, 7d competition JS (prompts/stage_07_plotting_js.md) | 4 | Sonnet / medium | done (stage_07a–d); 0 P0, 13 P1, 35 P2, 18 P3, with overlap between slices |
-| 8 | Shiny app + `service.py` + website backend | 1 | Sonnet / high | — |
+| 8 | Shiny app + `service.py` + website backend and page (library at `10e7286`, website at `03d9c52`; prompts/stage_08_app_website.md) | 1 | Sonnet / high | done (stage_08_app_website.md); 0 P0, 6 P1, 14 P2, 8 P3; all 6 P1 re-checked by the review session |
 | 9 | 9a docs consistency; 9b repo hygiene (build/CI, demos, duplicated assets, generated docs) | 2 | Haiku / medium | — |
 | 10 | Adversarial verification of every P0/P1 | per finding | Opus (C++/C API), Sonnet (rest) | — |
 | 11 | Synthesis: dedupe, cross-cutting themes, ranked fix plan | 1 | Opus / high | — |
