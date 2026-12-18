@@ -23,7 +23,7 @@ Excluded: `old_codebases/`, `agent_conversations/`, vendored third-party code
 | 6 | Parity: 6a signature inventory; 6b non-plot behaviour + binding tests; 6c static plot tests; 6d competition canvas tests (prompts/stage_06_parity.md) | 4 | 6a Haiku; 6b–6d Sonnet / high | done (stage_06a–d); 1 P0, 22 P1, 22 P2, 11 P3 |
 | 7 | Plotting + JS: 7a static plot bindings, 7b competition/surface bindings, 7c static JS, 7d competition JS (prompts/stage_07_plotting_js.md) | 4 | Sonnet / medium | done (stage_07a–d); 0 P0, 13 P1, 35 P2, 18 P3, with overlap between slices |
 | 8 | Shiny app + `service.py` + website backend and page (library at `10e7286`, website at `03d9c52`; prompts/stage_08_app_website.md) | 1 | Sonnet / high | done (stage_08_app_website.md); 0 P0, 6 P1, 14 P2, 8 P3; all 6 P1 re-checked by the review session |
-| 9 | 9a docs consistency; 9b repo hygiene (build/CI, demos, duplicated assets, generated docs) | 2 | Haiku / medium | — |
+| 9 | Docs and hygiene, split in four for size at `cd45c04`: 9a status and root documents and rule files, 9c architecture and development documents; 9b build, CI, scripts and hooks, 9d demos, duplicated and generated files (prompts/stage_09_docs_hygiene.md) | 4 | Haiku / medium | done (stage_09a–d); 0 P0, 13 P1, 29 P2, 44 P3 as the reviewers rated them. Re-check of the 13 P1 by the review session: 6 hold, 5 are confirmed but rated P2, 1 repeats S05a-008, 1 is not confirmed (notes in each report) |
 | 10 | Adversarial verification of every P0/P1 | per finding | Opus (C++/C API), Sonnet (rest) | — |
 | 11 | Synthesis: dedupe, cross-cutting themes, ranked fix plan | 1 | Opus / high | — |
 

@@ -1466,3 +1466,143 @@ the fraction shown beside it; (c) offer named rules (simple majority, three fift
 thirds, three quarters, unanimity) computed exactly, in place of a free slider.
 
 **Answer:**
+
+---
+
+## Raised by Stage 9 (documents and housekeeping): needed before the fix phase
+
+These came out of the four Stage 9 reports and were checked by the review session before
+being written here. None blocks Stage 10. Each lists options; pick one, or write your own.
+Questions that two reviewers asked are merged, and each names the findings it came from.
+
+Reviewer questions that need no answer from the owner and are left to the fix phase: the
+date of the 0.3.0 release (the change log says 17 March, the tag says 18 March); whether
+`r/r.Rproj` should be saved; which of the two notebook copies is the source; whether the six
+stream names in `DEVELOPMENT.md` are "standard" or "suggested"; and whether the shared
+library links on Linux (it does: the latest automatic check on a code change passed there).
+
+### Q52. Old status and plan documents
+Three documents describe finished or stopped work as if it were current.
+`docs/status/project_log.md` ends on 2026-03-30 (Q16 left open whether to keep it).
+`docs/status/competition_plan.md` (696 lines) is the plan for the candidate-competition
+work, which is finished; it names types, functions and folders that were built under other
+names (S09a-008). `docs/architecture/rendering_consolidation_evaluation.md` says at the top
+that the move away from Plotly is complete, and further down that the trial and the decision
+are still to come, with an empty decision record (S09c-006).
+Options: (a) move all three to `docs/status/archive/`, each with one line at the top saying
+when it stopped being current; (b) bring `project_log.md` up to date and keep it, and
+archive the other two; (c) delete `project_log.md` (the change log and the saved history
+cover it) and archive the other two.
+
+**Answer:**
+
+### Q53. Milestone names that were never saved as tags
+`MILESTONE_GATES.md` gives a tag name for each of six milestones (`phase-3`,
+`c-api-minimal`, `geometry-complete`, `aggregation-complete`, `c-api-extensions`,
+`visualization-complete`), and `git_reference.md` tells the reader to create `phase-0`,
+`phase-1` and `phase-2`. The saved history has two tags only, `v0.2.0` and `v0.3.0`
+(S09a-005, S09c-007).
+Options: (a) only releases are tagged: say so, and remove the phase-tag names and steps;
+(b) create the missing tags on the saves where each milestone was reached (someone has to
+pick those saves); (c) keep the names as history, with a note that the tags were not kept.
+
+**Answer:**
+
+### Q54. What the main README says the project does
+The README opens with three areas of work. The third, "Voting Rule Property Simulation",
+names a minimax rule and tests of monotonicity and strategy-proofness by simulation. None of
+these is in the code, and the roadmap lists that area as future work (S09a-001). The first
+area names the Yolk and the Heart (already covered by Q1 and Q14).
+Options: (a) the README describes only what exists today, and planned work goes under a
+"Planned" heading; (b) keep the three areas as the project's aim, each marked "available"
+or "planned".
+
+**Answer:**
+
+### Q55. The two generated websites saved in the repository
+`r/docs/` (226 files, 4.0 MB) and `docs/site/` (61 files, 3.8 MB) are produced by tools from
+the source files. The saved R site shows version 0.2.0 while the package says 0.3.0, and it
+lacks a method added since (S09d-012). Nothing rebuilds and saves them: the check that runs
+before an upload rebuilds both and then discards the result, deleting any unsaved file in
+those two folders as it does so (S09b-001, S09b-017).
+Options: (a) stop saving them: remove both folders from the repository and let GitHub build
+and publish the sites from the source; (b) keep them, and rebuild and save them as a step
+of each release; (c) keep them as they are.
+
+**Answer:**
+
+### Q56. When a check cannot run
+`scripts/check-all.sh` skips the R site build when R is missing and the Python site build
+when `mkdocs` is missing, and still ends with "All checks passed. Safe to push."
+(S09b-002).
+Options: (a) a missing tool is a failure; (b) the script finishes, says "passed, with steps
+skipped" and lists them; (c) keep as it is.
+
+**Answer:**
+
+### Q57. Stricter automatic checks
+Every automatic check (on GitHub and on the Mac) builds the fast version of the library.
+The compiler's extra warnings are switched on only in the debugging version, which no check
+builds, and no check runs the tests under the memory-error checker (S09b-005). Stage 0 of
+this review ran both by hand, once.
+Options: (a) add to GitHub's checks one build with warnings on and one run of the tests
+under the memory-error checker; (b) add the warnings build only; (c) leave as it is.
+
+**Answer:**
+
+### Q58. The demo scripts
+The R and Python demo scripts come in pairs with the same name, and their headers call them
+the same model. Only the five-candidate pair is the same. The others differ in the number
+and kind of voters, the starting positions, the strategies and the step size (for example
+the two-candidate demo: 20 Gaussian voters and two hunters in Python, 10 uniform voters and
+a hunter against an aggregator in R; S09d-017). Most demos open a browser window without
+asking, and several only work on a Mac (S09d-020). `devScript_MAIN.R` reinstalls the
+package and rewrites its help pages when run from the top (S09d-001).
+Options: (a) the pairs must match: the owner says which side of each pair is intended, and
+the other is changed; (b) the demos are separate examples: remove the words "same model"
+and leave them; (c) cut the demos down to a small set that is kept in step and checked.
+For the windows: (i) keep opening them; (ii) open only when asked.
+
+**Answer:**
+
+### Q59. The R vignette
+The walkthrough for R users has its source in `r/doc/spatial_voting.Rmd`. R builds such
+pages from a folder named `vignettes/`, which does not exist, and `r/.Rbuildignore` leaves
+`doc` out of the built package. The page users get is a ready-made copy in `r/inst/doc/`,
+which nothing rebuilds; it already disagrees with the code in two places (S09d-007,
+S09d-013, S09d-019). (Whether R then lists it as a vignette was not tested.)
+Options: (a) move the source to `r/vignettes/` so R builds it with the package; (b) drop
+the vignette and keep the Python notebook and the R demos as the walkthrough.
+
+**Answer:**
+
+### Q60. Side branches for unfinished work
+`DEVELOPMENT.md:21-22` recommends a side branch for unfinished work. `git_reference.md:163`
+says branching is not worth it and is deferred (S09c-016). What happens today is a third
+thing: review notes go straight to the main version, and code changes go through a checked
+request (as the two fixes in October and November did).
+Options: (a) both documents describe today's practice; (b) no side branches at all;
+(c) side branches whenever work is unfinished.
+
+**Answer:**
+
+### Q61. Overlay names for the uncovered set and the core
+`canvas_overlay_schema.md` lists `uncovered_set` and `core` (with `yolk` and `heart`, which
+Q1 and Q14 remove) among the overlays an animation accepts. R and Python accept four names
+only: `centroid`, `marginal_median`, `geometric_mean` and `pareto_set` (S09c-002).
+Options: (a) remove the two names from the document until they are built; (b) keep them,
+marked "planned"; (c) build them (the library already computes the uncovered set boundary).
+
+**Answer:**
+
+### Q62. The default loss function
+With no loss given, R uses linear loss and Python uses quadratic loss; the default
+threshold is 0 in R and 1 in Python. The same call gives different numbers in the two
+languages (`distance_to_utility(2)` is -2 in R and -4 in Python). Stage 5 found this
+(S05a-008, S05c-002) and Stage 9 met it again in a demo that prints quadratic values under
+the heading "linear loss" (S09d-003). The fix is to use one default in both; which one is
+the owner's choice.
+Options: (a) linear in both; (b) quadratic in both; (c) no default: the user must name the
+loss. For the threshold: (i) 0 in both; (ii) 1 in both; (iii) no default.
+
+**Answer:**
