@@ -25,7 +25,7 @@ Excluded: `old_codebases/`, `agent_conversations/`, vendored third-party code
 | 8 | Shiny app + `service.py` + website backend and page (library at `10e7286`, website at `03d9c52`; prompts/stage_08_app_website.md) | 1 | Sonnet / high | done (stage_08_app_website.md); 0 P0, 6 P1, 14 P2, 8 P3; all 6 P1 re-checked by the review session |
 | 9 | Docs and hygiene, split in four for size at `cd45c04`: 9a status and root documents and rule files, 9c architecture and development documents; 9b build, CI, scripts and hooks, 9d demos, duplicated and generated files (prompts/stage_09_docs_hygiene.md) | 4 | Haiku / medium | done (stage_09a–d); 0 P0, 13 P1, 29 P2, 44 P3 as the reviewers rated them. Re-check of the 13 P1 by the review session: 6 hold, 5 are confirmed but rated P2, 1 repeats S05a-008, 1 is not confirmed (notes in each report) |
 | 10 | Adversarial verification of every P0/P1: 158 findings (15 P0, 143 P1) at `cbeb486`, one checker per report by the owner's choice (prompts/stage_10_verification.md) | 32 | Opus (Stage 2, Stage 3, Copilot findings), Sonnet (rest) | done (stage_10_verification.md, stage_10_verdicts/); none refuted; 107 confirmed as rated, 37 confirmed with another severity, 6 partly right, 5 decided work, 3 fixed. After the check: 11 P0, 100 P1, 41 P2, 2 P3, 4 none |
-| 11 | Synthesis: dedupe, cross-cutting themes, ranked fix plan | 1 | Opus / high | — |
+| 11 | Synthesis: dedupe, cross-cutting themes, ranked fix plan (at `1706c61`; prompts/stage_11_synthesis.md) | 1 | Opus / high | done (stage_11_synthesis.md, findings_ledger.md); 563 findings, 539 after merging 24 repeats; final severity 10 P0, 90 P1, 267 P2, 168 P3, 4 none; 96 fix packages, 74 ready now and 22 waiting for an owner answer |
 
 Exact files and line ranges for every slice are in
 [stage_01_architecture_map.md](stage_01_architecture_map.md) §9.
@@ -57,4 +57,7 @@ at a time so the rubric can be adjusted between them.
   `stage_10_verdicts/` holds each checker's full verdicts.
 - `copilot_findings.md` — verified issues from GitHub Copilot's reviews of PRs #1 and #3
   (SCP-nnn); Stages 10 and 11 include them.
-- `findings_ledger.md` — merged, deduplicated findings (built in Stage 11).
+- `stage_11_synthesis.md`: the plain-words summary, the themes, and the ranked fix plan
+  (96 fix packages).
+- `findings_ledger.md`: every finding with its final severity, status, fix package and the
+  owner questions that block it (built by script from the Stage 11 assignments).

@@ -1606,3 +1606,47 @@ Options: (a) linear in both; (b) quadratic in both; (c) no default: the user mus
 loss. For the threshold: (i) 0 in both; (ii) 1 in both; (iii) no default.
 
 **Answer:**
+
+---
+
+## Raised by Stage 11 (synthesis): needed before the packages named
+
+Three decisions that the fix plan needs and that no earlier question covers. Each names the
+fix package that waits for it (`stage_11_synthesis.md`).
+
+### Q63. The Predator's default target
+Q8 made the Predator's target an option: `largest` (the largest party; Laver 2005, and
+Laver & Sergenti ch. 3; this is what the code does today) or `nearest_larger` (the closest
+party with more support; Laver & Sergenti ch. 7). Q8 left the default "not decided". Package
+F53 keeps `largest` as the default until this is answered.
+Options: (a) `largest`; (b) `nearest_larger`; (c) no default: the user must name the target.
+
+**Answer:**
+
+### Q64. How an Aggregator moves
+Today an Aggregator turns towards the average position of its supporters and then moves by
+the run's step size, like every other strategy. When the step is longer than the distance
+to that average, it overshoots and can swing back and forth for ever: one Aggregator at 0
+with voters at 0.2, 0.3 and 0.4 and a step of 1 goes 0, 1, 0, 1, ... and the run never
+settles (S02d-007). In Laver & Sergenti the Aggregator moves straight to the average of its
+supporters. Under the "reference, not target" principle this is a design choice, so package
+F07 will not change it without an answer.
+Options: (a) the Aggregator moves to its supporters' average in one move, as in Laver &
+Sergenti; (b) it moves by the step size but never past the average, with the Laver &
+Sergenti move as an opt-in setting; (c) keep today's rule as the default and add the Laver &
+Sergenti move as an opt-in setting.
+
+**Answer:**
+
+### Q65. Does the answer to Q38 cover every function that takes points?
+Q38 asks what the plot functions should do with an n x 2 matrix of voters. The same thing
+happens outside plotting: in R, 10 of the 12 other functions that take points read a matrix
+column by column with no error (for example `winset_2d`, `centroid_2d`, `convex_hull_2d`,
+`copeland_scores_2d`), and so does the utility matrix of `profile_from_utility_matrix`
+(S06b-003, S05a-001). Package F35 applies the Q38 answer; this question sets how far it
+reaches.
+Options: (a) the Q38 answer applies to every R and Python function that takes points or a
+matrix of utilities; (b) it applies to the plot functions only, and every other function
+rejects a matrix with an error that says to pass a flat vector.
+
+**Answer:**
