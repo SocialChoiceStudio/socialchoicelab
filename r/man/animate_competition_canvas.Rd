@@ -72,8 +72,10 @@ sensitivity 1, producing pure iso-distance curves that match competition
 vote logic.}
 
 \item{ic_dist_config}{Distance configuration for IC computation (from
-\code{\link{make_dist_config}}). Should match the \code{dist_config} used
-in \code{\link{competition_run}}. Default \code{NULL} uses 2D Euclidean.}
+\code{\link{make_dist_config}}). Default \code{NULL} uses the distance
+configuration the competition actually ran under (\code{trace$dist_config()});
+pass an explicit value only to deliberately show indifference curves
+under a different metric than the trace.}
 
 \item{ic_num_samples}{Integer >= 3. Number of polygon vertices sampled per
 indifference curve for smooth shapes (circle / ellipse / superellipse).
@@ -92,9 +94,10 @@ metric (\code{winset_dist_config}); no assumption is made about which
 rule is in use.}
 
 \item{winset_dist_config}{Distance configuration for WinSet computation
-(from \code{\link{make_dist_config}}). Should match the
-\code{dist_config} used in \code{\link{competition_run}}. Default
-\code{NULL} uses 2D Euclidean.}
+(from \code{\link{make_dist_config}}). Default \code{NULL} uses the
+distance configuration the competition actually ran under
+(\code{trace$dist_config()}); pass an explicit value only to
+deliberately show the WinSet under a different metric than the trace.}
 
 \item{winset_k}{Voting rule threshold passed to \code{\link{winset_2d}}.
 Use \code{"simple"} for simple majority, or a positive integer \code{k}.
@@ -109,14 +112,17 @@ Default \code{1000L}.}
 
 \item{compute_voronoi}{Logical. When \code{TRUE}, compute Euclidean Voronoi
 (candidate) regions per frame and show a "Voronoi" toggle in the canvas.
-Currently only Euclidean (L2, uniform weights) is supported; a
-non-Euclidean \code{voronoi_dist_config} raises an error. Default
-\code{FALSE}.}
+Requires the trace itself to have run under Euclidean (L2) distance with
+uniform salience (\code{trace$dist_config()}) — raises an error naming
+the trace's actual metric otherwise, since Voronoi regions are only
+geometrically valid relative to the metric the competition used.
+Default \code{FALSE}.}
 
 \item{voronoi_dist_config}{Distance configuration for Voronoi (must be
 Euclidean when \code{compute_voronoi} is \code{TRUE}). Default
-\code{NULL} uses 2D Euclidean. If provided, must be Euclidean with
-uniform salience; otherwise an error is raised.}
+\code{NULL} uses the trace's own distance configuration, which must
+itself be Euclidean with uniform salience for \code{compute_voronoi = TRUE}
+to succeed.}
 }
 \value{
 An \code{htmlwidget} object of class \code{competition_canvas}.

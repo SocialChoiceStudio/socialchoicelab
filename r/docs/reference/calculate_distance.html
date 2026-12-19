@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">socialchoicelab</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,7 +55,10 @@
 
 <dt id="arg-dist-config">dist_config<a class="anchor" aria-label="anchor" href="#arg-dist-config"></a></dt>
 <dd><p>Distance configuration from <code><a href="make_dist_config.html">make_dist_config</a></code>.
-<code>n_weights</code> in <code>dist_config</code> must equal <code>length(ideal)</code>.</p></dd>
+<code>ideal</code> and <code>alt</code> must each have one coordinate per weight in
+<code>dist_config</code>; any other length is an error. The default
+configuration is two-dimensional, so for points in another dimension
+pass, for example, <code>make_dist_config(n_dims = 3L)</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

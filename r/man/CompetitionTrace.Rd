@@ -27,6 +27,7 @@ Wraps the \code{SCS_CompetitionTrace} C handle. Create traces with
 \item \href{#method-CompetitionTrace-final_vote_shares}{\code{CompetitionTrace$final_vote_shares()}}
 \item \href{#method-CompetitionTrace-final_seat_shares}{\code{CompetitionTrace$final_seat_shares()}}
 \item \href{#method-CompetitionTrace-strategy_kinds}{\code{CompetitionTrace$strategy_kinds()}}
+\item \href{#method-CompetitionTrace-dist_config}{\code{CompetitionTrace$dist_config()}}
 \item \href{#method-CompetitionTrace-clone}{\code{CompetitionTrace$clone()}}
 }
 }
@@ -223,6 +224,25 @@ Return the strategy kind for each competitor.
 
 \subsection{Returns}{
 Character vector of strategy names (e.g. "hunter", "aggregator").
+}
+}
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-CompetitionTrace-dist_config"></a>}}
+\if{latex}{\out{\hypertarget{method-CompetitionTrace-dist_config}{}}}
+\subsection{Method \code{dist_config()}}{
+Return the distance configuration this trace actually
+ran under. Use this (rather than assuming Euclidean) before
+requesting overlays in \code{\link{animate_competition_canvas}} that
+are only valid for a specific metric, e.g. Voronoi candidate regions
+(Euclidean only). See \code{docs/status/ROADMAP.md}, section
+Non-Euclidean geometry.
+\subsection{Usage}{
+\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$dist_config()}\if{html}{\out{</div>}}
+}
+
+\subsection{Returns}{
+A distance-configuration list in the same shape as
+\code{\link{make_dist_config}}'s return value.
 }
 }
 \if{html}{\out{<hr>}}

@@ -1,4 +1,4 @@
-# Load a competition canvas from a .scscanvas file
+# Load a competition canvas from a .scsview file
 
 Reads a file written by
 [`save_competition_canvas`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/save_competition_canvas.md)
@@ -17,7 +17,7 @@ load_competition_canvas(path, width = NULL, height = NULL)
 
 - path:
 
-  Path to a `.scscanvas` JSON file.
+  Path to a `.scsview` JSON file.
 
 - width, height:
 

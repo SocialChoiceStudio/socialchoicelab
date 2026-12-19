@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pre-push.sh — pre-push hook that runs the full check suite when r/ or python/ changed.
+# pre-push.sh — pre-push hook that runs the full check suite when code changed.
 #
 # Install:
 #   cp scripts/pre-push.sh .git/hooks/pre-push && chmod +x .git/hooks/pre-push
@@ -7,8 +7,15 @@
 # Skip for a single push (use sparingly):
 #   git push --no-verify
 #
-# The check is skipped automatically when neither r/ nor python/ files were
-# changed in the commits being pushed.
+# The check runs when the commits being pushed change anything that
+# check-all.sh tests: the C++ core and C API (src/, include/, tests/,
+# CMakeLists.txt), the bindings (r/, python/) or the check scripts themselves
+# (scripts/, lint.sh). It is skipped for pushes that change only documents.
+#
+# The hook always checks the checkout it runs in, with that checkout's own
+# build/ and include/. It sets SCS_LIB_PATH and SCS_INCLUDE_PATH itself, so a
+# value exported by a shell profile (for example the main checkout's build/
+# while pushing from a git worktree) cannot make it test another library.
 
 set -euo pipefail
 
@@ -16,7 +23,8 @@ ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
 # Collect all commits being pushed (stdin format: <local-ref> <local-sha> <remote-ref> <remote-sha>)
-CHANGED_BINDINGS=0
+CHANGED_CODE=0
+CODE_PATHS='^(src|include|tests|r|python|scripts)/|^(CMakeLists\.txt|lint\.sh)$'
 while read -r local_ref local_sha remote_ref remote_sha; do
   # remote_sha is all-zeros when the remote branch doesn't exist yet.
   if [[ "$remote_sha" == "0000000000000000000000000000000000000000" ]]; then
@@ -27,17 +35,21 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
   # Not grep -q: it exits at the first match, git diff then dies of SIGPIPE on
   # a long file list, and pipefail turns that into "no match" (skipped checks).
-  if git diff --name-only "$BASE" "$local_sha" 2>/dev/null | grep -E '^(r|python)/' >/dev/null; then
-    CHANGED_BINDINGS=1
+  if git diff --name-only "$BASE" "$local_sha" 2>/dev/null | grep -E "$CODE_PATHS" >/dev/null; then
+    CHANGED_CODE=1
     break
   fi
 done
 
-if [[ $CHANGED_BINDINGS -eq 0 ]]; then
-  exit 0  # no binding files changed; skip the check
+if [[ $CHANGED_CODE -eq 0 ]]; then
+  exit 0  # only documents changed; skip the check
 fi
 
-echo "pre-push: r/ or python/ files changed — running full check suite."
+export SCS_LIB_PATH="$ROOT/build"
+export SCS_INCLUDE_PATH="$ROOT/include"
+
+echo "pre-push: code files changed — running full check suite."
+echo "pre-push: checking $ROOT with its own build/."
 echo "pre-push: (skip with: git push --no-verify)"
 echo ""
 

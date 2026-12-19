@@ -30,7 +30,8 @@ weighted_winset_2d(
 
 - weights:
 
-  Positive numeric vector of voter weights (length = n_voters).
+  Positive numeric vector of voter weights, exactly one per voter. Any
+  other length is an error.
 
 - threshold:
 

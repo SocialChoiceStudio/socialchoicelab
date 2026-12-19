@@ -12,17 +12,20 @@ profile_from_utility_matrix(utilities, n_voters, n_alts)
 
 - utilities:
 
-  Numeric matrix (n_voters × n_alts), or a flat row-major vector of
-  length n_voters \* n_alts. `utilities[v, a]` is the utility of voter
-  `v` for alternative `a`. Higher utility = preferred.
+  Numeric matrix with one row per voter and one column per alternative
+  (n_voters × n_alts), so that `utilities[v, a]` is the utility of voter
+  `v` for alternative `a`; or a flat vector of length n_voters \* n_alts
+  that lists voter 1's utilities first, then voter 2's, and so on.
+  Higher utility = preferred. A matrix of any other shape, or a vector
+  of any other length, is an error.
 
 - n_voters:
 
-  Integer. Number of voters.
+  Integer. Number of voters (at least 1).
 
 - n_alts:
 
-  Integer. Number of alternatives.
+  Integer. Number of alternatives (at least 1).
 
 ## Value
 

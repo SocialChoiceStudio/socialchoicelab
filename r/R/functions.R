@@ -233,6 +233,13 @@ level_set_to_polygon <- function(level_set, n_samples = 64L) {
 #' @param n_samples Integer. Sample count for smooth shapes; ignored for polygon
 #'   level sets (Manhattan / Chebyshev). Default: 64.
 #' @return Numeric matrix (n_pts × 2) with columns \code{x} and \code{y}.
+#' @examples
+#' \dontrun{
+#' lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
+#' dc <- make_dist_config(distance_type = "euclidean", weights = c(1, 1))
+#' poly <- level_set_polygon_2d(1, -0.5, utility_level = -0.5, lc, dc, n_samples = 32L)
+#' plot(poly, type = "l", asp = 1)
+#' }
 #' @export
 level_set_polygon_2d <- function(ideal_x, ideal_y, utility_level,
                                     loss_config = make_loss_config(),

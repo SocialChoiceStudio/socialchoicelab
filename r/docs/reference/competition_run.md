@@ -1,6 +1,8 @@
 # Run a spatial candidate competition simulation
 
-Run a spatial candidate competition simulation
+The number of competitors is `length(strategy_kinds)` and the number of
+dimensions is the number of weights in `dist_config`. Every other vector
+must have the matching length; a mismatch is an error.
 
 ## Usage
 
@@ -34,7 +36,8 @@ competition_run(
 
 - competitor_headings:
 
-  Optional numeric vector matching `competitor_positions`, or `NULL`.
+  Optional numeric vector of the same length as `competitor_positions`,
+  or `NULL`.
 
 - dist_config:
 

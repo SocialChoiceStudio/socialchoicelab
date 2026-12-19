@@ -37,6 +37,8 @@ Wraps the `SCS_CompetitionTrace` C handle. Create traces with
 
 - [`CompetitionTrace$strategy_kinds()`](#method-CompetitionTrace-strategy_kinds)
 
+- [`CompetitionTrace$dist_config()`](#method-CompetitionTrace-dist_config)
+
 - [`CompetitionTrace$clone()`](#method-CompetitionTrace-clone)
 
 ------------------------------------------------------------------------
@@ -240,6 +242,27 @@ Return the strategy kind for each competitor.
 #### Returns
 
 Character vector of strategy names (e.g. "hunter", "aggregator").
+
+------------------------------------------------------------------------
+
+### Method `dist_config()`
+
+Return the distance configuration this trace actually ran under. Use
+this (rather than assuming Euclidean) before requesting overlays in
+[`animate_competition_canvas`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/animate_competition_canvas.md)
+that are only valid for a specific metric, e.g. Voronoi candidate
+regions (Euclidean only). See `docs/status/ROADMAP.md`, section
+Non-Euclidean geometry.
+
+#### Usage
+
+    CompetitionTrace$dist_config()
+
+#### Returns
+
+A distance-configuration list in the same shape as
+[`make_dist_config`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/make_dist_config.md)'s
+return value.
 
 ------------------------------------------------------------------------
 

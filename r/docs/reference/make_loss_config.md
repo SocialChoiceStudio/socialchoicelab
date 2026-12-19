@@ -39,6 +39,9 @@ make_loss_config(
 
   Numeric. Indifference radius τ used by threshold loss.
 
+  Each of the four numbers must be a single number; `NULL`, `NA` or an
+  empty vector is an error.
+
 ## Value
 
 A named list accepted by all functions that take a loss configuration

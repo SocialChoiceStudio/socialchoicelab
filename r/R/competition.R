@@ -139,7 +139,7 @@ CompetitionTrace <- R6::R6Class(
     #'   ran under. Use this (rather than assuming Euclidean) before
     #'   requesting overlays in \code{\link{animate_competition_canvas}} that
     #'   are only valid for a specific metric, e.g. Voronoi candidate regions
-    #'   (Euclidean only). See \code{docs/status/ROADMAP.md} \u00a7
+    #'   (Euclidean only). See \code{docs/status/ROADMAP.md}, section
     #'   Non-Euclidean geometry.
     #' @return A distance-configuration list in the same shape as
     #'   \code{\link{make_dist_config}}'s return value.

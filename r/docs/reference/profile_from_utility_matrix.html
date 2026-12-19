@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">socialchoicelab</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,17 +46,20 @@
 
 
 <dl><dt id="arg-utilities">utilities<a class="anchor" aria-label="anchor" href="#arg-utilities"></a></dt>
-<dd><p>Numeric matrix (n_voters × n_alts), or a flat row-major
-vector of length n_voters * n_alts. <code>utilities[v, a]</code> is the utility
-of voter <code>v</code> for alternative <code>a</code>. Higher utility = preferred.</p></dd>
+<dd><p>Numeric matrix with one row per voter and one column per
+alternative (n_voters × n_alts), so that <code>utilities[v, a]</code> is the
+utility of voter <code>v</code> for alternative <code>a</code>; or a flat vector of
+length n_voters * n_alts that lists voter 1's utilities first, then
+voter 2's, and so on. Higher utility = preferred. A matrix of any other
+shape, or a vector of any other length, is an error.</p></dd>
 
 
 <dt id="arg-n-voters">n_voters<a class="anchor" aria-label="anchor" href="#arg-n-voters"></a></dt>
-<dd><p>Integer. Number of voters.</p></dd>
+<dd><p>Integer. Number of voters (at least 1).</p></dd>
 
 
 <dt id="arg-n-alts">n_alts<a class="anchor" aria-label="anchor" href="#arg-n-alts"></a></dt>
-<dd><p>Integer. Number of alternatives.</p></dd>
+<dd><p>Integer. Number of alternatives (at least 1).</p></dd>
 
 </dl></div>
     <div class="section level2">
