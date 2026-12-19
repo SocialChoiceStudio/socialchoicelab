@@ -219,6 +219,20 @@ def test_profile_from_utility_matrix():
         assert r0[0] == 0   # highest utility for voter 0 is alt 0
 
 
+def test_profile_from_utility_matrix_reads_rows_as_voters():
+    # No ties, and reading the matrix column by column would give a different
+    # answer.  Same values as the R test "profile_from_utility_matrix reads a
+    # matrix voter by voter" (R indices are 1-based).
+    U = np.array([[1.0, 2.0],
+                  [2.0, 1.0],
+                  [1.0, 5.0]])
+    expected = [[1, 0], [0, 1], [1, 0]]
+    with scl.profile_from_utility_matrix(U, 3, 2) as p:
+        assert np.asarray(p.export()).tolist() == expected
+    with scl.profile_from_utility_matrix([1, 2, 2, 1, 1, 5], 3, 2) as p:
+        assert np.asarray(p.export()).tolist() == expected
+
+
 def test_profile_impartial_culture():
     with scl.StreamManager(42, ["ic"]) as sm:
         with scl.profile_impartial_culture(10, 4, sm, "ic") as p:

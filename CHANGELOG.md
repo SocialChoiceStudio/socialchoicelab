@@ -47,6 +47,23 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Fixed
 
+#### R: experiment positions and utility matrices in the right order (review package F03)
+
+Findings S05a-001 and S06b-001. Python was already correct; R now gives the same numbers.
+
+- **`profile_from_utility_matrix` (R) read a matrix column by column.** R stores a matrix
+  column by column and the C API reads voter by voter, so a utility matrix gave voters the
+  wrong rankings (rows (1,2), (2,1), (1,5) ranked alternative 2 first for all three
+  voters). A matrix is now read one row per voter, and its shape must be `n_voters` by
+  `n_alts`. A flat vector keeps its meaning: voter 1's utilities first.
+- **`CompetitionExperiment$run_final_positions()` (R) returned the wrong layout.** The
+  array had the documented dimensions (run x competitor x dimension) but the values were
+  in C order, so a slice such as `positions[2, , ]` was not run 2. The glue now moves each
+  value to its R position, as it already did for vote shares and seat shares.
+- **Tests.** The R test that expected the wrong layout is corrected. New tests with the
+  same values in R and Python: a 2-run, 3-competitor, 2D experiment, and a tie-free 3 by 2
+  utility matrix.
+
 #### R and Python check vector lengths before calling the library (review package F02)
 
 Findings S05b-001 to S05b-004, S05c-001, S05d-001, S05a-003, S06b-004, S05b-014, S05b-015.

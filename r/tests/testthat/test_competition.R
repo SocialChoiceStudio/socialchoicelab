@@ -106,9 +106,38 @@ test_that("competition_run_experiment returns summary statistics", {
   expect_equal(experiment$run_final_seat_shares(),
                matrix(rep(c(1, 0), 3), nrow = 3, byrow = TRUE),
                tolerance = 1e-12)
+  # Run x competitor x dimension: competitor 1 is at 0 and competitor 2 at 3
+  # in every run. (This test used to expect c(0, 3, 0, 3, 0, 3), which puts
+  # competitor 1 at 3 in run 2: review finding S06b-001.)
   expect_equal(experiment$run_final_positions(),
-               array(c(0, 3, 0, 3, 0, 3), dim = c(3, 2, 1)),
+               array(c(0, 0, 0, 3, 3, 3), dim = c(3, 2, 1)),
                tolerance = 1e-12)
+})
+
+test_that("run_final_positions is run x competitor x dimension in 2D", {
+  skip_without_lib()
+  # Three stickers never move, so every run ends where it started. The
+  # positions are all different, so any mix-up of run, competitor or
+  # dimension shows. Same values as the Python test
+  # test_run_final_positions_layout_2d.
+  start <- matrix(c(0.1, 0.2,
+                    0.3, 0.4,
+                    0.5, 0.6), nrow = 3, byrow = TRUE)
+  experiment <- competition_run_experiment(
+    as.double(t(start)),
+    c("sticker", "sticker", "sticker"),
+    c(0, 0, 1, 1, 0.5, 0.5),
+    dist_config = make_dist_config(n_dims = 2L),
+    master_seed = 7,
+    num_runs = 2L
+  )
+  positions <- experiment$run_final_positions()
+  expect_identical(dim(positions), c(2L, 3L, 2L))
+  for (run in 1:2) {
+    expect_equal(positions[run, , ], start, tolerance = 1e-12)
+  }
+  expect_equal(positions[2, 3, ], c(0.5, 0.6), tolerance = 1e-12)
+  expect_equal(positions[, 2, 1], c(0.3, 0.3), tolerance = 1e-12)
 })
 
 # ---------------------------------------------------------------------------
