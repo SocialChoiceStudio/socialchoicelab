@@ -81,6 +81,20 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
   and from the C API; `test_stream_name_errors.R` and `test_stream_name_errors.py` check
   it from R and Python.
 
+#### Python could freeze when it cleaned up a library object
+
+- **Garbage collection could freeze Python forever.** cffi looks up a C function the
+  first time it is used, while holding a lock that the same thread cannot take twice.
+  `StreamManager`, `Profile`, `Winset`, `CompetitionTrace` and `CompetitionExperiment`
+  used their `*_destroy` function for the first time in `__del__`. When garbage
+  collection ran one of those `__del__` methods during another cffi lookup, Python waited
+  on the lock forever. The loader now looks up the five destroy functions at import.
+  Objects closed with `with` were not affected. R is not affected: its clean-up runs in C.
+- **Tests.** `test_cleanup_no_freeze.py` runs in a separate Python process with a time
+  limit: it holds cffi's lock and drops the last reference to a `StreamManager` and a
+  `Profile`, and it checks that all five destroy functions are looked up at import. All
+  three tests failed before the fix (both objects froze Python).
+
 #### Salience weights in 2D shapes (review findings S02a-001, S02b-001, S02b-003)
 
 - **Equal non-unit weights gave shapes of the wrong size.** With Euclidean distance and
