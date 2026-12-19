@@ -9,7 +9,7 @@ StreamManager: reproducible pseudo-random number streams"></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">socialchoicelab</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -87,8 +87,12 @@ immediately after creation.</p></dd>
 
 </div><p></p><hr><a id="method-StreamManager-register"></a><div class="section">
 <h3 id="method-register-">Method <code>register()</code><a class="anchor" aria-label="anchor" href="#method-register-"></a></h3>
-<p>Register allowed stream names. Only registered names may
-be used with PRNG draw functions.</p><div class="section">
+<p>Register allowed stream names. Once any names are
+registered, every function that takes a stream name (the draw
+methods, profile generators, voter sampling and
+<code>tie_break = "random"</code>) accepts only registered names, and any
+other name stops with an error that names it. If no names are
+registered, any name is accepted.</p><div class="section">
 <h4 id="usage-1">Usage<a class="anchor" aria-label="anchor" href="#usage-1"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">StreamManager</span><span class="op">$</span><span class="fu">register</span><span class="op">(</span><span class="va">stream_names</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>

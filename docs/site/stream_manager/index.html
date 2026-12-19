@@ -1197,7 +1197,11 @@ creation.</p>
     <div class="doc doc-contents ">
 
         <p>Register allowed stream names.</p>
-<p>Only registered names may be used with PRNG draw methods.</p>
+<p>Once any names are registered, every function that takes a stream
+name (the draw methods, profile generators, voter sampling and
+<code>tie_break="random"</code>) accepts only registered names, and any other
+name raises an error that names it. If no names are registered, any
+name is accepted.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>

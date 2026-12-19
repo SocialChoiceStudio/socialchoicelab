@@ -47,6 +47,28 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Fixed
 
+#### Unregistered stream name in a random tie-break (review findings S03b-001, S04f-002)
+
+- **A stream name that is not registered aborted R or Python.** With
+  `tie_break = "random"` and a `StreamManager` that has registered names, a name outside
+  that set threw a C++ exception through the C API and killed the process (exit 134), even
+  when there was no tie. This affected `plurality_one_winner`, `borda_one_winner`,
+  `borda_ranking`, `antiplurality_one_winner`, `scoring_rule_one_winner`, `rank_by_scores`
+  and `pairwise_ranking_from_matrix` in R and Python (`scs_plurality_one_winner`,
+  `scs_borda_one_winner`, `scs_borda_ranking`, `scs_antiplurality_one_winner`,
+  `scs_scoring_rule_one_winner`, `scs_rank_by_scores` and
+  `scs_pairwise_ranking_from_matrix` in the C API). They now return
+  `SCS_ERROR_INVALID_ARGUMENT` with a message that names the stream and says to register
+  it or use a registered name; R stops with that error and Python raises
+  `SCSInvalidArgumentError`.
+- **Tests.** New tests in `test_c_api.cpp`, `test_tie_break_streams.R` and
+  `test_tie_break_streams.py` run all seven functions with a real `StreamManager`: an
+  unregistered name gives the error, and a registered name breaks a real tie, picks one of
+  the tied alternatives, and repeats with the same seed.
+- **Docs.** The R and Python help for `StreamManager` `register` now says that registered
+  names apply to every function that takes a stream name, that any other name gives an
+  error, and that any name is accepted when none are registered.
+
 #### Salience weights in 2D shapes (review findings S02a-001, S02b-001, S02b-003)
 
 - **Equal non-unit weights gave shapes of the wrong size.** With Euclidean distance and

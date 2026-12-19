@@ -62,8 +62,11 @@ Create a new StreamManager.
 
 ### Method `register()`
 
-Register allowed stream names. Only registered names may be used with
-PRNG draw functions.
+Register allowed stream names. Once any names are registered, every
+function that takes a stream name (the draw methods, profile generators,
+voter sampling and `tie_break = "random"`) accepts only registered
+names, and any other name stops with an error that names it. If no names
+are registered, any name is accepted.
 
 #### Usage
 

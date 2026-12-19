@@ -3018,24 +3018,44 @@ CppTieBreak to_cpp_tie_break(SCS_TieBreak tb) {
                                              : CppTieBreak::kRandom;
 }
 
-// Resolve a PRNG* for _one_winner calls.
-// Returns false and sets error if kRandom is requested but mgr/stream_name
-// are null.
-bool resolve_prng(SCS_TieBreak tb, SCS_StreamManager* mgr,
-                  const char* stream_name, CppPRNG** out_prng, char* err_buf,
-                  int err_buf_len) {
-  if (tb == SCS_TIEBREAK_RANDOM) {
-    if (!mgr || !stream_name) {
-      set_error(err_buf, err_buf_len,
-                "SCS_TIEBREAK_RANDOM requires a non-null SCS_StreamManager "
-                "and stream_name");
-      return false;
-    }
-    *out_prng = &mgr->mgr.get_stream(stream_name);
-  } else {
-    *out_prng = nullptr;
+// Resolve a PRNG* for the tie-breaking entry points.
+// Returns SCS_OK, or an error code with err_buf set: SCS_ERROR_INVALID_ARGUMENT
+// if kRandom is requested but mgr/stream_name are null, or if stream_name is
+// not in the manager's registered set. Never throws, so callers may call it
+// outside their try block.
+int resolve_prng(SCS_TieBreak tb, SCS_StreamManager* mgr,
+                 const char* stream_name, CppPRNG** out_prng, char* err_buf,
+                 int err_buf_len) {
+  *out_prng = nullptr;
+  if (tb != SCS_TIEBREAK_RANDOM) return SCS_OK;
+  if (!mgr || !stream_name) {
+    set_error(err_buf, err_buf_len,
+              "SCS_TIEBREAK_RANDOM requires a non-null SCS_StreamManager "
+              "and stream_name");
+    return SCS_ERROR_INVALID_ARGUMENT;
   }
-  return true;
+  try {
+    *out_prng = &mgr->mgr.get_stream(stream_name);
+    return SCS_OK;
+  } catch (const std::invalid_argument&) {
+    // get_stream throws only when an allowlist is set and the name is not
+    // in it. snprintf does not allocate, so this handler cannot throw.
+    if (err_buf && err_buf_len > 0) {
+      std::snprintf(err_buf, static_cast<size_t>(err_buf_len),
+                    "Random tie-break failed: the stream name \"%s\" is not "
+                    "registered with this StreamManager. Register the name on "
+                    "the StreamManager first, or pass a stream_name that is "
+                    "already registered.",
+                    stream_name);
+    }
+    return SCS_ERROR_INVALID_ARGUMENT;
+  } catch (const std::bad_alloc&) {
+    set_error(err_buf, err_buf_len, "Random tie-break failed: out of memory");
+    return SCS_ERROR_OUT_OF_MEMORY;
+  } catch (const std::exception& e) {
+    set_error(err_buf, err_buf_len, e.what());
+    return SCS_ERROR_INTERNAL;
+  }
 }
 
 // Copy a vector<int> winners list into a caller buffer with size-query support.
@@ -3115,8 +3135,9 @@ extern "C" int scs_plurality_one_winner(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  if (!resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len))
-    return SCS_ERROR_INVALID_ARGUMENT;
+  const int prng_rc =
+      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  if (prng_rc != SCS_OK) return prng_rc;
   try {
     *out_winner = socialchoicelab::aggregation::plurality_one_winner(
         p->profile, to_cpp_tie_break(tie_break), prng);
@@ -3187,8 +3208,9 @@ extern "C" int scs_borda_one_winner(const SCS_Profile* p,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  if (!resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len))
-    return SCS_ERROR_INVALID_ARGUMENT;
+  const int prng_rc =
+      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  if (prng_rc != SCS_OK) return prng_rc;
   try {
     *out_winner = socialchoicelab::aggregation::borda_one_winner(
         p->profile, to_cpp_tie_break(tie_break), prng);
@@ -3219,8 +3241,9 @@ extern "C" int scs_borda_ranking(const SCS_Profile* p, SCS_TieBreak tie_break,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  if (!resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len))
-    return SCS_ERROR_INVALID_ARGUMENT;
+  const int prng_rc =
+      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  if (prng_rc != SCS_OK) return prng_rc;
   try {
     auto r = socialchoicelab::aggregation::borda_ranking(
         p->profile, to_cpp_tie_break(tie_break), prng);
@@ -3294,8 +3317,9 @@ extern "C" int scs_antiplurality_one_winner(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  if (!resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len))
-    return SCS_ERROR_INVALID_ARGUMENT;
+  const int prng_rc =
+      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  if (prng_rc != SCS_OK) return prng_rc;
   try {
     *out_winner = socialchoicelab::aggregation::antiplurality_one_winner(
         p->profile, to_cpp_tie_break(tie_break), prng);
@@ -3392,8 +3416,9 @@ extern "C" int scs_scoring_rule_one_winner(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  if (!resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len))
-    return SCS_ERROR_INVALID_ARGUMENT;
+  const int prng_rc =
+      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  if (prng_rc != SCS_OK) return prng_rc;
   try {
     std::vector<double> sv(score_weights, score_weights + n_weights);
     *out_winner = socialchoicelab::aggregation::scoring_rule_one_winner(
@@ -3818,8 +3843,9 @@ extern "C" int scs_rank_by_scores(const double* scores, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  if (!resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len))
-    return SCS_ERROR_INVALID_ARGUMENT;
+  const int prng_rc =
+      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  if (prng_rc != SCS_OK) return prng_rc;
   try {
     std::vector<double> sv(scores, scores + n_alts);
     auto r = socialchoicelab::aggregation::rank_by_scores(
@@ -3864,8 +3890,9 @@ extern "C" int scs_pairwise_ranking_from_matrix(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  if (!resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len))
-    return SCS_ERROR_INVALID_ARGUMENT;
+  const int prng_rc =
+      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  if (prng_rc != SCS_OK) return prng_rc;
   try {
     Eigen::MatrixXi mat(n_alts, n_alts);
     for (int i = 0; i < n_alts; ++i)
