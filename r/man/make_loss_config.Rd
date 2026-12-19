@@ -23,7 +23,10 @@ threshold loss.}
 
 \item{steepness}{Numeric. Rate parameter β used by Gaussian loss.}
 
-\item{threshold}{Numeric. Indifference radius τ used by threshold loss.}
+\item{threshold}{Numeric. Indifference radius τ used by threshold loss.
+
+Each of the four numbers must be a single number; \code{NULL}, \code{NA}
+or an empty vector is an error.}
 }
 \value{
 A named list accepted by all functions that take a loss

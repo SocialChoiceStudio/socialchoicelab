@@ -29,7 +29,15 @@ SEXP r_scs_draw_voters(SEXP n_voters_s, SEXP n_dims_s, SEXP sampler_cfg,
     if (!mgr)
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
 
-    int out_len = n_voters * n_dims;
+    if (n_voters == NA_INTEGER || n_dims == NA_INTEGER || n_voters < 0 ||
+        n_dims < 0) {
+        Rf_error(
+            "draw_voters: n and n_dims must each be a single whole number "
+            "that is not negative or NA. Supply for example n = 100 and "
+            "n_dims = 2.");
+    }
+    int out_len = scs_int_product(n_voters, n_dims, "draw_voters",
+                                  "n * n_dims");
     SEXP result = PROTECT(Rf_allocVector(REALSXP, out_len));
     char err[SCS_ERR_BUF_SIZE] = {0};
 
@@ -72,17 +80,32 @@ SEXP r_scs_profile_build_spatial(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     char err[SCS_ERR_BUF_SIZE] = {0};
     SCS_Profile *p = scs_profile_build_spatial(
-        REAL(alt_xy), (int)(XLENGTH(alt_xy) / 2), REAL(voter_xy),
-        (int)(XLENGTH(voter_xy) / 2), &dc, err, SCS_ERR_BUF_SIZE);
+        REAL(alt_xy), scs_len_div(alt_xy, 2), REAL(voter_xy),
+        scs_len_div(voter_xy, 2), &dc, err, SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
 }
 
 SEXP r_scs_profile_from_utility_matrix(SEXP utilities, SEXP n_voters_s,
                                         SEXP n_alts_s) {
+    const int n_voters = asInteger(n_voters_s);
+    const int n_alts = asInteger(n_alts_s);
+    if (n_voters == NA_INTEGER || n_alts == NA_INTEGER || n_voters < 0 ||
+        n_alts < 0) {
+        Rf_error(
+            "profile_from_utility_matrix: n_voters and n_alts must each be a "
+            "single whole number that is not negative or NA. Supply for "
+            "example n_voters = 2 and n_alts = 3.");
+    }
+    /* The C API reads n_voters * n_alts doubles from utilities. */
+    scs_check_real_len(utilities,
+                       scs_int_product(n_voters, n_alts,
+                                       "profile_from_utility_matrix",
+                                       "n_voters * n_alts"),
+                       "profile_from_utility_matrix", "utilities",
+                       "n_voters * n_alts");
     char err[SCS_ERR_BUF_SIZE] = {0};
     SCS_Profile *p = scs_profile_from_utility_matrix(
-        REAL(utilities), asInteger(n_voters_s), asInteger(n_alts_s), err,
-        SCS_ERR_BUF_SIZE);
+        REAL(utilities), n_voters, n_alts, err, SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
 }
 
@@ -205,8 +228,11 @@ SEXP r_scs_profile_export_rankings(SEXP ptr) {
               err);
     int *tmp = (int *)R_alloc((size_t)n_voters * n_alts, sizeof(int));
     scs_check(
-        scs_profile_export_rankings(p, tmp, n_voters * n_alts, err,
-                                    SCS_ERR_BUF_SIZE),
+        scs_profile_export_rankings(
+            p, tmp,
+            scs_int_product(n_voters, n_alts, "Profile export",
+                            "n_voters * n_alts"),
+            err, SCS_ERR_BUF_SIZE),
         err);
     SEXP result = PROTECT(allocMatrix(INTSXP, n_voters, n_alts));
     int *dst = INTEGER(result);

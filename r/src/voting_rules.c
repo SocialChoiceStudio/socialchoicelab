@@ -215,8 +215,8 @@ SEXP r_scs_scoring_rule_one_winner(SEXP ptr, SEXP score_weights, SEXP tb,
 SEXP r_scs_approval_scores_spatial(SEXP alt_xy, SEXP voter_xy, SEXP threshold,
                                     SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     SEXP result = PROTECT(allocVector(INTSXP, n_alts));
     scs_check(scs_approval_scores_spatial(REAL(alt_xy), n_alts, REAL(voter_xy),
@@ -231,8 +231,8 @@ SEXP r_scs_approval_scores_spatial(SEXP alt_xy, SEXP voter_xy, SEXP threshold,
 SEXP r_scs_approval_all_winners_spatial(SEXP alt_xy, SEXP voter_xy,
                                          SEXP threshold, SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out_n;
     scs_check(scs_approval_all_winners_spatial(REAL(alt_xy), n_alts,

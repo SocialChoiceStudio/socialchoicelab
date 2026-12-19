@@ -18,7 +18,8 @@ weighted_majority_prefers_2d(
 
 \item{voter_ideals}{Flat numeric vector of voter ideal coordinates.}
 
-\item{weights}{Positive numeric vector of voter weights (length = n_voters).}
+\item{weights}{Positive numeric vector of voter weights, exactly one per
+voter. Any other length is an error.}
 
 \item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
 

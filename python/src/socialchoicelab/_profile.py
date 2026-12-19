@@ -214,8 +214,11 @@ def profile_from_utility_matrix(utilities, n_voters: int, n_alts: int) -> Profil
     """
     u = np.asarray(utilities, dtype=np.float64).ravel()
     if len(u) != n_voters * n_alts:
+        # Same message text as the R binding.
         raise ValueError(
-            f"utilities has {len(u)} elements but n_voters * n_alts = {n_voters * n_alts}."
+            f"profile_from_utility_matrix: utilities has length {len(u)} but "
+            f"n_voters * n_alts = {n_voters} * {n_alts} = {n_voters * n_alts}. "
+            "Supply one utility for each voter and alternative."
         )
     u_buf = _ffi.cast("double *", _ffi.from_buffer(u))
     err = new_err_buf()

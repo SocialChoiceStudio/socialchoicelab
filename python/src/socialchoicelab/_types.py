@@ -191,6 +191,41 @@ def make_loss_config(
 # ---------------------------------------------------------------------------
 
 
+def _number(value, name: str, where: str) -> float:
+    """Return ``value`` as a float, or raise an end-user error.
+
+    A configuration field must be one number that is not NaN.  ``None``, a
+    list, a string or NaN is rejected here with a message that names the field
+    (R gives the same message from its ``make_*_config`` constructors).
+    Infinite values are left to the library, which rejects them where they
+    are not allowed.
+    """
+    ok = isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(
+        value, bool
+    )
+    if not ok or value != value:
+        raise ValueError(
+            f"{where}: {name} must be a single number, but got {value!r}. "
+            f"Supply one number, for example {name} = 1."
+        )
+    return float(value)
+
+
+def _check_weights_length(weights_arr, n_voters: int, fn: str) -> None:
+    """Raise if there is not exactly one weight per voter.
+
+    The C API reads ``n_voters`` doubles from ``weights`` and cannot see the
+    array's real length, so a shorter array is read past its end (review
+    findings S05c-001 and S05d-001).  The message text is the same in the R
+    binding (``.check_weights_length``).
+    """
+    if len(weights_arr) != n_voters:
+        raise ValueError(
+            f"{fn}: weights has length {len(weights_arr)} but there are "
+            f"{n_voters} voters. Supply exactly one weight per voter."
+        )
+
+
 def _to_cffi_dist(dist: DistanceConfig, n_dims: int = 2) -> tuple:
     """Convert a DistanceConfig to a (cffi SCS_DistanceConfig*, keepalive) pair.
 
@@ -213,9 +248,12 @@ def _to_cffi_dist(dist: DistanceConfig, n_dims: int = 2) -> tuple:
     cfg = _ffi.new("SCS_DistanceConfig *")
     keepalive: list = []
     cfg.distance_type = _DIST_TYPE_INT[dt_str]
-    cfg.order_p = float(dist.order_p)
+    cfg.order_p = _number(dist.order_p, "order_p", "DistanceConfig")
     if dist.salience_weights is not None:
-        wbuf = _ffi.new("double[]", [float(w) for w in dist.salience_weights])
+        wbuf = _ffi.new(
+            "double[]",
+            [_number(w, "each salience weight", "DistanceConfig") for w in dist.salience_weights],
+        )
         keepalive.append(wbuf)
         cfg.salience_weights = wbuf
         cfg.n_weights = len(dist.salience_weights)
@@ -237,10 +275,10 @@ def _to_cffi_loss(loss: LossConfig):
         )
     cfg = _ffi.new("SCS_LossConfig *")
     cfg.loss_type = _LOSS_TYPE_INT[lt_str]
-    cfg.sensitivity = float(loss.sensitivity)
-    cfg.max_loss = float(loss.max_loss)
-    cfg.steepness = float(loss.steepness)
-    cfg.threshold = float(loss.threshold)
+    cfg.sensitivity = _number(loss.sensitivity, "sensitivity", "LossConfig")
+    cfg.max_loss = _number(loss.max_loss, "max_loss", "LossConfig")
+    cfg.steepness = _number(loss.steepness, "steepness", "LossConfig")
+    cfg.threshold = _number(loss.threshold, "threshold", "LossConfig")
     return cfg
 
 

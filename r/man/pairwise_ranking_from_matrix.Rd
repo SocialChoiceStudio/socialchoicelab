@@ -6,18 +6,17 @@
 \usage{
 pairwise_ranking_from_matrix(
   matrix,
-  n_alts = nrow(matrix),
   tie_break = "smallest_index",
   stream_manager = NULL,
   stream_name = NULL
 )
 }
 \arguments{
-\item{matrix}{Integer matrix (n_alts × n_alts) of pairwise results.
+\item{matrix}{Square matrix (n_alts × n_alts) of pairwise results.
 Typically the output of \code{\link{pairwise_matrix_2d}}.
-Values: \code{1} = WIN, \code{0} = TIE, \code{-1} = LOSS.}
-
-\item{n_alts}{Integer. Number of alternatives. Defaults to \code{nrow(matrix)}.}
+Values: \code{1} = WIN, \code{0} = TIE, \code{-1} = LOSS. Any other
+value, a missing value, or a matrix that is not square is an error. The
+number of alternatives is the number of rows.}
 
 \item{tie_break}{\code{"smallest_index"} or \code{"random"}.}
 

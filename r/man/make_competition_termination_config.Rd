@@ -30,7 +30,10 @@ make_competition_termination_config(
 
 \item{no_improvement_window}{Integer.}
 
-\item{objective_epsilon}{Numeric.}
+\item{objective_epsilon}{Numeric.
+
+Each argument must be a single value of its type; \code{NULL}, \code{NA}
+or an empty vector is an error.}
 }
 \value{
 Named list accepted by competition wrappers.

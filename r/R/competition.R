@@ -246,14 +246,79 @@ CompetitionExperiment <- R6::R6Class(
   )
 )
 
+# Check every length that competition_run() and competition_run_experiment()
+# pair with a count. The number of competitors is length(strategy_kinds); the
+# number of dimensions is the number of weights in dist_config.
+.check_competition_lengths <- function(fn, competitor_positions,
+                                       strategy_kinds, voter_ideals,
+                                       competitor_headings, dist_config) {
+  .check_numeric_vector(competitor_positions, "competitor_positions", fn)
+  .check_numeric_vector(voter_ideals, "voter_ideals", fn)
+  n_dims <- length(dist_config[["weights"]])
+  n_competitors <- length(strategy_kinds)
+  if (n_dims < 1L) {
+    stop(
+      fn, ": dist_config has no weights, so the number of dimensions is 0. ",
+      "Build dist_config with make_dist_config(n_dims = 1L) or with one ",
+      "weight per dimension.",
+      call. = FALSE
+    )
+  }
+  if (n_competitors < 1L) {
+    stop(
+      fn, ": strategy_kinds is empty, so there are no competitors. Supply ",
+      "one strategy kind per competitor, for example c(\"sticker\", ",
+      "\"hunter\").",
+      call. = FALSE
+    )
+  }
+  need <- n_competitors * n_dims
+  if (length(competitor_positions) != need) {
+    stop(
+      fn, ": competitor_positions has length ", length(competitor_positions),
+      " but ", n_competitors, " competitors (the length of strategy_kinds) ",
+      "in ", n_dims, " dimensions (the number of weights in dist_config) ",
+      "need ", need, " values. Supply ", n_dims, " coordinates per ",
+      "competitor, or change strategy_kinds or dist_config to match.",
+      call. = FALSE
+    )
+  }
+  if (!is.null(competitor_headings)) {
+    .check_numeric_vector(competitor_headings, "competitor_headings", fn)
+    if (length(competitor_headings) != need) {
+      stop(
+        fn, ": competitor_headings has length ", length(competitor_headings),
+        " but ", n_competitors, " competitors in ", n_dims, " dimensions ",
+        "need ", need, " values. Supply ", n_dims, " heading coordinates ",
+        "per competitor, or competitor_headings = NULL.",
+        call. = FALSE
+      )
+    }
+  }
+  if (length(voter_ideals) < n_dims || length(voter_ideals) %% n_dims != 0L) {
+    stop(
+      fn, ": voter_ideals has length ", length(voter_ideals), ", which is ",
+      "not a whole number of voters (at least one) in ", n_dims,
+      " dimensions (the number of weights in dist_config). Supply ", n_dims,
+      " coordinates per voter, or change dist_config to match.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 #' Run a spatial candidate competition simulation
+#'
+#' The number of competitors is \code{length(strategy_kinds)} and the number
+#' of dimensions is the number of weights in \code{dist_config}. Every other
+#' vector must have the matching length; a mismatch is an error.
 #'
 #' @param competitor_positions Numeric vector of length
 #'   \code{n_competitors * n_dims}, row-major by competitor.
 #' @param strategy_kinds Character vector. Entries are \code{"sticker"},
 #'   \code{"hunter"}, \code{"aggregator"}, or \code{"predator"}.
 #' @param voter_ideals Numeric vector of length \code{n_voters * n_dims}.
-#' @param competitor_headings Optional numeric vector matching
+#' @param competitor_headings Optional numeric vector of the same length as
 #'   \code{competitor_positions}, or \code{NULL}.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param engine_config Competition engine configuration from
@@ -282,6 +347,10 @@ competition_run <- function(competitor_positions,
       )
     )
   }, integer(1))
+  .check_competition_lengths(
+    "competition_run", competitor_positions, strategy_kinds, voter_ideals,
+    competitor_headings, dist_config
+  )
   CompetitionTrace$new(.Call(
     "r_scs_competition_run",
     as.double(competitor_positions),
@@ -328,6 +397,10 @@ competition_run_experiment <- function(
       )
     )
   }, integer(1))
+  .check_competition_lengths(
+    "competition_run_experiment", competitor_positions, strategy_kinds, voter_ideals,
+    competitor_headings, dist_config
+  )
   CompetitionExperiment$new(.Call(
     "r_scs_competition_run_experiment",
     as.double(competitor_positions),

@@ -18,7 +18,8 @@ weighted_winset_2d(
 
 \item{voter_ideals}{Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.}
 
-\item{weights}{Positive numeric vector of voter weights (length = n_voters).}
+\item{weights}{Positive numeric vector of voter weights, exactly one per
+voter. Any other length is an error.}
 
 \item{threshold}{Weight fraction in (0, 1] required for majority. Use 0.5
 for simple weighted majority.}

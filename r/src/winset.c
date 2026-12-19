@@ -38,7 +38,7 @@ SEXP r_scs_winset_2d(SEXP sqx, SEXP sqy, SEXP voter_xy, SEXP k_s,
                      SEXP samples_s, SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     char err[SCS_ERR_BUF_SIZE] = {0};
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     SCS_Winset *ws =
         scs_winset_2d(asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
                       asInteger(k_s), asInteger(samples_s), err,
@@ -51,7 +51,10 @@ SEXP r_scs_weighted_winset_2d(SEXP sqx, SEXP sqy, SEXP voter_xy, SEXP weights,
                                SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     char err[SCS_ERR_BUF_SIZE] = {0};
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
+    /* The C API reads n_voters doubles from weights. */
+    scs_check_real_len(weights, n_voters, "weighted_winset_2d", "weights",
+                       "one weight per voter");
     SCS_Winset *ws = scs_weighted_winset_2d(
         asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, REAL(weights), &dc,
         asReal(threshold_s), asInteger(samples_s), err, SCS_ERR_BUF_SIZE);
@@ -63,8 +66,8 @@ SEXP r_scs_winset_with_veto_2d(SEXP sqx, SEXP sqy, SEXP voter_xy,
                                 SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     char err[SCS_ERR_BUF_SIZE] = {0};
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
-    int n_veto = (int)(XLENGTH(veto_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
+    int n_veto = scs_len_div(veto_xy, 2);
     const double *veto_ptr = (n_veto > 0) ? REAL(veto_xy) : NULL;
     SCS_Winset *ws = scs_winset_with_veto_2d(
         asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc, veto_ptr,
@@ -214,7 +217,7 @@ SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
                                      SEXP k_s, SEXP samples_s, SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     char err[SCS_ERR_BUF_SIZE] = {0};
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     int is_empty = 0, nx = 0, np = 0;
     scs_check(scs_winset_2d_export_boundary(
                   asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,

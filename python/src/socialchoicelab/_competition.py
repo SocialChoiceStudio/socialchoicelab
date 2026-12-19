@@ -8,7 +8,13 @@ import numpy as np
 
 from socialchoicelab._error import SCSError, _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
-from socialchoicelab._types import DistanceConfig, _c_double_array, _c_int_array, _to_cffi_dist
+from socialchoicelab._types import (
+    DistanceConfig,
+    _c_double_array,
+    _c_int_array,
+    _number,
+    _to_cffi_dist,
+)
 
 __all__ = [
     "CompetitionStepConfig",
@@ -105,24 +111,28 @@ def _to_cffi_step_config(cfg: CompetitionStepConfig):
         raise ValueError(f"Unknown competition step kind {cfg.kind!r}.")
     out = _ffi.new("SCS_CompetitionStepConfig *")
     out.kind = _STEP_POLICY_INT[kind]
-    out.fixed_step_size = float(cfg.fixed_step_size)
-    out.min_step_size = float(cfg.min_step_size)
-    out.max_step_size = float(cfg.max_step_size)
-    out.proportionality_constant = float(cfg.proportionality_constant)
-    out.jitter = float(cfg.jitter)
+    where = "CompetitionStepConfig"
+    out.fixed_step_size = _number(cfg.fixed_step_size, "fixed_step_size", where)
+    out.min_step_size = _number(cfg.min_step_size, "min_step_size", where)
+    out.max_step_size = _number(cfg.max_step_size, "max_step_size", where)
+    out.proportionality_constant = _number(
+        cfg.proportionality_constant, "proportionality_constant", where
+    )
+    out.jitter = _number(cfg.jitter, "jitter", where)
     return out
 
 
 def _to_cffi_term_config(cfg: CompetitionTerminationConfig):
     out = _ffi.new("SCS_CompetitionTerminationConfig *")
     out.stop_on_convergence = int(bool(cfg.stop_on_convergence))
-    out.position_epsilon = float(cfg.position_epsilon)
+    where = "CompetitionTerminationConfig"
+    out.position_epsilon = _number(cfg.position_epsilon, "position_epsilon", where)
     out.stop_on_cycle = int(bool(cfg.stop_on_cycle))
     out.cycle_memory = int(cfg.cycle_memory)
-    out.signature_resolution = float(cfg.signature_resolution)
+    out.signature_resolution = _number(cfg.signature_resolution, "signature_resolution", where)
     out.stop_on_no_improvement = int(bool(cfg.stop_on_no_improvement))
     out.no_improvement_window = int(cfg.no_improvement_window)
-    out.objective_epsilon = float(cfg.objective_epsilon)
+    out.objective_epsilon = _number(cfg.objective_epsilon, "objective_epsilon", where)
     return out
 
 

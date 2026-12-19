@@ -92,11 +92,24 @@ def pairwise_ranking_from_matrix(
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
         0-based alternative indices, best (highest Copeland score) first.
+
+    Raises
+    ------
+    ValueError
+        If the matrix is not square, or holds a value other than -1, 0 or 1.
     """
     mat = np.asarray(pairwise_matrix, dtype=np.int32)
     if mat.ndim != 2 or mat.shape[0] != mat.shape[1]:
         raise ValueError(f"pairwise_matrix must be square, got shape {mat.shape}.")
     n_alts = mat.shape[0]
+    # Same message text as the R binding.  Other values would be cast to the
+    # C enum unchecked.
+    if not np.isin(mat, (-1, 0, 1)).all():
+        raise ValueError(
+            "pairwise_ranking_from_matrix: every entry of the pairwise matrix "
+            "must be -1 (loss), 0 (tie) or 1 (win), but other values were "
+            "found. Supply the matrix that pairwise_matrix_2d() returns."
+        )
     mat = np.ascontiguousarray(mat)
     m_buf = _ffi.cast("int *", _ffi.from_buffer(mat))
     tb, mgr, sn = _resolve_tb(tie_break, stream_manager, stream_name)

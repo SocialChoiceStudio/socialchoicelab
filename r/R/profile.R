@@ -111,8 +111,9 @@ profile_build_spatial <- function(alt_xy,
 #' @param utilities Numeric matrix (n_voters × n_alts), or a flat row-major
 #'   vector of length n_voters * n_alts. \code{utilities[v, a]} is the utility
 #'   of voter \code{v} for alternative \code{a}. Higher utility = preferred.
-#' @param n_voters Integer. Number of voters.
-#' @param n_alts Integer. Number of alternatives.
+#'   Any other length is an error.
+#' @param n_voters Integer. Number of voters (at least 1).
+#' @param n_alts Integer. Number of alternatives (at least 1).
 #' @return A \code{\link{Profile}} object.
 #' @examples
 #' \dontrun{
@@ -125,6 +126,20 @@ profile_build_spatial <- function(alt_xy,
 #' }
 #' @export
 profile_from_utility_matrix <- function(utilities, n_voters, n_alts) {
+  fn <- "profile_from_utility_matrix"
+  .check_numeric_vector(utilities, "utilities", fn)
+  .check_count(n_voters, "n_voters", fn, min = 1L)
+  .check_count(n_alts, "n_alts", fn, min = 1L)
+  # Same message text as the Python binding.
+  if (length(utilities) != n_voters * n_alts) {
+    stop(
+      fn, ": utilities has length ", length(utilities), " but n_voters * ",
+      "n_alts = ", n_voters, " * ", n_alts, " = ",
+      format(n_voters * n_alts, scientific = FALSE),
+      ". Supply one utility for each voter and alternative.",
+      call. = FALSE
+    )
+  }
   Profile$new(.Call("r_scs_profile_from_utility_matrix",
                     as.double(utilities),
                     as.integer(n_voters), as.integer(n_alts),
