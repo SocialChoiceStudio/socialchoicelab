@@ -873,3 +873,19 @@ try:
     _lib = _ffi.dlopen(_lib_path)
 except ImportError as exc:
     raise ImportError(str(exc)) from None
+
+# Look up the destroy functions now, so the __del__ methods never need cffi's
+# lock. cffi looks up a C function the first time it is used, while holding a
+# lock that the same thread cannot take twice; garbage collection can run a
+# __del__ in the middle of another lookup, and a __del__ that triggered a
+# lookup would then wait on that lock forever.
+_DESTROY_FUNCTIONS = (
+    "scs_stream_manager_destroy",
+    "scs_profile_destroy",
+    "scs_winset_destroy",
+    "scs_competition_trace_destroy",
+    "scs_competition_experiment_destroy",
+)
+for _name in _DESTROY_FUNCTIONS:
+    getattr(_lib, _name)
+del _name
