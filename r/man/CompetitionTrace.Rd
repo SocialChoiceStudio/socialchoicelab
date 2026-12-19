@@ -234,7 +234,7 @@ Return the distance configuration this trace actually
 ran under. Use this (rather than assuming Euclidean) before
 requesting overlays in \code{\link{animate_competition_canvas}} that
 are only valid for a specific metric, e.g. Voronoi candidate regions
-(Euclidean only). See \code{docs/status/ROADMAP.md} \u00a7
+(Euclidean only). See \code{docs/status/ROADMAP.md}, section
 Non-Euclidean geometry.
 \subsection{Usage}{
 \if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$dist_config()}\if{html}{\out{</div>}}
