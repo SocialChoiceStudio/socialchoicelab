@@ -1,6 +1,8 @@
 # Git Reference — SocialChoiceLab
 
-Solo developer workflow. No GitButler. No branches until the project is mature. Just commits and pushes that work.
+Solo developer workflow. No GitButler.
+
+**Current practice (since 2026-10-29):** code changes are made on a branch in a separate copy (a git worktree), checked there, uploaded as a pull request, and merged after GitHub's checks pass. Notes and documents can be committed straight to `main`. The steps are in `.cursor/rules/Fix-Session-Workflow.mdc`. The rest of this file is the plain-Git reference for work on `main`.
 
 ---
 
@@ -160,7 +162,6 @@ git push
 | `git push --force` | Destroys history on GitHub. Never. |
 | `git rebase -i` (interactive rebase on pushed commits) | Rewrites shared history. Fine locally before pushing; don't do it after. |
 | GitButler, Git Tower, or other "smart" Git clients | They add complexity and hidden state. Plain Git is fine for this project. |
-| Branching | Not worth it until you have collaborators or a stable API to protect. Phase 3 complete; branching deferred until the project has collaborators or a stable API to protect. Revisit at c_api milestone. |
 
 ---
 

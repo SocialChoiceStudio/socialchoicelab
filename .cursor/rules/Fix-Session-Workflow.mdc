@@ -1,0 +1,35 @@
+---
+description: How to make, check and record a code change (separate copy, the copy's own library, ledger update).
+alwaysApply: true
+---
+
+# Fix-Session Workflow
+
+These steps apply to every code change, including every fix package from the October 2026 review.
+
+## Where the work happens
+
+- Start the session in `socialchoicelab/` (or `socialchoicestudiowebsite/` for website work), not in the workspace folder above it.
+- **Code changes** (`src/`, `include/`, `tests/`, `r/`, `python/`, `app/`, `scripts/`) are made in a separate copy of the project (a git worktree on its own branch), checked there, uploaded as a pull request, and merged only after GitHub's checks pass. GitHub tests Linux as well as macOS.
+- **Notes and documents** (`docs/`, `.cursor/`, `CHANGELOG.md` alone) can be saved straight to `main`.
+
+## Checking a separate copy
+
+- Build the library inside the copy (`cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`).
+- Run `./scripts/check-all.sh` from the copy. It tests the copy's own `build/` and stops if `SCS_LIB_PATH` points anywhere else. The owner's shell sets `SCS_LIB_PATH` to the main folder's library, so in a copy run:
+  `SCS_LIB_PATH=$PWD/build SCS_INCLUDE_PATH=$PWD/include ./scripts/check-all.sh`
+- Use the same two variables for `git push`, because the pre-push hook runs the same script.
+- The check rebuilds the two documentation sites (`r/docs`, `docs/site`). Put those folders back afterwards (`git restore r/docs docs/site && git clean -fdq -- r/docs docs/site`) unless the change is meant to update them. Commit regenerated `r/man/*.Rd` pages only for functions the change touches.
+
+## Recording a finished fix package
+
+When a fix package is merged, in the same sitting:
+
+- In `docs/reviews/2026_10_codebase_review/findings_ledger.md`, set the package's findings to `fixed`, put the commit and pull request number in the Notes column, and update the counts line and the "Fix packages finished" line.
+- Update the progress line under "Fix plan" in `stage_11_synthesis.md`.
+- Update `.cursor/HANDOFF.md` (what is finished, what is next).
+- Delete any item in `docs/status/follow_up_queue.md` that the change finished.
+
+## Talking to the owner
+
+The owner works alone and does not want git terms. Say "save", "upload to GitHub", "separate copy", and ask before uploading or merging.

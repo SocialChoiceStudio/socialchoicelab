@@ -7,6 +7,7 @@ The project rules live in `.cursor/rules/*.mdc` and are shared with Cursor. They
 @.cursor/rules/Cpp-Core-And-C-API-Workflow.mdc
 @.cursor/rules/End-User-Error-Messages.mdc
 @.cursor/rules/File-Naming-Conventions.mdc
+@.cursor/rules/Fix-Session-Workflow.mdc
 @.cursor/rules/New-Functionality-means-New-Tests.mdc
 @.cursor/rules/No-Backward-Compat-Until-Open.mdc
 @.cursor/rules/R-Python-Layer-Parity.mdc
