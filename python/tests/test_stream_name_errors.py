@@ -25,8 +25,8 @@ _CASES = [
 
 @pytest.mark.parametrize("name,call", _CASES, ids=[c[0] for c in _CASES])
 def test_unregistered_stream_name_message_says_how_to_fix(name, call):
-    # Close the manager explicitly: relying on garbage collection can freeze
-    # Python (StreamManager.__del__ during a cffi lookup).
+    # Close the manager explicitly, so the test does not depend on when
+    # garbage collection runs (see test_cleanup_no_freeze.py).
     with scl.StreamManager(1, ["registered"]) as sm:
         with pytest.raises(scl.SCSError) as info:
             call(sm)
