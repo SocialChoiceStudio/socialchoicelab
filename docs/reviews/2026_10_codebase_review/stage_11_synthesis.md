@@ -124,6 +124,8 @@ How the severities moved:
 
 ## Fix plan
 
+**Progress (updated 2026-12-19):** F01, F02 and F03 are finished and merged (PR #9, #13, #14). The next package is F04. `findings_ledger.md` records the status of every finding and is updated when a package is merged; the table below is the plan as written and is not edited.
+
 How the order was built:
 1. **P0 packages first (F01 to F04).** All four are independent of each other. Two orders are defensible: deepest layer first would put the Yolk (C++ core) before the R and Python checks. I put the three small packages first because they remove crashes that ordinary R and Python use can reach today, while the Yolk reaches R and Python only through `core_2d`'s first candidate point, and its replacement is large.
 2. **P1 wrong results and crashes (F05 to F27),** C++ core first, then the C API, then the bindings, plotting, the service layer, the app and the website. **P1 packages that wait for an answer (F28 to F36)** follow, at the place they will take once answered. F30 holds only P2 findings; it stays next to F29 because both settle what an aggregation function means.

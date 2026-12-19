@@ -11,7 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 496, merged 24, decided 13, question 16, wontfix 11, fixed 3.
+- Status: open 482, merged 24, decided 13, question 16, wontfix 11, fixed 17.
+- Fix packages finished (updated 2026-12-19): F01 (PR #9), F02 (PR #13), F03 (PR #14). Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -205,7 +206,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S03a-013 | P3 | P3 | open |  | F37 |  |  | `SCS_ERROR_OUT_OF_MEMORY` is never returned for a C++ allocation failure in this slice | `stage_03a_helpers_geometry.md:193` |  |
 | S03a-014 | P3 | P3 | open |  | F68 |  |  | Many error messages do not meet the end-user rule | `stage_03a_helpers_geometry.md:200` |  |
 | S03a-015 | P3 | P3 | open |  | F50 |  |  | Header still states exact emptiness for `scs_winset_is_empty` | `stage_03a_helpers_geometry.md:207` |  |
-| S03b-001 | P0 | P0 | open |  | F01 |  | confirmed | Unregistered stream name throws through the C boundary and aborts the process | `stage_03b_geometry_aggregation.md:50` |  |
+| S03b-001 | P0 | P0 | fixed |  | F01 |  | confirmed | Unregistered stream name throws through the C boundary and aborts the process | `stage_03b_geometry_aggregation.md:50` | Fixed in 9e9f164 (PR #9), 2026-12-19. |
 | S03b-002 | P1 | P1 | open |  | F12 |  | confirmed | Array lengths are computed by multiplication before the counts are range-checked | `stage_03b_geometry_aggregation.md:58` |  |
 | S03b-003 | P1 | P1 | open |  | F10 |  | confirmed | Duplicate alternatives are reported as the same index | `stage_03b_geometry_aggregation.md:69` |  |
 | S03b-004 | P1 | P1 | open |  | F04 |  | confirmed | Yolk returns NaN with SCS_OK at large coordinates; `scs_core_2d` then rejects valid input with a misleading error | `stage_03b_geometry_aggregation.md:76` | Same step rule as S02b-002 gives NaN; separate symptom in core_2d, fixed together. |
@@ -348,7 +349,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04e-020 | P3 | P3 | open |  | F81 |  |  | Misleading names, comments and dead code | `stage_04e_c_api_tests_i.md:159` |  |
 | S04e-021 | P3 | P3 | open |  | F81 |  |  | Duplicated tests and helpers, scattered groups, message checks too weak | `stage_04e_c_api_tests_i.md:164` |  |
 | S04f-001 | P1 | P1 | open |  | F04 |  | confirmed | Yolk tests cannot detect that the solver returns the centroid (S02b-002, P0) | `stage_04f_c_api_tests_ii.md:42` |  |
-| S04f-002 | P1 | P2 | open |  | F01 |  | confirmed severity changed | No test for the unregistered-stream abort (S03b-001, P0); no random tie-break success path anywhere in the range | `stage_04f_c_api_tests_ii.md:58` |  |
+| S04f-002 | P1 | P2 | fixed |  | F01 |  | confirmed severity changed | No test for the unregistered-stream abort (S03b-001, P0); no random tie-break success path anywhere in the range | `stage_04f_c_api_tests_ii.md:58` | Fixed in 9e9f164 (PR #9), 2026-12-19. |
 | S04f-003 | P1 | P2 | open |  | F10 |  | confirmed severity changed | No test for duplicate alternatives in the uncovered set (S03b-003) | `stage_04f_c_api_tests_ii.md:65` |  |
 | S04f-004 | P1 | P2 | open |  | F10 |  | confirmed severity changed | No test for out-of-range indices in the Condorcet predicates (S03b-006, S02c-004); the pair of tests cannot tell the two predicates apart | `stage_04f_c_api_tests_ii.md:72` |  |
 | S04f-005 | P1 | P2 | open |  | F12 |  | confirmed severity changed | No test of zero, negative or overflowing counts (S03b-002, S03b-009) | `stage_04f_c_api_tests_ii.md:79` |  |
@@ -369,10 +370,10 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04f-020 | P2 | P2 | open |  | F82 |  |  | `CApi_Winset.UnionSelf_NonEmpty` checks too little for its stated property | `stage_04f_c_api_tests_ii.md:189` |  |
 | S04f-021 | P3 | P3 | wontfix |  | F40 |  |  | Heart tests to be removed (Q1) | `stage_04f_c_api_tests_ii.md:196` | Heart material removed under Q1. |
 | S04f-022 | P3 | P3 | open |  | F82 |  |  | Hygiene: misleading names and comments, duplicate tests, fragile setup | `stage_04f_c_api_tests_ii.md:203` |  |
-| S05a-001 | P0 | P0 | open |  | F03 |  | confirmed | `profile_from_utility_matrix()` reads a matrix column by column | `stage_05a_r_code.md:40` |  |
-| S05a-002 | P0 | P0 | merged | S05b-001 | F02 |  | confirmed | A zero-length value in any config constructor segfaults R | `stage_05a_r_code.md:47` | Same crash: R constructors keep zero-length values, glue reads element 0. Validate in both. |
-| S05a-003 | P0 | P1 | open |  | F02 |  | confirmed severity changed | `pairwise_ranking_from_matrix()` trusts `n_alts`, reads past the matrix, and crashes | `stage_05a_r_code.md:54` |  |
-| S05a-004 | P1 | P0 | merged | S05b-003 | F02 |  | confirmed | No R function compares a vector's length with the count it is paired with, so shorter vectors are read past their end | `stage_05a_r_code.md:61` | R-code view of the unchecked lengths; covers competition positions too (S05b-004). Takes P0. |
+| S05a-001 | P0 | P0 | fixed |  | F03 |  | confirmed | `profile_from_utility_matrix()` reads a matrix column by column | `stage_05a_r_code.md:40` | Fixed in f2240ea (PR #14), 2026-12-19. |
+| S05a-002 | P0 | P0 | merged | S05b-001 | F02 |  | confirmed | A zero-length value in any config constructor segfaults R | `stage_05a_r_code.md:47` | Same crash: R constructors keep zero-length values, glue reads element 0. Validate in both. Primary S05b-001 fixed: fixed in ce03072 (PR #13), 2026-12-19. |
+| S05a-003 | P0 | P1 | fixed |  | F02 |  | confirmed severity changed | `pairwise_ranking_from_matrix()` trusts `n_alts`, reads past the matrix, and crashes | `stage_05a_r_code.md:54` | Fixed in ce03072 (PR #13), 2026-12-19. |
+| S05a-004 | P1 | P0 | merged | S05b-003 | F02 |  | confirmed | No R function compares a vector's length with the count it is paired with, so shorter vectors are read past their end | `stage_05a_r_code.md:61` | R-code view of the unchecked lengths; covers competition positions too (S05b-004). Takes P0. Primary S05b-003 fixed: fixed in ce03072 (PR #13), 2026-12-19. |
 | S05a-005 | P1 | P1 | open |  | F16 |  | confirmed | Competition runs default to one dimension and silently ignore 2D data | `stage_05a_r_code.md:72` |  |
 | S05a-006 | P1 | P1 | merged | S05b-006 | F15 |  | confirmed | R turns seeds that Python rejects into other seeds | `stage_05a_r_code.md:79` | Same seed conversion; R wrapper passes as.double, glue casts. Fix in one place. |
 | S05a-007 | P1 | P1 | open |  | F15 |  | confirmed | `uniform_choice`, `uniform_int` and `skip` convert numbers without a check | `stage_05a_r_code.md:92` |  |
@@ -391,10 +392,10 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S05a-020 | P3 | P3 | open |  | F89 |  |  | Other R doc claims that do not match behaviour | `stage_05a_r_code.md:199` |  |
 | S05a-021 | P3 | P3 | open |  | F95 |  |  | `NAMESPACE` was edited by hand and does not match the roxygen tags | `stage_05a_r_code.md:211` |  |
 | S05a-022 | P3 | P3 | open |  | F67 |  |  | `load_scenario()` validates by file existence and gives an empty error for `NULL` | `stage_05a_r_code.md:218` |  |
-| S05b-001 | P0 | P0 | open |  | F02 |  | confirmed | Config builders read element 0 of list elements without checking length or type; an empty element crashes R | `stage_05b_r_c_glue.md:50` |  |
-| S05b-002 | P0 | P0 | open |  | F02 |  | confirmed | `competition_run` divides by the number of weights, which can be zero | `stage_05b_r_c_glue.md:62` |  |
-| S05b-003 | P0 | P0 | open |  | F02 |  | confirmed | Lengths that the C API infers from another argument are never checked, so short vectors are read past the end | `stage_05b_r_c_glue.md:69` |  |
-| S05b-004 | P0 | P0 | open |  | F02 |  | confirmed | `competition_run` reads competitor positions and headings of unchecked length, and crashes on empty headings | `stage_05b_r_c_glue.md:81` |  |
+| S05b-001 | P0 | P0 | fixed |  | F02 |  | confirmed | Config builders read element 0 of list elements without checking length or type; an empty element crashes R | `stage_05b_r_c_glue.md:50` | Fixed in ce03072 (PR #13), 2026-12-19. |
+| S05b-002 | P0 | P0 | fixed |  | F02 |  | confirmed | `competition_run` divides by the number of weights, which can be zero | `stage_05b_r_c_glue.md:62` | Fixed in ce03072 (PR #13), 2026-12-19. |
+| S05b-003 | P0 | P0 | fixed |  | F02 |  | confirmed | Lengths that the C API infers from another argument are never checked, so short vectors are read past the end | `stage_05b_r_c_glue.md:69` | Fixed in ce03072 (PR #13), 2026-12-19. |
+| S05b-004 | P0 | P0 | fixed |  | F02 |  | confirmed | `competition_run` reads competitor positions and headings of unchecked length, and crashes on empty headings | `stage_05b_r_c_glue.md:81` | Fixed in ce03072 (PR #13), 2026-12-19. |
 | S05b-005 | P1 | P1 | open |  | F11 |  | confirmed | `level_set_to_polygon` passes a hand-built level set to the C API unchecked, and reads past short vertex data | `stage_05b_r_c_glue.md:88` |  |
 | S05b-006 | P1 | P1 | open |  | F15 |  | confirmed | Seeds and 64-bit numbers are converted with an undefined C cast, so bad seeds are silently turned into other seeds; Python rejects them | `stage_05b_r_c_glue.md:99` |  |
 | S05b-007 | P1 | P1 | merged | S05a-007 | F15 |  | confirmed | `uniform_choice` returns an `int` and wraps to negative numbers for n above 2^31 | `stage_05b_r_c_glue.md:116` | uniform_choice part of S05a-007, which also covers uniform_int and skip. |
@@ -404,12 +405,12 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S05b-011 | P2 | P2 | open |  | F67 |  |  | Handle helpers do not check the type of the SEXP; finalizers fail on NULL | `stage_05b_r_c_glue.md:144` |  |
 | S05b-012 | P3 | P3 | open |  | F53 |  |  | The trace strategy label table in C still lists `hunter_sticker` | `stage_05b_r_c_glue.md:151` |  |
 | S05b-013 | P3 | P3 | open |  | F67 |  |  | The glue casts an `int` buffer to an enum pointer | `stage_05b_r_c_glue.md:158` |  |
-| S05b-014 | P3 | P3 | open |  | F02 |  |  | Counts are computed as `int` products and `(int)XLENGTH` | `stage_05b_r_c_glue.md:165` |  |
-| S05b-015 | P3 | P3 | open |  | F02 |  |  | Voronoi glue trusts the length of `n_sites` and holds C memory across R allocations | `stage_05b_r_c_glue.md:172` |  |
+| S05b-014 | P3 | P3 | fixed |  | F02 |  |  | Counts are computed as `int` products and `(int)XLENGTH` | `stage_05b_r_c_glue.md:165` | Fixed in ce03072 (PR #13), 2026-12-19. Counts are now checked against the int range; rejecting odd-length coordinate vectors is F17. |
+| S05b-015 | P3 | P3 | fixed |  | F02 |  |  | Voronoi glue trusts the length of `n_sites` and holds C memory across R allocations | `stage_05b_r_c_glue.md:172` | Fixed in ce03072 (PR #13), 2026-12-19. |
 | S05b-016 | P3 | P3 | open |  | F68 |  |  | Error text from the glue is inconsistent | `stage_05b_r_c_glue.md:179` |  |
 | S05b-017 | P3 | P3 | open |  | F94 |  |  | Registration hygiene | `stage_05b_r_c_glue.md:186` |  |
 | S05b-018 | P3 | P3 | open |  | F43 |  |  | Build embeds the library path and nothing compares versions at load | `stage_05b_r_c_glue.md:193` |  |
-| S05c-001 | P0 | P0 | open |  | F02 |  | confirmed | `weighted_majority_prefers_2d` does not check that `weights` has one entry per voter; the C call reads past the array | `stage_05c_python_infra.md:42` |  |
+| S05c-001 | P0 | P0 | fixed |  | F02 |  | confirmed | `weighted_majority_prefers_2d` does not check that `weights` has one entry per voter; the C call reads past the array | `stage_05c_python_infra.md:42` | Fixed in ce03072 (PR #13), 2026-12-19. |
 | S05c-002 | P1 | P1 | merged | S05a-008 | F28 | Q62 | confirmed | The default loss function and threshold differ between R and Python | `stage_05c_python_infra.md:49` | Python side of the same default-loss difference (coordinator note). |
 | S05c-003 | P1 | P1 | open |  | F19 |  | confirmed | `uncovered_set_boundary_2d` takes `k` and `grid_resolution` in opposite order in R and Python | `stage_05c_python_infra.md:56` |  |
 | S05c-004 | P1 | P1 | open |  | F19 |  | confirmed | `load_scenario` returns `status_quo = None` in Python and `numeric(0)` in R for 31 of the 34 scenarios | `stage_05c_python_infra.md:63` |  |
@@ -425,7 +426,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S05c-014 | P3 | P3 | open |  | F67 |  |  | `load_scenario(name)`: names can walk out of the scenario folder; lookup is case-insensitive on macOS only | `stage_05c_python_infra.md:133` |  |
 | S05c-015 | P3 | P3 | open |  | F89 |  |  | Docstrings that say something the code does not do | `stage_05c_python_infra.md:140` |  |
 | S05c-016 | P3 | P3 | open |  | F67 |  |  | Dead code and copied constants | `stage_05c_python_infra.md:153` |  |
-| S05d-001 | P0 | P0 | open |  | F02 |  | confirmed | `weighted_winset_2d` reads `weights` past its end when it is shorter than the number of voters | `stage_05d_python_objects.md:33` |  |
+| S05d-001 | P0 | P0 | fixed |  | F02 |  | confirmed | `weighted_winset_2d` reads `weights` past its end when it is shorter than the number of voters | `stage_05d_python_objects.md:33` | Fixed in ce03072 (PR #13), 2026-12-19. |
 | S05d-002 | P1 | P1 | open |  | F51 |  | confirmed | A closed `StreamManager` passed to `competition_run` is silently treated as "no manager" | `stage_05d_python_objects.md:43` | Closed manager must raise the Q7 missing-StreamManager error, as R does. |
 | S05d-003 | P1 | P1 | open |  | F17 |  | confirmed | Coordinate arrays are reshaped without checking shape or parity of the length | `stage_05d_python_objects.md:50` |  |
 | S05d-004 | P1 | P1 | open |  | F16 |  | confirmed | `draw_voters` is documented as ready to pass to `competition_run`, but `competition_run` rejects it | `stage_05d_python_objects.md:62` |  |
@@ -446,10 +447,10 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S06a-002 | P1 | P1 | open |  | F19 |  | partly | Positional argument order differs for weighted_winset_2d and winset_with_veto_2d (new), and for three functions already reported | `stage_06a_signature_inventory.md:34` |  |
 | S06a-003 | P2 | P2 | question |  | F72 | Q46 |  | Functions, classes and arguments that exist in one language only | `stage_06a_signature_inventory.md:41` |  |
 | S06a-004 | P3 | P3 | open |  | F19 |  |  | The same job has different function names | `stage_06a_signature_inventory.md:48` |  |
-| S06b-001 | P0 | P0 | open |  | F03 |  | confirmed | R `run_final_positions()` returns the array in the wrong layout, and the R test asserts that layout | `stage_06b_behaviour_tests.md:30` |  |
+| S06b-001 | P0 | P0 | fixed |  | F03 |  | confirmed | R `run_final_positions()` returns the array in the wrong layout, and the R test asserts that layout | `stage_06b_behaviour_tests.md:30` | Fixed in f2240ea (PR #14), 2026-12-19. |
 | S06b-002 | P1 | P1 | open |  | F28 | Q62 | confirmed | The default-loss tests in R and Python contradict each other | `stage_06b_behaviour_tests.md:37` |  |
 | S06b-003 | P1 | P1 | open |  | F35 | Q38 | confirmed | R tests never pass a matrix, and R reads matrices column by column | `stage_06b_behaviour_tests.md:44` | Q38 asks about plot functions; the same choice is needed for every point-taking function. |
-| S06b-004 | P1 | P2 | open |  | F02 |  | confirmed severity changed | No test passes malformed input to the functions where Stage 5 found crashes or silent misreads | `stage_06b_behaviour_tests.md:51` |  |
+| S06b-004 | P1 | P2 | fixed |  | F02 |  | confirmed severity changed | No test passes malformed input to the functions where Stage 5 found crashes or silent misreads | `stage_06b_behaviour_tests.md:51` | Fixed in ce03072 (PR #13), 2026-12-19. Covers the F02 cases; tests for bad seeds, NaN/Inf competition inputs and odd-length vectors come with F14, F15 and F17. |
 | S06b-005 | P1 | P2 | open |  | F49 |  | confirmed severity changed | The weighted functions are never value-tested, and R never calls two of them | `stage_06b_behaviour_tests.md:58` |  |
 | S06b-006 | P1 | P2 | open |  | F83 |  | confirmed severity changed | The slice's tests run a 1D sticker and a 2D hunter and nothing else of the competition engine | `stage_06b_behaviour_tests.md:65` |  |
 | S06b-007 | P1 | P1 | open |  | F19 |  | confirmed | R and Python accept different spellings of string arguments | `stage_06b_behaviour_tests.md:72` |  |
