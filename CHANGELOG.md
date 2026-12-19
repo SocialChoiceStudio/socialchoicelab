@@ -47,6 +47,21 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Fixed
 
+#### Local checks test the right library and cover C++ changes
+
+- **`scripts/check-all.sh`** stops with a message when `SCS_LIB_PATH` or `SCS_INCLUDE_PATH`
+  is not the checkout's own `build/` or `include/`. Run from a git worktree with a shell
+  profile that exports the main checkout's `build/`, it used to test the main checkout's
+  library and could pass or fail for the wrong reason.
+- **`scripts/pre-push.sh`** now runs the full check when a push changes `src/`, `include/`,
+  `tests/`, `scripts/`, `CMakeLists.txt` or `lint.sh`, as well as `r/` and `python/`. It had
+  skipped C++-only pushes since 2026-03-09. It sets the two variables to the checkout it
+  runs in. Reinstall the hook after pulling this change:
+  `cp scripts/pre-push.sh .git/hooks/pre-push && chmod +x .git/hooks/pre-push`.
+- **Generated pages.** The R help pages and the R and Python documentation sites are
+  regenerated and committed at version 0.3.0, so a check run no longer rewrites about a
+  hundred tracked files.
+
 #### R: experiment positions and utility matrices in the right order (review package F03)
 
 Findings S05a-001 and S06b-001. Python was already correct; R now gives the same numbers.

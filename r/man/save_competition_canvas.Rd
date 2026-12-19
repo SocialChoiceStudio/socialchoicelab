@@ -2,7 +2,7 @@
 % Please edit documentation in R/competition_canvas.R
 \name{save_competition_canvas}
 \alias{save_competition_canvas}
-\title{Save a competition canvas widget to a .scscanvas file}
+\title{Save a competition canvas widget to a .scsview file}
 \usage{
 save_competition_canvas(widget, path)
 }
@@ -11,7 +11,7 @@ save_competition_canvas(widget, path)
 \code{\link{animate_competition_canvas}}.}
 
 \item{path}{Path to the output file.  By convention use the
-\code{.scscanvas} extension.}
+\code{.scsview} extension.}
 }
 \value{
 \code{path}, invisibly.

@@ -16,10 +16,10 @@ These steps apply to every code change, including every fix package from the Oct
 ## Checking a separate copy
 
 - Build the library inside the copy (`cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`).
-- Run `./scripts/check-all.sh` from the copy. It tests the copy's own `build/` and stops if `SCS_LIB_PATH` points anywhere else. The owner's shell sets `SCS_LIB_PATH` to the main folder's library, so in a copy run:
+- Run `./scripts/check-all.sh` from the copy. It tests the copy's own `build/` and stops with a message if `SCS_LIB_PATH` or `SCS_INCLUDE_PATH` points anywhere else. The owner's shell sets `SCS_LIB_PATH` to the main folder's library, so in a copy run:
   `SCS_LIB_PATH=$PWD/build SCS_INCLUDE_PATH=$PWD/include ./scripts/check-all.sh`
-- Use the same two variables for `git push`, because the pre-push hook runs the same script.
-- The check rebuilds the two documentation sites (`r/docs`, `docs/site`). Put those folders back afterwards (`git restore r/docs docs/site && git clean -fdq -- r/docs docs/site`) unless the change is meant to update them. Commit regenerated `r/man/*.Rd` pages only for functions the change touches.
+- `git push` needs no variables: the pre-push hook sets both to the checkout it runs in. It runs the full check when the push changes code (`src/`, `include/`, `tests/`, `r/`, `python/`, `scripts/`, `CMakeLists.txt`, `lint.sh`) and skips it for documents.
+- The check rebuilds the two documentation sites (`r/docs`, `docs/site`). After a change to R or Python help text, commit the regenerated `r/man/*.Rd` pages. Put the site folders back afterwards (`git restore r/docs docs/site && git clean -fdq -- r/docs docs/site`) unless the change is meant to update the sites; the pre-push hook does this by itself.
 
 ## Recording a finished fix package
 

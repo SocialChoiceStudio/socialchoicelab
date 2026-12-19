@@ -33,7 +33,7 @@ cp scripts/pre-commit.sh .git/hooks/pre-commit
 chmod +x .git/hooks/pre-commit
 ```
 
-**Pre-push hook (recommended for binding work):** Runs `R CMD check` and `pytest` automatically when `r/` or `python/` files are in the push. Requires `SCS_LIB_PATH` and `SCS_INCLUDE_PATH` to be set (see [Binding development](#binding-development-r-and-python) below):
+**Pre-push hook (recommended):** Runs the full local check (`scripts/check-all.sh`) when the push changes code: `src/`, `include/`, `tests/`, `r/`, `python/`, `scripts/`, `CMakeLists.txt` or `lint.sh`. It is skipped for document-only pushes. The hook sets `SCS_LIB_PATH` and `SCS_INCLUDE_PATH` to the checkout it runs in, so nothing needs to be exported:
 
 ```bash
 cp scripts/pre-push.sh .git/hooks/pre-push

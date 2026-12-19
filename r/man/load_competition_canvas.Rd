@@ -2,12 +2,12 @@
 % Please edit documentation in R/competition_canvas.R
 \name{load_competition_canvas}
 \alias{load_competition_canvas}
-\title{Load a competition canvas from a .scscanvas file}
+\title{Load a competition canvas from a .scsview file}
 \usage{
 load_competition_canvas(path, width = NULL, height = NULL)
 }
 \arguments{
-\item{path}{Path to a \code{.scscanvas} JSON file.}
+\item{path}{Path to a \code{.scsview} JSON file.}
 
 \item{width, height}{Widget dimensions in pixels.  \code{NULL} uses the
 values stored in the file (or package defaults when those are also
