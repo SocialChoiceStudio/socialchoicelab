@@ -36,6 +36,11 @@ SEXP r_scs_api_version(SEXP ignored) {
 
 SEXP r_scs_calculate_distance(SEXP ideal, SEXP alt, SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
+    /* The C API reads n_weights doubles from each point. */
+    scs_check_real_len(ideal, dc.n_weights, "calculate_distance", "ideal",
+                       "one coordinate per weight in dist_config");
+    scs_check_real_len(alt, dc.n_weights, "calculate_distance", "alt",
+                       "one coordinate per weight in dist_config");
     char err[SCS_ERR_BUF_SIZE] = {0};
     double out;
     scs_check(scs_calculate_distance(REAL(ideal), REAL(alt), dc.n_weights, &dc,
@@ -301,7 +306,7 @@ SEXP r_scs_ic_polygon_2d(SEXP ideal_x, SEXP ideal_y, SEXP sq_x, SEXP sq_y,
 /* r_scs_convex_hull_2d — points: flat [x0,y0,x1,y1,...] vector.
  * Returns an n_hull × 2 column-major matrix (CCW order). */
 SEXP r_scs_convex_hull_2d(SEXP points) {
-    int n = (int)(XLENGTH(points) / 2);
+    int n = scs_len_div(points, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     double *out_xy = (double *)R_alloc((size_t)n * 2, sizeof(double));
     int out_n;
@@ -332,7 +337,7 @@ SEXP r_scs_convex_hull_2d(SEXP points) {
 SEXP r_scs_majority_prefers_2d(SEXP ax, SEXP ay, SEXP bx, SEXP by,
                                 SEXP voter_xy, SEXP dist_cfg, SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
     scs_check(scs_majority_prefers_2d(asReal(ax), asReal(ay), asReal(bx),
@@ -349,15 +354,18 @@ SEXP r_scs_majority_prefers_2d(SEXP ax, SEXP ay, SEXP bx, SEXP by,
 SEXP r_scs_pairwise_matrix_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
                                SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
+    const int n_cells =
+        scs_int_product(n_alts, n_alts, "pairwise_matrix_2d",
+                        "the number of matrix cells (alternatives squared)");
     char err[SCS_ERR_BUF_SIZE] = {0};
     SCS_PairwiseResult *tmp =
         (SCS_PairwiseResult *)R_alloc((size_t)n_alts * n_alts,
                                       sizeof(SCS_PairwiseResult));
     scs_check(scs_pairwise_matrix_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
                                      n_voters, &dc, asInteger(k), tmp,
-                                     n_alts * n_alts, err, SCS_ERR_BUF_SIZE),
+                                     n_cells, err, SCS_ERR_BUF_SIZE),
               err);
     /* Row-major tmp[r*n+c] → column-major dst[r + c*n]. */
     SEXP mat = PROTECT(allocMatrix(INTSXP, n_alts, n_alts));
@@ -373,7 +381,10 @@ SEXP r_scs_weighted_majority_prefers_2d(SEXP ax, SEXP ay, SEXP bx, SEXP by,
                                          SEXP voter_xy, SEXP weights,
                                          SEXP dist_cfg, SEXP threshold) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
+    /* The C API reads n_voters doubles from weights. */
+    scs_check_real_len(weights, n_voters, "weighted_majority_prefers_2d",
+                       "weights", "one weight per voter");
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
     scs_check(scs_weighted_majority_prefers_2d(

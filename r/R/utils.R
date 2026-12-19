@@ -15,12 +15,13 @@
 #'   Default: all-ones vector of length \code{n_dims}. Weights must be finite
 #'   and >= 0; a weight of 0 turns that dimension off in distance-only
 #'   functions. Functions that build a 2D shape (indifference curves, winsets,
-#'   \code{core_2d}, uncovered-set and Heart boundaries) need every weight
-#'   > 0 and give an error otherwise.
+#'   \code{core_2d}, uncovered-set and Heart boundaries) need every
+#'   weight > 0 and give an error otherwise.
 #' @param n_dims Integer. Number of dimensions; used only when \code{weights}
 #'   is \code{NULL}.
 #' @param order_p Numeric. Minkowski exponent p (>= 1); ignored for other
-#'   distance types.
+#'   distance types. Must be a single number; \code{NULL}, \code{NA} or an
+#'   empty vector is an error.
 #' @return A named list accepted by all functions that take a distance
 #'   configuration argument.
 #' @examples
@@ -47,7 +48,20 @@ make_dist_config <- function(distance_type = "euclidean",
       "Choose one of: euclidean, manhattan, chebyshev, minkowski."
     )
   )
-  if (is.null(weights)) weights <- rep(1.0, as.integer(n_dims))
+  if (is.null(weights)) {
+    .check_count(n_dims, "n_dims", "make_dist_config", min = 1L)
+    weights <- rep(1.0, as.integer(n_dims))
+  }
+  if (!is.numeric(weights) || length(weights) < 1L || anyNA(weights)) {
+    stop(
+      "make_dist_config: weights must be a numeric vector with at least one ",
+      "value (one per dimension) and no NA, but got ",
+      .describe_value(weights), ". Supply for example weights = c(1, 1), or ",
+      "leave weights = NULL and set n_dims.",
+      call. = FALSE
+    )
+  }
+  .check_number(order_p, "order_p", "make_dist_config")
   weights <- as.double(weights)
   # Element order matches build_dist_config() in src/scs_r_helpers.h.
   list(
@@ -71,6 +85,9 @@ make_dist_config <- function(distance_type = "euclidean",
 #' @param max_loss Numeric. Asymptote α used by Gaussian loss.
 #' @param steepness Numeric. Rate parameter β used by Gaussian loss.
 #' @param threshold Numeric. Indifference radius τ used by threshold loss.
+#'
+#' Each of the four numbers must be a single number; \code{NULL}, \code{NA}
+#' or an empty vector is an error.
 #' @return A named list accepted by all functions that take a loss
 #'   configuration argument.
 #' @examples
@@ -99,6 +116,10 @@ make_loss_config <- function(loss_type   = "linear",
       "Choose one of: linear, quadratic, gaussian, threshold."
     )
   )
+  .check_number(sensitivity, "sensitivity", "make_loss_config")
+  .check_number(max_loss, "max_loss", "make_loss_config")
+  .check_number(steepness, "steepness", "make_loss_config")
+  .check_number(threshold, "threshold", "make_loss_config")
   # Element order matches build_loss_config() in src/scs_r_helpers.h.
   list(
     loss_type   = type_int,
@@ -119,6 +140,9 @@ make_loss_config <- function(loss_type   = "linear",
 #'   step sizing.
 #' @param jitter Numeric. Uniform noise magnitude added to each step after
 #'   the primary step size is computed. Default \code{0.0} (no jitter).
+#'
+#' Each number must be a single number; \code{NULL}, \code{NA} or an empty
+#' vector is an error.
 #' @return Named list accepted by competition wrappers.
 #' @export
 make_competition_step_config <- function(kind = "fixed",
@@ -136,6 +160,12 @@ make_competition_step_config <- function(kind = "fixed",
       "Choose one of: fixed, random_uniform, share_delta_proportional."
     )
   )
+  fn <- "make_competition_step_config"
+  .check_number(fixed_step_size, "fixed_step_size", fn)
+  .check_number(min_step_size, "min_step_size", fn)
+  .check_number(max_step_size, "max_step_size", fn)
+  .check_number(proportionality_constant, "proportionality_constant", fn)
+  .check_number(jitter, "jitter", fn)
   list(
     kind = kind_int,
     fixed_step_size = as.double(fixed_step_size),
@@ -156,6 +186,9 @@ make_competition_step_config <- function(kind = "fixed",
 #' @param stop_on_no_improvement Logical.
 #' @param no_improvement_window Integer.
 #' @param objective_epsilon Numeric.
+#'
+#' Each argument must be a single value of its type; \code{NULL}, \code{NA}
+#' or an empty vector is an error.
 #' @return Named list accepted by competition wrappers.
 #' @export
 make_competition_termination_config <- function(
@@ -167,6 +200,15 @@ make_competition_termination_config <- function(
     stop_on_no_improvement = FALSE,
     no_improvement_window = 10L,
     objective_epsilon = 1e-8) {
+  fn <- "make_competition_termination_config"
+  .check_flag(stop_on_convergence, "stop_on_convergence", fn)
+  .check_number(position_epsilon, "position_epsilon", fn)
+  .check_flag(stop_on_cycle, "stop_on_cycle", fn)
+  .check_count(cycle_memory, "cycle_memory", fn)
+  .check_number(signature_resolution, "signature_resolution", fn)
+  .check_flag(stop_on_no_improvement, "stop_on_no_improvement", fn)
+  .check_count(no_improvement_window, "no_improvement_window", fn)
+  .check_number(objective_epsilon, "objective_epsilon", fn)
   list(
     stop_on_convergence = as.logical(stop_on_convergence),
     position_epsilon = as.double(position_epsilon),
@@ -227,6 +269,8 @@ make_competition_engine_config <- function(
       objective_kind, "'. Choose one of: vote_share, seat_share."
     )
   )
+  .check_count(seat_count, "seat_count", "make_competition_engine_config")
+  .check_count(max_rounds, "max_rounds", "make_competition_engine_config")
   list(
     seat_count = as.integer(seat_count),
     seat_rule = seat_rule_int,
@@ -241,6 +285,96 @@ make_competition_engine_config <- function(
 # ---------------------------------------------------------------------------
 # Internal helpers (not exported)
 # ---------------------------------------------------------------------------
+
+# --- Input checks shared by the constructors and wrappers -------------------
+#
+# The C glue reads fixed numbers of values from R vectors. A vector that is
+# empty or shorter than the count it is paired with makes the glue read memory
+# R does not own (review findings S05b-001 to S05b-004). These helpers stop
+# with an end-user message before any .Call(): what failed, what was entered,
+# and how to fix it. The glue repeats the checks as a backstop.
+
+# Describe a rejected value in a few words for an error message.
+.describe_value <- function(x) {
+  if (is.null(x)) return("NULL")
+  if (!is.atomic(x)) return(paste0("an object of class '", class(x)[1L], "'"))
+  if (length(x) == 0L) return(paste0("an empty ", class(x)[1L], " vector"))
+  if (length(x) > 1L) {
+    return(paste0("a ", class(x)[1L], " vector of length ", length(x)))
+  }
+  if (is.na(x)) return("NA")
+  paste(deparse(x), collapse = "")
+}
+
+# One number that is not NA or NaN. Infinite values are left to the library,
+# which rejects them where they are not allowed.
+.check_number <- function(x, arg, fn) {
+  if (!is.numeric(x) || length(x) != 1L || is.na(x)) {
+    stop(
+      fn, ": ", arg, " must be a single number, but got ", .describe_value(x),
+      ". Supply one number, for example ", arg, " = 1.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+# One whole number that is not NA and is at least `min`.
+.check_count <- function(x, arg, fn, min = NULL) {
+  ok <- is.numeric(x) && length(x) == 1L && !is.na(x) && is.finite(x) &&
+    x == trunc(x) && abs(x) <= .Machine$integer.max &&
+    (is.null(min) || x >= min)
+  if (!ok) {
+    stop(
+      fn, ": ", arg, " must be a single whole number",
+      if (!is.null(min)) paste0(" of at least ", min) else "",
+      ", but got ", .describe_value(x), ". Supply one whole number, for ",
+      "example ", arg, " = ", if (is.null(min)) 1L else max(min, 1L), ".",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+# One TRUE or FALSE.
+.check_flag <- function(x, arg, fn) {
+  if (!is.logical(x) || length(x) != 1L || is.na(x)) {
+    stop(
+      fn, ": ", arg, " must be TRUE or FALSE, but got ", .describe_value(x),
+      ". Supply ", arg, " = TRUE or ", arg, " = FALSE.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+# A numeric vector (no particular length). Used before as.double().
+.check_numeric_vector <- function(x, arg, fn) {
+  if (!is.numeric(x)) {
+    stop(
+      fn, ": ", arg, " must be a numeric vector, but got ",
+      .describe_value(x), ". Supply numbers for ", arg, ".",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+# One weight per voter. The message text is the same in the Python binding
+# (socialchoicelab._types._check_weights_length).
+.check_weights_length <- function(weights, voter_ideals, fn) {
+  .check_numeric_vector(weights, "weights", fn)
+  .check_numeric_vector(voter_ideals, "voter_ideals", fn)
+  n_voters <- length(voter_ideals) %/% 2L
+  if (length(weights) != n_voters) {
+    stop(
+      fn, ": weights has length ", length(weights), " but there are ",
+      n_voters, " voters. Supply exactly one weight per voter.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
 
 # Null-coalescing operator: return lhs unless it is NULL, then return rhs.
 `%||%` <- function(lhs, rhs) if (!is.null(lhs)) lhs else rhs

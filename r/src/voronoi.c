@@ -19,11 +19,28 @@
  *   with "paths" (list of one numeric vector: x,y,x,y,...) and
  *   "competitor_idx" (0-based integer).
  */
+/* The C API returns two malloc'd arrays. They are owned by an R external
+ * pointer with a finalizer for as long as this routine allocates R objects, so
+ * an R allocation error (which does not return here) cannot leak them. */
+static void voronoi_heap_finalizer(SEXP ptr) {
+    SCS_VoronoiCellsHeap *heap = (SCS_VoronoiCellsHeap *)R_ExternalPtrAddr(ptr);
+    if (heap) {
+        scs_voronoi_cells_heap_destroy(heap);
+        R_Free(heap);
+        R_ClearExternalPtr(ptr);
+    }
+}
+
 SEXP r_scs_voronoi_cells_2d(SEXP sites_xy, SEXP n_sites, SEXP bbox) {
     if (!Rf_isReal(sites_xy) || !Rf_isInteger(n_sites) || !Rf_isReal(bbox))
         Rf_error("r_scs_voronoi_cells_2d: sites_xy and bbox must be numeric, n_sites integer.");
+    if (XLENGTH(n_sites) != 1)
+        Rf_error(
+            "r_scs_voronoi_cells_2d: n_sites must be a single integer, but "
+            "got a vector of length %.0f. Supply the number of sites.",
+            (double)XLENGTH(n_sites));
     int n = INTEGER(n_sites)[0];
-    if (n < 1 || XLENGTH(sites_xy) < (R_xlen_t)(2 * n))
+    if (n == NA_INTEGER || n < 1 || XLENGTH(sites_xy) < 2 * (R_xlen_t)n)
         Rf_error("r_scs_voronoi_cells_2d: n_sites must be >= 1 and length(sites_xy) >= 2*n_sites.");
     if (XLENGTH(bbox) != 4)
         Rf_error("r_scs_voronoi_cells_2d: bbox must have length 4.");
@@ -34,17 +51,20 @@ SEXP r_scs_voronoi_cells_2d(SEXP sites_xy, SEXP n_sites, SEXP bbox) {
     double bbox_max_y = REAL(bbox)[3];
 
     char err[SCS_ERR_BUF_SIZE] = {0};
-    SCS_VoronoiCellsHeap heap = {0};
+    SEXP guard = PROTECT(R_MakeExternalPtr(NULL, R_NilValue, R_NilValue));
+    R_RegisterCFinalizerEx(guard, voronoi_heap_finalizer, FALSE);
+    SCS_VoronoiCellsHeap *heap = R_Calloc(1, SCS_VoronoiCellsHeap);
+    R_SetExternalPtrAddr(guard, heap);
     int rc = scs_voronoi_cells_2d_heap(xy, n, bbox_min_x, bbox_min_y, bbox_max_x,
-                                       bbox_max_y, &heap, err, SCS_ERR_BUF_SIZE);
+                                       bbox_max_y, heap, err, SCS_ERR_BUF_SIZE);
     if (rc != SCS_OK) {
-        scs_voronoi_cells_heap_destroy(&heap);
+        voronoi_heap_finalizer(guard);
         scs_check(rc, err);
     }
 
-    int n_cells = heap.cell_start_len > 0 ? heap.cell_start_len - 1 : 0;
-    double *out_xy = heap.xy;
-    int *cell_start = heap.cell_start;
+    int n_cells = heap->cell_start_len > 0 ? heap->cell_start_len - 1 : 0;
+    double *out_xy = heap->xy;
+    int *cell_start = heap->cell_start;
 
     SEXP result = PROTECT(Rf_allocVector(VECSXP, n_cells));
     for (int i = 0; i < n_cells; i++) {
@@ -75,7 +95,7 @@ SEXP r_scs_voronoi_cells_2d(SEXP sites_xy, SEXP n_sites, SEXP bbox) {
         /* path_xy, paths_list, cell_list, names — all now reachable via result */
         UNPROTECT(4);
     }
-    scs_voronoi_cells_heap_destroy(&heap);
-    UNPROTECT(1);
+    voronoi_heap_finalizer(guard);
+    UNPROTECT(2); /* result, guard */
     return result;
 }

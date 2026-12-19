@@ -47,6 +47,46 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Fixed
 
+#### R and Python check vector lengths before calling the library (review package F02)
+
+Findings S05b-001 to S05b-004, S05c-001, S05d-001, S05a-003, S06b-004, S05b-014, S05b-015.
+
+- **A vector shorter than the count it is paired with was read past its end.** The C API
+  takes a count and a pointer and cannot see how long the vector really is. R and Python
+  now compare the lengths first and stop with a message that says what was entered and
+  how to fix it:
+  - `weighted_majority_prefers_2d` and `weighted_winset_2d` (R and Python): `weights` must
+    have exactly one value per voter. A shorter vector used to give an answer computed
+    from the memory after it; a longer one was silently cut.
+  - `calculate_distance` (R): `ideal` and `alt` must each have one coordinate per weight
+    in `dist_config`. `calculate_distance(0, 3)` used to return 3 with the default
+    two-dimensional configuration.
+  - `profile_from_utility_matrix` (R): `utilities` must have `n_voters * n_alts` values.
+    Python already checked this; its message now has the same text as R.
+  - `competition_run` and `competition_run_experiment` (R): `competitor_positions` and
+    `competitor_headings` must match the number of strategy kinds times the number of
+    dimensions, `voter_ideals` must hold whole voters, and a distance configuration with
+    no weights no longer divides by zero.
+- **An empty or missing setting crashed R.** `make_dist_config`, `make_loss_config`,
+  `make_competition_step_config`, `make_competition_termination_config` and
+  `make_competition_engine_config` now require each value to be a single number (or a
+  single `TRUE`/`FALSE`); `NULL`, `NA` and `numeric(0)` are errors. The R glue checks
+  every element of a settings list again before reading it, so a list edited by hand
+  gives an error and not a crash. Python's `DistanceConfig`, `LossConfig`,
+  `CompetitionStepConfig` and `CompetitionTerminationConfig` give the same message for
+  `None`, a list or NaN when they are used (they raised a bare `TypeError` before).
+  Infinite values are still passed to the library, which rejects them where they are not
+  allowed.
+- **`pairwise_ranking_from_matrix` (R): the `n_alts` argument is removed.** The size now
+  comes from the matrix, as in Python; `n_alts` larger than the matrix made the library
+  read past it. The matrix must be square. R and Python both reject entries other than
+  -1, 0 and 1 (they were cast to the C enum unchecked).
+- **R glue.** Counts and buffer sizes are checked against the `int` range before they are
+  passed to the C API. The Voronoi routine checks the length of `n_sites` and frees its C
+  memory if R fails while building the result.
+- **Tests.** `r/tests/testthat/test_malformed_input.R` and
+  `python/tests/test_malformed_input.py` cover the same cases in both languages.
+
 #### Unregistered stream name in a random tie-break (review findings S03b-001, S04f-002)
 
 - **A stream name that is not registered aborted R or Python.** With

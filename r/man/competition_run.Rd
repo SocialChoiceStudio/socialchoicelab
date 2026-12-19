@@ -23,7 +23,7 @@ competition_run(
 
 \item{voter_ideals}{Numeric vector of length \code{n_voters * n_dims}.}
 
-\item{competitor_headings}{Optional numeric vector matching
+\item{competitor_headings}{Optional numeric vector of the same length as
 \code{competitor_positions}, or \code{NULL}.}
 
 \item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
@@ -38,5 +38,7 @@ strategies and step policies.}
 A \code{\link{CompetitionTrace}} object.
 }
 \description{
-Run a spatial candidate competition simulation
+The number of competitors is \code{length(strategy_kinds)} and the number
+of dimensions is the number of weights in \code{dist_config}. Every other
+vector must have the matching length; a mismatch is an error.
 }

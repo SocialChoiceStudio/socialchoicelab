@@ -12,7 +12,10 @@ calculate_distance(ideal, alt, dist_config = make_dist_config())
 \item{alt}{Numeric vector of length n (alternative coordinates).}
 
 \item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.
-\code{n_weights} in \code{dist_config} must equal \code{length(ideal)}.}
+\code{ideal} and \code{alt} must each have one coordinate per weight in
+\code{dist_config}; any other length is an error. The default
+configuration is two-dimensional, so for points in another dimension
+pass, for example, \code{make_dist_config(n_dims = 3L)}.}
 }
 \value{
 Scalar double.

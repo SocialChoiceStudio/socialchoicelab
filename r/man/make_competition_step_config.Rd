@@ -25,7 +25,10 @@ make_competition_step_config(
 step sizing.}
 
 \item{jitter}{Numeric. Uniform noise magnitude added to each step after
-the primary step size is computed. Default \code{0.0} (no jitter).}
+the primary step size is computed. Default \code{0.0} (no jitter).
+
+Each number must be a single number; \code{NULL}, \code{NA} or an empty
+vector is an error.}
 }
 \value{
 Named list accepted by competition wrappers.

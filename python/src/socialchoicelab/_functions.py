@@ -14,6 +14,7 @@ from socialchoicelab._types import (
     DistanceConfig,
     LossConfig,
     _c_double_array,
+    _check_weights_length,
     _to_cffi_dist,
     _to_cffi_loss,
 )
@@ -581,7 +582,8 @@ def weighted_majority_prefers_2d(
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
     weights:
-        Voter weights (length n_voters; all must be > 0).
+        Voter weights, exactly one per voter (all must be > 0).  Any other
+        length raises ``ValueError``.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     threshold:
@@ -597,6 +599,7 @@ def weighted_majority_prefers_2d(
     xy_buf, xy_arr = _c_double_array(voter_ideals_xy)
     w_buf, w_arr = _c_double_array(weights)
     n_voters = len(xy_arr) // 2
+    _check_weights_length(w_arr, n_voters, "weighted_majority_prefers_2d")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(

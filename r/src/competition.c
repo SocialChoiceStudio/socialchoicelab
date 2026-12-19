@@ -49,41 +49,65 @@ static SEXP wrap_competition_experiment(SCS_CompetitionExperiment *experiment,
     return ptr;
 }
 
+/* The three builders below read lists made by the make_competition_*_config()
+ * constructors in R/utils.R. Element order is fixed by contract. Every read is
+ * checked (scs_cfg_*), so an empty, missing or mistyped element gives an R
+ * error and never a read of element 0 of an empty vector. */
+
 static SCS_CompetitionStepConfig build_competition_step_config(SEXP cfg_s) {
+    static const char *what = "competition step configuration";
+    static const char *ctor = "make_competition_step_config";
     SCS_CompetitionStepConfig cfg;
-    cfg.kind = (SCS_CompetitionStepPolicyKind)INTEGER(VECTOR_ELT(cfg_s, 0))[0];
-    cfg.fixed_step_size = REAL(VECTOR_ELT(cfg_s, 1))[0];
-    cfg.min_step_size = REAL(VECTOR_ELT(cfg_s, 2))[0];
-    cfg.max_step_size = REAL(VECTOR_ELT(cfg_s, 3))[0];
-    cfg.proportionality_constant = REAL(VECTOR_ELT(cfg_s, 4))[0];
-    cfg.jitter = REAL(VECTOR_ELT(cfg_s, 5))[0];
+    scs_cfg_list(cfg_s, 6, what, ctor);
+    cfg.kind = (SCS_CompetitionStepPolicyKind)scs_cfg_int(cfg_s, 0, what,
+                                                          "kind", ctor);
+    cfg.fixed_step_size =
+        scs_cfg_real(cfg_s, 1, what, "fixed_step_size", ctor);
+    cfg.min_step_size = scs_cfg_real(cfg_s, 2, what, "min_step_size", ctor);
+    cfg.max_step_size = scs_cfg_real(cfg_s, 3, what, "max_step_size", ctor);
+    cfg.proportionality_constant =
+        scs_cfg_real(cfg_s, 4, what, "proportionality_constant", ctor);
+    cfg.jitter = scs_cfg_real(cfg_s, 5, what, "jitter", ctor);
     return cfg;
 }
 
 static SCS_CompetitionTerminationConfig build_competition_termination_config(
     SEXP cfg_s) {
+    static const char *what = "competition termination configuration";
+    static const char *ctor = "make_competition_termination_config";
     SCS_CompetitionTerminationConfig cfg;
-    cfg.stop_on_convergence = asLogical(VECTOR_ELT(cfg_s, 0));
-    cfg.position_epsilon = REAL(VECTOR_ELT(cfg_s, 1))[0];
-    cfg.stop_on_cycle = asLogical(VECTOR_ELT(cfg_s, 2));
-    cfg.cycle_memory = asInteger(VECTOR_ELT(cfg_s, 3));
-    cfg.signature_resolution = REAL(VECTOR_ELT(cfg_s, 4))[0];
-    cfg.stop_on_no_improvement = asLogical(VECTOR_ELT(cfg_s, 5));
-    cfg.no_improvement_window = asInteger(VECTOR_ELT(cfg_s, 6));
-    cfg.objective_epsilon = REAL(VECTOR_ELT(cfg_s, 7))[0];
+    scs_cfg_list(cfg_s, 8, what, ctor);
+    cfg.stop_on_convergence =
+        scs_cfg_int(cfg_s, 0, what, "stop_on_convergence", ctor);
+    cfg.position_epsilon =
+        scs_cfg_real(cfg_s, 1, what, "position_epsilon", ctor);
+    cfg.stop_on_cycle = scs_cfg_int(cfg_s, 2, what, "stop_on_cycle", ctor);
+    cfg.cycle_memory = scs_cfg_int(cfg_s, 3, what, "cycle_memory", ctor);
+    cfg.signature_resolution =
+        scs_cfg_real(cfg_s, 4, what, "signature_resolution", ctor);
+    cfg.stop_on_no_improvement =
+        scs_cfg_int(cfg_s, 5, what, "stop_on_no_improvement", ctor);
+    cfg.no_improvement_window =
+        scs_cfg_int(cfg_s, 6, what, "no_improvement_window", ctor);
+    cfg.objective_epsilon =
+        scs_cfg_real(cfg_s, 7, what, "objective_epsilon", ctor);
     return cfg;
 }
 
 static SCS_CompetitionEngineConfig build_competition_engine_config(SEXP cfg_s) {
+    static const char *what = "competition engine configuration";
+    static const char *ctor = "make_competition_engine_config";
     SCS_CompetitionEngineConfig cfg;
-    cfg.seat_count = asInteger(VECTOR_ELT(cfg_s, 0));
-    cfg.seat_rule = (SCS_CompetitionSeatRule)INTEGER(VECTOR_ELT(cfg_s, 1))[0];
+    scs_cfg_list(cfg_s, 7, what, ctor);
+    cfg.seat_count = scs_cfg_int(cfg_s, 0, what, "seat_count", ctor);
+    cfg.seat_rule =
+        (SCS_CompetitionSeatRule)scs_cfg_int(cfg_s, 1, what, "seat_rule", ctor);
     cfg.step_config = build_competition_step_config(VECTOR_ELT(cfg_s, 2));
-    cfg.boundary_policy =
-        (SCS_CompetitionBoundaryPolicy)INTEGER(VECTOR_ELT(cfg_s, 3))[0];
-    cfg.objective_kind =
-        (SCS_CompetitionObjectiveKind)INTEGER(VECTOR_ELT(cfg_s, 4))[0];
-    cfg.max_rounds = asInteger(VECTOR_ELT(cfg_s, 5));
+    cfg.boundary_policy = (SCS_CompetitionBoundaryPolicy)scs_cfg_int(
+        cfg_s, 3, what, "boundary_policy", ctor);
+    cfg.objective_kind = (SCS_CompetitionObjectiveKind)scs_cfg_int(
+        cfg_s, 4, what, "objective_kind", ctor);
+    cfg.max_rounds = scs_cfg_int(cfg_s, 5, what, "max_rounds", ctor);
     cfg.termination =
         build_competition_termination_config(VECTOR_ELT(cfg_s, 6));
     return cfg;
@@ -131,6 +155,51 @@ static SEXP build_named_share_vector(const double *values, int n_competitors) {
     return result;
 }
 
+/* check_competition_inputs — the C API takes n_competitors, n_voters and
+ * n_dims and reads that many values from each pointer. Check every vector
+ * against those counts before the call and return n_voters.
+ *
+ * n_dims is the number of weights in the distance configuration
+ * (build_dist_config guarantees it is >= 1, so the division is safe);
+ * n_competitors is the number of strategy kinds. */
+static int check_competition_inputs(const char *fn, SEXP competitor_positions,
+                                    SEXP competitor_headings,
+                                    SEXP strategy_kinds, SEXP voter_ideals,
+                                    int n_dims) {
+    if (TYPEOF(strategy_kinds) != INTSXP || XLENGTH(strategy_kinds) < 1 ||
+        XLENGTH(strategy_kinds) > (R_xlen_t)INT_MAX) {
+        Rf_error(
+            "%s: strategy_kinds must name at least one competitor, but got "
+            "an object of type '%s' and length %.0f. Supply one strategy "
+            "kind per competitor.",
+            fn, Rf_type2char(TYPEOF(strategy_kinds)),
+            (double)XLENGTH(strategy_kinds));
+    }
+    const R_xlen_t n_competitors = XLENGTH(strategy_kinds);
+    const int n_values = scs_int_product(
+        n_competitors, n_dims, fn, "the number of competitors times n_dims");
+    scs_check_real_len(competitor_positions, n_values, fn,
+                       "competitor_positions",
+                       "one coordinate per competitor per dimension");
+    if (!Rf_isNull(competitor_headings)) {
+        scs_check_real_len(competitor_headings, n_values, fn,
+                           "competitor_headings",
+                           "one coordinate per competitor per dimension, "
+                           "or NULL");
+    }
+    if (TYPEOF(voter_ideals) != REALSXP || XLENGTH(voter_ideals) < n_dims ||
+        XLENGTH(voter_ideals) % n_dims != 0) {
+        Rf_error(
+            "%s: voter_ideals must be a numeric vector with %d value(s) per "
+            "voter and at least one voter, but got an object of type '%s' "
+            "and length %.0f. Supply %d coordinate(s) for every voter, or "
+            "change the number of dimensions in dist_config.",
+            fn, n_dims, Rf_type2char(TYPEOF(voter_ideals)),
+            (double)XLENGTH(voter_ideals), n_dims);
+    }
+    return scs_len_div(voter_ideals, n_dims);
+}
+
 SEXP r_scs_competition_run(SEXP competitor_positions, SEXP competitor_headings,
                            SEXP strategy_kinds, SEXP voter_ideals,
                            SEXP dist_cfg, SEXP engine_cfg, SEXP mgr_ptr) {
@@ -142,9 +211,11 @@ SEXP r_scs_competition_run(SEXP competitor_positions, SEXP competitor_headings,
     if (!Rf_isNull(mgr_ptr) && !mgr) {
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     }
-    const int n_competitors = (int)XLENGTH(strategy_kinds);
-    const int n_voters = (int)(XLENGTH(voter_ideals) / dc.n_weights);
     const int n_dims = dc.n_weights;
+    const int n_voters = check_competition_inputs(
+        "competition_run", competitor_positions, competitor_headings,
+        strategy_kinds, voter_ideals, n_dims);
+    const int n_competitors = (int)XLENGTH(strategy_kinds);
     const double *heading_ptr =
         Rf_isNull(competitor_headings) ? NULL : REAL(competitor_headings);
     char err[SCS_ERR_BUF_SIZE] = {0};
@@ -219,10 +290,12 @@ SEXP r_scs_competition_trace_round_positions(SEXP ptr, SEXP round_0based) {
     scs_check(scs_competition_trace_dims(trace, &n_rounds, &n_competitors,
                                          &n_dims, err, SCS_ERR_BUF_SIZE),
               err);
-    SEXP buffer = PROTECT(allocVector(REALSXP, n_competitors * n_dims));
+    SEXP buffer = PROTECT(allocVector(REALSXP, scs_int_product(n_competitors, n_dims, "CompetitionTrace",
+                                  "n_competitors * n_dims")));
     scs_check(scs_competition_trace_round_positions(
                   trace, asInteger(round_0based), REAL(buffer),
-                  n_competitors * n_dims, err, SCS_ERR_BUF_SIZE),
+                  scs_int_product(n_competitors, n_dims, "CompetitionTrace",
+                                  "n_competitors * n_dims"), err, SCS_ERR_BUF_SIZE),
               err);
     SEXP result = build_position_matrix(REAL(buffer), n_competitors, n_dims);
     UNPROTECT(1);
@@ -241,9 +314,11 @@ SEXP r_scs_competition_trace_final_positions(SEXP ptr) {
     scs_check(scs_competition_trace_dims(trace, &n_rounds, &n_competitors,
                                          &n_dims, err, SCS_ERR_BUF_SIZE),
               err);
-    SEXP buffer = PROTECT(allocVector(REALSXP, n_competitors * n_dims));
+    SEXP buffer = PROTECT(allocVector(REALSXP, scs_int_product(n_competitors, n_dims, "CompetitionTrace",
+                                  "n_competitors * n_dims")));
     scs_check(scs_competition_trace_final_positions(
-                  trace, REAL(buffer), n_competitors * n_dims, err,
+                  trace, REAL(buffer), scs_int_product(n_competitors, n_dims, "CompetitionTrace",
+                                  "n_competitors * n_dims"), err,
                   SCS_ERR_BUF_SIZE),
               err);
     SEXP result = build_position_matrix(REAL(buffer), n_competitors, n_dims);
@@ -476,9 +551,11 @@ SEXP r_scs_competition_run_experiment(SEXP competitor_positions,
                                       SEXP retain_traces_s) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     SCS_CompetitionEngineConfig cfg = build_competition_engine_config(engine_cfg);
-    const int n_competitors = (int)XLENGTH(strategy_kinds);
-    const int n_voters = (int)(XLENGTH(voter_ideals) / dc.n_weights);
     const int n_dims = dc.n_weights;
+    const int n_voters = check_competition_inputs(
+        "competition_run_experiment", competitor_positions,
+        competitor_headings, strategy_kinds, voter_ideals, n_dims);
+    const int n_competitors = (int)XLENGTH(strategy_kinds);
     const double *heading_ptr =
         Rf_isNull(competitor_headings) ? NULL : REAL(competitor_headings);
     char err[SCS_ERR_BUF_SIZE] = {0};
@@ -689,7 +766,8 @@ SEXP r_scs_competition_experiment_run_final_vote_shares(SEXP ptr) {
     SEXP result = PROTECT(allocMatrix(REALSXP, num_runs, n_competitors));
     double *tmp = (double *)R_alloc((size_t)num_runs * n_competitors, sizeof(double));
     scs_check(scs_competition_experiment_run_final_vote_shares(
-                  experiment, tmp, num_runs * n_competitors, err,
+                  experiment, tmp, scs_int_product(num_runs, n_competitors, "CompetitionExperiment",
+                                  "num_runs * n_competitors"), err,
                   SCS_ERR_BUF_SIZE),
               err);
     double *dst = REAL(result);
@@ -720,7 +798,8 @@ SEXP r_scs_competition_experiment_run_final_seat_shares(SEXP ptr) {
     SEXP result = PROTECT(allocMatrix(REALSXP, num_runs, n_competitors));
     double *tmp = (double *)R_alloc((size_t)num_runs * n_competitors, sizeof(double));
     scs_check(scs_competition_experiment_run_final_seat_shares(
-                  experiment, tmp, num_runs * n_competitors, err,
+                  experiment, tmp, scs_int_product(num_runs, n_competitors, "CompetitionExperiment",
+                                  "num_runs * n_competitors"), err,
                   SCS_ERR_BUF_SIZE),
               err);
     double *dst = REAL(result);
@@ -748,9 +827,19 @@ SEXP r_scs_competition_experiment_run_final_positions(SEXP ptr) {
                                               &n_competitors, &n_dims, err,
                                               SCS_ERR_BUF_SIZE),
               err);
-    SEXP result = PROTECT(allocVector(REALSXP, num_runs * n_competitors * n_dims));
+    SEXP result = PROTECT(allocVector(REALSXP, scs_int_product(
+                      scs_int_product(num_runs, n_competitors,
+                                      "CompetitionExperiment",
+                                      "num_runs * n_competitors"),
+                      n_dims, "CompetitionExperiment",
+                      "num_runs * n_competitors * n_dims")));
     scs_check(scs_competition_experiment_run_final_positions(
-                  experiment, REAL(result), num_runs * n_competitors * n_dims,
+                  experiment, REAL(result), scs_int_product(
+                      scs_int_product(num_runs, n_competitors,
+                                      "CompetitionExperiment",
+                                      "num_runs * n_competitors"),
+                      n_dims, "CompetitionExperiment",
+                      "num_runs * n_competitors * n_dims"),
                   err, SCS_ERR_BUF_SIZE),
               err);
     SEXP dim = PROTECT(allocVector(INTSXP, 3));

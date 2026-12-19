@@ -40,9 +40,22 @@ SEXP r_scs_rank_by_scores(SEXP scores, SEXP tb, SEXP mgr_ptr, SEXP sname) {
 
 /* mat: n_alts × n_alts integer matrix (column-major from R).
  * The C API expects row-major SCS_PairwiseResult[]. We transpose here. */
-SEXP r_scs_pairwise_ranking_from_matrix(SEXP mat, SEXP n_alts_s, SEXP tb,
-                                         SEXP mgr_ptr, SEXP sname) {
-    int n_alts = asInteger(n_alts_s);
+SEXP r_scs_pairwise_ranking_from_matrix(SEXP mat, SEXP tb, SEXP mgr_ptr,
+                                         SEXP sname) {
+    /* The size comes from the matrix itself, never from a separate argument,
+     * so the loop below cannot read past the matrix. */
+    if (TYPEOF(mat) != INTSXP || !Rf_isMatrix(mat) ||
+        Rf_nrows(mat) != Rf_ncols(mat) || Rf_nrows(mat) < 1) {
+        Rf_error(
+            "pairwise_ranking_from_matrix: matrix must be a square integer "
+            "matrix with at least one row, but got an object of type '%s' "
+            "and length %.0f. Supply the matrix that pairwise_matrix_2d() "
+            "returns.",
+            Rf_type2char(TYPEOF(mat)), (double)XLENGTH(mat));
+    }
+    int n_alts = Rf_nrows(mat);
+    scs_int_product(n_alts, n_alts, "pairwise_ranking_from_matrix",
+                    "the number of matrix cells (alternatives squared)");
     SCS_StreamManager *mgr = (SCS_StreamManager *)get_extptr(mgr_ptr);
     char err[SCS_ERR_BUF_SIZE] = {0};
     /* Column-major R mat[r + c*n] → row-major tmp[r*n + c]. */
@@ -51,8 +64,18 @@ SEXP r_scs_pairwise_ranking_from_matrix(SEXP mat, SEXP n_alts_s, SEXP tb,
                                       sizeof(SCS_PairwiseResult));
     int *src = INTEGER(mat);
     for (int r = 0; r < n_alts; r++)
-        for (int c = 0; c < n_alts; c++)
-            tmp[r * n_alts + c] = (SCS_PairwiseResult)src[r + c * n_alts];
+        for (int c = 0; c < n_alts; c++) {
+            const int v = src[r + c * n_alts];
+            if (v != -1 && v != 0 && v != 1) {
+                Rf_error(
+                    "pairwise_ranking_from_matrix: every entry of matrix "
+                    "must be -1 (loss), 0 (tie) or 1 (win), but the entry in "
+                    "row %d, column %d is not. Supply the matrix that "
+                    "pairwise_matrix_2d() returns.",
+                    r + 1, c + 1);
+            }
+            tmp[r * n_alts + c] = (SCS_PairwiseResult)v;
+        }
     SEXP result = PROTECT(allocVector(INTSXP, n_alts));
     scs_check(scs_pairwise_ranking_from_matrix(tmp, n_alts, asInteger(tb),
                                                mgr, resolve_sn(sname, mgr),

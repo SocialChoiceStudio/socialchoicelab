@@ -15,8 +15,8 @@
 SEXP r_scs_copeland_scores_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
                                SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     SEXP result = PROTECT(allocVector(INTSXP, n_alts));
     scs_check(scs_copeland_scores_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
@@ -32,8 +32,8 @@ SEXP r_scs_copeland_scores_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
 SEXP r_scs_copeland_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
                                SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
     scs_check(scs_copeland_winner_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
@@ -50,8 +50,8 @@ SEXP r_scs_copeland_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
 SEXP r_scs_has_condorcet_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
                                     SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int found;
     scs_check(scs_has_condorcet_winner_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
@@ -65,8 +65,8 @@ SEXP r_scs_has_condorcet_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
 SEXP r_scs_condorcet_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
                                 SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int found, winner;
     scs_check(scs_condorcet_winner_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
@@ -83,7 +83,7 @@ SEXP r_scs_condorcet_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
 /* Returns list(found = logical, x = numeric or NA, y = numeric or NA). */
 SEXP r_scs_core_2d(SEXP voter_xy, SEXP dist_cfg, SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int found;
     double cx, cy;
@@ -111,8 +111,8 @@ SEXP r_scs_core_2d(SEXP voter_xy, SEXP dist_cfg, SEXP k) {
 SEXP r_scs_uncovered_set_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
                              SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_alts   = (int)(XLENGTH(alt_xy) / 2);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_alts   = scs_len_div(alt_xy, 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     /* Size query. */
     int out_n;
@@ -136,7 +136,7 @@ SEXP r_scs_uncovered_set_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
 SEXP r_scs_uncovered_set_boundary_2d(SEXP voter_xy, SEXP dist_cfg,
                                       SEXP grid_res, SEXP k) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out_n;
     scs_check(scs_uncovered_set_boundary_size_2d(
@@ -184,7 +184,7 @@ static SEXP make_xy_list(double x, double y) {
 }
 
 SEXP r_scs_marginal_median_2d(SEXP voter_xy) {
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     double cx, cy;
     scs_check(scs_marginal_median_2d(REAL(voter_xy), n_voters, &cx, &cy,
@@ -193,7 +193,7 @@ SEXP r_scs_marginal_median_2d(SEXP voter_xy) {
 }
 
 SEXP r_scs_centroid_2d(SEXP voter_xy) {
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     double cx, cy;
     scs_check(scs_centroid_2d(REAL(voter_xy), n_voters, &cx, &cy,
@@ -202,7 +202,7 @@ SEXP r_scs_centroid_2d(SEXP voter_xy) {
 }
 
 SEXP r_scs_geometric_mean_2d(SEXP voter_xy) {
-    int n_voters = (int)(XLENGTH(voter_xy) / 2);
+    int n_voters = scs_len_div(voter_xy, 2);
     char err[SCS_ERR_BUF_SIZE] = {0};
     double cx, cy;
     scs_check(scs_geometric_mean_2d(REAL(voter_xy), n_voters, &cx, &cy,

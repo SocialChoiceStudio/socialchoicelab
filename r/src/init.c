@@ -144,7 +144,7 @@ extern SEXP r_scs_is_condorcet_consistent(SEXP, SEXP);
 extern SEXP r_scs_is_majority_consistent(SEXP, SEXP);
 extern SEXP r_scs_is_pareto_efficient(SEXP, SEXP);
 extern SEXP r_scs_pareto_set(SEXP);
-extern SEXP r_scs_pairwise_ranking_from_matrix(SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP r_scs_pairwise_ranking_from_matrix(SEXP, SEXP, SEXP, SEXP);
 extern SEXP r_scs_rank_by_scores(SEXP, SEXP, SEXP, SEXP);
 
 /* ---------------------------------------------------------------------------
@@ -279,7 +279,7 @@ static const R_CallMethodDef call_methods[] = {
     {"r_scs_is_majority_consistent",         (DL_FUNC)&r_scs_is_majority_consistent,         2},
     {"r_scs_is_pareto_efficient",            (DL_FUNC)&r_scs_is_pareto_efficient,            2},
     {"r_scs_pareto_set",                     (DL_FUNC)&r_scs_pareto_set,                     1},
-    {"r_scs_pairwise_ranking_from_matrix",   (DL_FUNC)&r_scs_pairwise_ranking_from_matrix,   5},
+    {"r_scs_pairwise_ranking_from_matrix",   (DL_FUNC)&r_scs_pairwise_ranking_from_matrix,   4},
     {"r_scs_rank_by_scores",                 (DL_FUNC)&r_scs_rank_by_scores,                 4},
     {NULL, NULL, 0} /* sentinel */
 };

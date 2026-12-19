@@ -166,7 +166,8 @@ winset_2d <- function(status_quo,
 #'
 #' @param status_quo Numeric vector of length 2.
 #' @param voter_ideals Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.
-#' @param weights Positive numeric vector of voter weights (length = n_voters).
+#' @param weights Positive numeric vector of voter weights, exactly one per
+#'   voter. Any other length is an error.
 #' @param threshold Weight fraction in (0, 1] required for majority. Use 0.5
 #'   for simple weighted majority.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
@@ -186,6 +187,7 @@ weighted_winset_2d <- function(status_quo,
                                threshold   = 0.5,
                                dist_config = make_dist_config(),
                                n_samples   = 64L) {
+  .check_weights_length(weights, voter_ideals, "weighted_winset_2d")
   sq <- as.double(status_quo)
   vi <- as.double(voter_ideals)
   w  <- as.double(weights)

@@ -31,7 +31,10 @@ scs_version <- function() {
 #' @param ideal Numeric vector of length n (ideal point coordinates).
 #' @param alt Numeric vector of length n (alternative coordinates).
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
-#'   \code{n_weights} in \code{dist_config} must equal \code{length(ideal)}.
+#'   \code{ideal} and \code{alt} must each have one coordinate per weight in
+#'   \code{dist_config}; any other length is an error. The default
+#'   configuration is two-dimensional, so for points in another dimension
+#'   pass, for example, \code{make_dist_config(n_dims = 3L)}.
 #' @return Scalar double.
 #' @examples
 #' \dontrun{
@@ -43,6 +46,19 @@ scs_version <- function() {
 #' }
 #' @export
 calculate_distance <- function(ideal, alt, dist_config = make_dist_config()) {
+  .check_numeric_vector(ideal, "ideal", "calculate_distance")
+  .check_numeric_vector(alt, "alt", "calculate_distance")
+  n_weights <- length(dist_config[["weights"]])
+  if (length(ideal) != n_weights || length(alt) != n_weights) {
+    stop(
+      "calculate_distance: ideal has length ", length(ideal), " and alt has ",
+      "length ", length(alt), ", but dist_config has ", n_weights,
+      " weights (one per dimension). Supply points with ", n_weights,
+      " coordinates each, or build dist_config with make_dist_config(n_dims",
+      " = ", length(ideal), ").",
+      call. = FALSE
+    )
+  }
   .Call("r_scs_calculate_distance",
         as.double(ideal), as.double(alt), dist_config,
       PACKAGE = "socialchoicelab")
@@ -354,7 +370,8 @@ pairwise_matrix_2d <- function(alts, voter_ideals,
 #'
 #' @param a,b Numeric vectors of length 2: ideal-point coordinates.
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
-#' @param weights Positive numeric vector of voter weights (length = n_voters).
+#' @param weights Positive numeric vector of voter weights, exactly one per
+#'   voter. Any other length is an error.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param threshold Weight fraction in \code{(0, 1]}. Use 0.5 for simple
 #'   weighted majority.
@@ -370,6 +387,7 @@ pairwise_matrix_2d <- function(alts, voter_ideals,
 weighted_majority_prefers_2d <- function(a, b, voter_ideals, weights,
                                           dist_config = make_dist_config(),
                                           threshold = 0.5) {
+  .check_weights_length(weights, voter_ideals, "weighted_majority_prefers_2d")
   av <- as.double(a); bv <- as.double(b)
   .Call("r_scs_weighted_majority_prefers_2d",
         av[1], av[2], bv[1], bv[2],

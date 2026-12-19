@@ -42,10 +42,11 @@ rank_by_scores <- function(scores,
 
 #' Rank alternatives by Copeland score derived from a pairwise matrix
 #'
-#' @param matrix Integer matrix (n_alts × n_alts) of pairwise results.
+#' @param matrix Square matrix (n_alts × n_alts) of pairwise results.
 #'   Typically the output of \code{\link{pairwise_matrix_2d}}.
-#'   Values: \code{1} = WIN, \code{0} = TIE, \code{-1} = LOSS.
-#' @param n_alts Integer. Number of alternatives. Defaults to \code{nrow(matrix)}.
+#'   Values: \code{1} = WIN, \code{0} = TIE, \code{-1} = LOSS. Any other
+#'   value, a missing value, or a matrix that is not square is an error. The
+#'   number of alternatives is the number of rows.
 #' @param tie_break \code{"smallest_index"} or \code{"random"}.
 #' @param stream_manager A \code{\link{StreamManager}} object.
 #' @param stream_name Character.
@@ -60,7 +61,6 @@ rank_by_scores <- function(scores,
 #' }
 #' @export
 pairwise_ranking_from_matrix <- function(matrix,
-                                          n_alts         = nrow(matrix),
                                           tie_break      = "smallest_index",
                                           stream_manager = NULL,
                                           stream_name    = NULL) {
@@ -68,8 +68,36 @@ pairwise_ranking_from_matrix <- function(matrix,
   tb  <- .resolve_tie_break(tie_break)
   mgr <- if (is.null(stream_manager)) NULL else .sm_ptr(stream_manager)
   sn  <- if (is.null(stream_name)) character(0L) else as.character(stream_name)
+  fn <- "pairwise_ranking_from_matrix"
+  if (!is.matrix(matrix) || !is.numeric(matrix) ||
+      nrow(matrix) != ncol(matrix) || nrow(matrix) < 1L) {
+    stop(
+      fn, ": matrix must be a square numeric matrix with at least one row, ",
+      "but got ",
+      if (is.matrix(matrix)) {
+        paste0("a ", nrow(matrix), " by ", ncol(matrix), " ",
+               class(matrix[0L])[1L], " matrix")
+      } else {
+        .describe_value(matrix)
+      },
+      ". Supply the matrix that pairwise_matrix_2d() returns.",
+      call. = FALSE
+    )
+  }
+  # Same message text as the Python binding.
+  if (anyNA(matrix) || !all(matrix %in% c(-1, 0, 1))) {
+    stop(
+      fn, ": every entry of the pairwise matrix must be -1 (loss), 0 (tie) ",
+      "or 1 (win), but other values were found. Supply the matrix that ",
+      "pairwise_matrix_2d() returns.",
+      call. = FALSE
+    )
+  }
+  int_matrix <- matrix
+  storage.mode(int_matrix) <- "integer"
+  dimnames(int_matrix) <- NULL
   .Call("r_scs_pairwise_ranking_from_matrix",
-        as.integer(matrix), as.integer(n_alts), tb, mgr, sn,
+        int_matrix, tb, mgr, sn,
       PACKAGE = "socialchoicelab")
 }
 

@@ -15,7 +15,12 @@ import numpy as np
 
 from socialchoicelab._error import SCSError, _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
-from socialchoicelab._types import DistanceConfig, _to_cffi_dist, _c_double_array
+from socialchoicelab._types import (
+    DistanceConfig,
+    _c_double_array,
+    _check_weights_length,
+    _to_cffi_dist,
+)
 
 __all__ = [
     "Winset",
@@ -330,7 +335,8 @@ def weighted_winset_2d(
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
     weights:
-        Voter weights (length ``n_voters``; all must be > 0).
+        Voter weights, exactly one per voter (all must be > 0).  Any other
+        length raises ``ValueError``.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     threshold:
@@ -349,6 +355,7 @@ def weighted_winset_2d(
     xy_buf, xy_arr = _c_double_array(voter_ideals_xy)
     w_buf, w_arr = _c_double_array(weights)
     n_voters = len(xy_arr) // 2
+    _check_weights_length(w_arr, n_voters, "weighted_winset_2d")
     err = new_err_buf()
     ptr = _lib.scs_weighted_winset_2d(
         float(status_quo_x), float(status_quo_y),
