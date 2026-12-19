@@ -7,10 +7,12 @@
 profile_from_utility_matrix(utilities, n_voters, n_alts)
 }
 \arguments{
-\item{utilities}{Numeric matrix (n_voters × n_alts), or a flat row-major
-vector of length n_voters * n_alts. \code{utilities[v, a]} is the utility
-of voter \code{v} for alternative \code{a}. Higher utility = preferred.
-Any other length is an error.}
+\item{utilities}{Numeric matrix with one row per voter and one column per
+alternative (n_voters × n_alts), so that \code{utilities[v, a]} is the
+utility of voter \code{v} for alternative \code{a}; or a flat vector of
+length n_voters * n_alts that lists voter 1's utilities first, then
+voter 2's, and so on. Higher utility = preferred. A matrix of any other
+shape, or a vector of any other length, is an error.}
 
 \item{n_voters}{Integer. Number of voters (at least 1).}
 

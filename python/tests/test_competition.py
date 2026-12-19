@@ -111,6 +111,28 @@ def test_competition_run_experiment_exports_summary():
         )
 
 
+def test_run_final_positions_layout_2d():
+    # Three stickers never move, so every run ends where it started.  The
+    # positions are all different, so any mix-up of run, competitor or
+    # dimension shows.  Same values as the R test "run_final_positions is
+    # run x competitor x dimension in 2D".
+    start = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])
+    with scl.competition_run_experiment(
+        start,
+        ["sticker", "sticker", "sticker"],
+        np.array([[0.0, 0.0], [1.0, 1.0], [0.5, 0.5]]),
+        dist_config=scl.DistanceConfig(salience_weights=[1.0, 1.0]),
+        master_seed=7,
+        num_runs=2,
+    ) as experiment:
+        positions = experiment.run_final_positions()
+    assert positions.shape == (2, 3, 2)
+    for run in range(2):
+        assert np.allclose(positions[run], start)
+    assert np.allclose(positions[1, 2, :], [0.5, 0.6])
+    assert np.allclose(positions[:, 1, 0], [0.3, 0.3])
+
+
 # ---------------------------------------------------------------------------
 # hunter_sticker tests
 # ---------------------------------------------------------------------------

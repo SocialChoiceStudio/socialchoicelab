@@ -108,10 +108,12 @@ profile_build_spatial <- function(alt_xy,
 
 #' Build a profile from a utility matrix
 #'
-#' @param utilities Numeric matrix (n_voters × n_alts), or a flat row-major
-#'   vector of length n_voters * n_alts. \code{utilities[v, a]} is the utility
-#'   of voter \code{v} for alternative \code{a}. Higher utility = preferred.
-#'   Any other length is an error.
+#' @param utilities Numeric matrix with one row per voter and one column per
+#'   alternative (n_voters × n_alts), so that \code{utilities[v, a]} is the
+#'   utility of voter \code{v} for alternative \code{a}; or a flat vector of
+#'   length n_voters * n_alts that lists voter 1's utilities first, then
+#'   voter 2's, and so on. Higher utility = preferred. A matrix of any other
+#'   shape, or a vector of any other length, is an error.
 #' @param n_voters Integer. Number of voters (at least 1).
 #' @param n_alts Integer. Number of alternatives (at least 1).
 #' @return A \code{\link{Profile}} object.
@@ -139,6 +141,22 @@ profile_from_utility_matrix <- function(utilities, n_voters, n_alts) {
       ". Supply one utility for each voter and alternative.",
       call. = FALSE
     )
+  }
+  if (is.matrix(utilities)) {
+    if (nrow(utilities) != n_voters || ncol(utilities) != n_alts) {
+      stop(
+        fn, ": utilities is a ", nrow(utilities), " by ", ncol(utilities),
+        " matrix but n_voters = ", n_voters, " and n_alts = ", n_alts,
+        ". Supply a matrix with one row per voter and one column per ",
+        "alternative (use t() if yours is the other way round), or correct ",
+        "n_voters and n_alts.",
+        call. = FALSE
+      )
+    }
+    # R stores a matrix column by column; the library reads voter by voter
+    # (row by row). as.double() alone would hand over the columns
+    # (review finding S05a-001).
+    utilities <- t(utilities)
   }
   Profile$new(.Call("r_scs_profile_from_utility_matrix",
                     as.double(utilities),

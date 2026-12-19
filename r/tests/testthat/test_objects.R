@@ -127,6 +127,37 @@ test_that("profile_from_utility_matrix produces correct rankings", {
   expect_identical(r2[1], 3L)
 })
 
+test_that("profile_from_utility_matrix reads a matrix voter by voter", {
+  skip_without_lib()
+  # No ties, and reading the matrix column by column gives a different
+  # answer: that reading ranks alternative 2 first for every voter (review
+  # finding S05a-001). Same values as the Python test
+  # test_profile_from_utility_matrix_reads_rows_as_voters.
+  u <- matrix(c(1, 2,
+                2, 1,
+                1, 5), nrow = 3, byrow = TRUE)
+  expected <- matrix(c(2L, 1L,
+                       1L, 2L,
+                       2L, 1L), nrow = 3, byrow = TRUE)
+  from_matrix <- profile_from_utility_matrix(u, n_voters = 3L, n_alts = 2L)
+  expect_identical(unname(from_matrix$export()), expected)
+  # The flat form lists voter 1's utilities first and gives the same profile.
+  from_flat <- profile_from_utility_matrix(c(1, 2, 2, 1, 1, 5), 3L, 2L)
+  expect_identical(unname(from_flat$export()), expected)
+})
+
+test_that("profile_from_utility_matrix rejects a matrix of the wrong shape", {
+  skip_without_lib()
+  u <- matrix(c(1, 2, 2, 1, 1, 5), nrow = 3, byrow = TRUE)  # 3 voters x 2 alts
+  msg <- tryCatch({
+    profile_from_utility_matrix(u, n_voters = 2L, n_alts = 3L)
+    NA_character_
+  }, error = function(e) conditionMessage(e))
+  expect_match(msg, "utilities is a 3 by 2 matrix but n_voters = 2 and n_alts = 3",
+               fixed = TRUE)
+  expect_match(msg, "one row per voter", fixed = TRUE)
+})
+
 test_that("profile_impartial_culture returns Profile with correct dims", {
   skip_without_lib()
   sm   <- StreamManager$new(42, "ic")

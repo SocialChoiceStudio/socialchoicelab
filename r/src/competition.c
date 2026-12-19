@@ -827,21 +827,29 @@ SEXP r_scs_competition_experiment_run_final_positions(SEXP ptr) {
                                               &n_competitors, &n_dims, err,
                                               SCS_ERR_BUF_SIZE),
               err);
-    SEXP result = PROTECT(allocVector(REALSXP, scs_int_product(
-                      scs_int_product(num_runs, n_competitors,
-                                      "CompetitionExperiment",
-                                      "num_runs * n_competitors"),
-                      n_dims, "CompetitionExperiment",
-                      "num_runs * n_competitors * n_dims")));
+    const int n_values = scs_int_product(
+        scs_int_product(num_runs, n_competitors, "CompetitionExperiment",
+                        "num_runs * n_competitors"),
+        n_dims, "CompetitionExperiment", "num_runs * n_competitors * n_dims");
+    /* The C API fills the buffer in C order: run, then competitor, then
+     * dimension (the last index varies fastest). An R array varies its first
+     * index fastest, so each value is moved to its R position. Without this
+     * the array has the right dimensions but the wrong contents (review
+     * finding S06b-001). */
+    double *tmp = (double *)R_alloc((size_t)n_values, sizeof(double));
     scs_check(scs_competition_experiment_run_final_positions(
-                  experiment, REAL(result), scs_int_product(
-                      scs_int_product(num_runs, n_competitors,
-                                      "CompetitionExperiment",
-                                      "num_runs * n_competitors"),
-                      n_dims, "CompetitionExperiment",
-                      "num_runs * n_competitors * n_dims"),
-                  err, SCS_ERR_BUF_SIZE),
+                  experiment, tmp, n_values, err, SCS_ERR_BUF_SIZE),
               err);
+    SEXP result = PROTECT(allocVector(REALSXP, n_values));
+    double *dst = REAL(result);
+    for (int run = 0; run < num_runs; ++run) {
+        for (int c = 0; c < n_competitors; ++c) {
+            for (int d = 0; d < n_dims; ++d) {
+                dst[run + (size_t)num_runs * (c + (size_t)n_competitors * d)] =
+                    tmp[((size_t)run * n_competitors + c) * n_dims + d];
+            }
+        }
+    }
     SEXP dim = PROTECT(allocVector(INTSXP, 3));
     INTEGER(dim)[0] = num_runs;
     INTEGER(dim)[1] = n_competitors;
