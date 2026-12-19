@@ -572,3 +572,25 @@ TEST_F(PRNGTest, DiscreteChoiceValidWeightsWorks) {
     EXPECT_LT(idx, w.size());
   }
 }
+
+// An unregistered name gives an end-user message: the name and how to fix it.
+TEST(StreamManagerAllowlist, UnregisteredName_MessageNamesStreamAndFix) {
+  StreamManager mgr(1);
+  mgr.register_streams({"registered"});
+  for (int which = 0; which < 2; ++which) {
+    SCOPED_TRACE(which == 0 ? "get_stream" : "reset_stream");
+    try {
+      if (which == 0) {
+        mgr.get_stream("typo");
+      } else {
+        mgr.reset_stream("typo", 7);
+      }
+      FAIL() << "expected std::invalid_argument";
+    } catch (const std::invalid_argument& e) {
+      const std::string msg(e.what());
+      EXPECT_NE(msg.find("\"typo\" is not registered"), std::string::npos)
+          << msg;
+      EXPECT_NE(msg.find("Register the name"), std::string::npos) << msg;
+    }
+  }
+}
