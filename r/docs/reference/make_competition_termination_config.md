@@ -51,6 +51,9 @@ make_competition_termination_config(
 
   Numeric.
 
+  Each argument must be a single value of its type; `NULL`, `NA` or an
+  empty vector is an error.
+
 ## Value
 
 Named list accepted by competition wrappers.

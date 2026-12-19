@@ -39,7 +39,8 @@ make_dist_config(
 - order_p:
 
   Numeric. Minkowski exponent p (\>= 1); ignored for other distance
-  types.
+  types. Must be a single number; `NULL`, `NA` or an empty vector is an
+  error.
 
 ## Value
 

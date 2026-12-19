@@ -9,7 +9,7 @@ exceeds threshold * sum(weights)."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">socialchoicelab</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -64,7 +64,8 @@ exceeds <code>threshold * sum(weights)</code>.</p>
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
-<dd><p>Positive numeric vector of voter weights (length = n_voters).</p></dd>
+<dd><p>Positive numeric vector of voter weights, exactly one per
+voter. Any other length is an error.</p></dd>
 
 
 <dt id="arg-dist-config">dist_config<a class="anchor" aria-label="anchor" href="#arg-dist-config"></a></dt>

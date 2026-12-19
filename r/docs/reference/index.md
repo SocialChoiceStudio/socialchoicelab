@@ -240,9 +240,9 @@ seat conversion; full trace recording and experiment sweeps.
 - [`animate_competition_canvas()`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/animate_competition_canvas.md)
   : Animate 2D competition trajectories (canvas backend)
 - [`save_competition_canvas()`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/save_competition_canvas.md)
-  : Save a competition canvas widget to a .scscanvas file
+  : Save a competition canvas widget to a .scsview file
 - [`load_competition_canvas()`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/load_competition_canvas.md)
-  : Load a competition canvas from a .scscanvas file
+  : Load a competition canvas from a .scsview file
 
 ## Voter Sampling
 

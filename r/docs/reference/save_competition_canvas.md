@@ -1,4 +1,4 @@
-# Save a competition canvas widget to a .scscanvas file
+# Save a competition canvas widget to a .scsview file
 
 Serialises the pre-computed animation payload (positions, ICs, WinSet,
 Cutlines, etc.) to a JSON file with metadata. The file can be reloaded
@@ -22,7 +22,7 @@ save_competition_canvas(widget, path)
 
 - path:
 
-  Path to the output file. By convention use the `.scscanvas` extension.
+  Path to the output file. By convention use the `.scsview` extension.
 
 ## Value
 

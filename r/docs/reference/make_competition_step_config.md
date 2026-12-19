@@ -39,6 +39,9 @@ make_competition_step_config(
   Numeric. Uniform noise magnitude added to each step after the primary
   step size is computed. Default `0.0` (no jitter).
 
+  Each number must be a single number; `NULL`, `NA` or an empty vector
+  is an error.
+
 ## Value
 
 Named list accepted by competition wrappers.

@@ -22,7 +22,10 @@ calculate_distance(ideal, alt, dist_config = make_dist_config())
 
   Distance configuration from
   [`make_dist_config`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/make_dist_config.md).
-  `n_weights` in `dist_config` must equal `length(ideal)`.
+  `ideal` and `alt` must each have one coordinate per weight in
+  `dist_config`; any other length is an error. The default configuration
+  is two-dimensional, so for points in another dimension pass, for
+  example, `make_dist_config(n_dims = 3L)`.
 
 ## Value
 

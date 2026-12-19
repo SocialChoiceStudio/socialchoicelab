@@ -2178,7 +2178,8 @@ Ignored for polygon (exact 4 vertices are returned).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Voter weights (length n_voters; all must be &gt; 0).</p>
+                <p>Voter weights, exactly one per voter (all must be &gt; 0).  Any other
+length raises <code>ValueError</code>.</p>
               </div>
             </td>
             <td>

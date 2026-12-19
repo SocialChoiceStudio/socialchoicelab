@@ -11,7 +11,7 @@ runs (hundreds or thousands of rounds) without large HTML payloads."></head><bod
 
     <a class="navbar-brand me-2" href="../index.html">socialchoicelab</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -148,8 +148,10 @@ vote logic.</p></dd>
 
 <dt id="arg-ic-dist-config">ic_dist_config<a class="anchor" aria-label="anchor" href="#arg-ic-dist-config"></a></dt>
 <dd><p>Distance configuration for IC computation (from
-<code><a href="make_dist_config.html">make_dist_config</a></code>). Should match the <code>dist_config</code> used
-in <code><a href="competition_run.html">competition_run</a></code>. Default <code>NULL</code> uses 2D Euclidean.</p></dd>
+<code><a href="make_dist_config.html">make_dist_config</a></code>). Default <code>NULL</code> uses the distance
+configuration the competition actually ran under (<code>trace$dist_config()</code>);
+pass an explicit value only to deliberately show indifference curves
+under a different metric than the trace.</p></dd>
 
 
 <dt id="arg-ic-num-samples">ic_num_samples<a class="anchor" aria-label="anchor" href="#arg-ic-num-samples"></a></dt>
@@ -176,9 +178,10 @@ rule is in use.</p></dd>
 
 <dt id="arg-winset-dist-config">winset_dist_config<a class="anchor" aria-label="anchor" href="#arg-winset-dist-config"></a></dt>
 <dd><p>Distance configuration for WinSet computation
-(from <code><a href="make_dist_config.html">make_dist_config</a></code>). Should match the
-<code>dist_config</code> used in <code><a href="competition_run.html">competition_run</a></code>. Default
-<code>NULL</code> uses 2D Euclidean.</p></dd>
+(from <code><a href="make_dist_config.html">make_dist_config</a></code>). Default <code>NULL</code> uses the
+distance configuration the competition actually ran under
+(<code>trace$dist_config()</code>); pass an explicit value only to
+deliberately show the WinSet under a different metric than the trace.</p></dd>
 
 
 <dt id="arg-winset-k">winset_k<a class="anchor" aria-label="anchor" href="#arg-winset-k"></a></dt>
@@ -201,16 +204,19 @@ Default <code>1000L</code>.</p></dd>
 <dt id="arg-compute-voronoi">compute_voronoi<a class="anchor" aria-label="anchor" href="#arg-compute-voronoi"></a></dt>
 <dd><p>Logical. When <code>TRUE</code>, compute Euclidean Voronoi
 (candidate) regions per frame and show a "Voronoi" toggle in the canvas.
-Currently only Euclidean (L2, uniform weights) is supported; a
-non-Euclidean <code>voronoi_dist_config</code> raises an error. Default
-<code>FALSE</code>.</p></dd>
+Requires the trace itself to have run under Euclidean (L2) distance with
+uniform salience (<code>trace$dist_config()</code>) — raises an error naming
+the trace's actual metric otherwise, since Voronoi regions are only
+geometrically valid relative to the metric the competition used.
+Default <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-voronoi-dist-config">voronoi_dist_config<a class="anchor" aria-label="anchor" href="#arg-voronoi-dist-config"></a></dt>
 <dd><p>Distance configuration for Voronoi (must be
 Euclidean when <code>compute_voronoi</code> is <code>TRUE</code>). Default
-<code>NULL</code> uses 2D Euclidean. If provided, must be Euclidean with
-uniform salience; otherwise an error is raised.</p></dd>
+<code>NULL</code> uses the trace's own distance configuration, which must
+itself be Euclidean with uniform salience for <code>compute_voronoi = TRUE</code>
+to succeed.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -125,9 +125,10 @@ animate_competition_canvas(
 
   Distance configuration for IC computation (from
   [`make_dist_config`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/make_dist_config.md)).
-  Should match the `dist_config` used in
-  [`competition_run`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/competition_run.md).
-  Default `NULL` uses 2D Euclidean.
+  Default `NULL` uses the distance configuration the competition
+  actually ran under (`trace$dist_config()`); pass an explicit value
+  only to deliberately show indifference curves under a different metric
+  than the trace.
 
 - ic_num_samples:
 
@@ -155,9 +156,10 @@ animate_competition_canvas(
 
   Distance configuration for WinSet computation (from
   [`make_dist_config`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/make_dist_config.md)).
-  Should match the `dist_config` used in
-  [`competition_run`](https://socialchoicestudio.github.io/socialchoicelab/r/reference/competition_run.md).
-  Default `NULL` uses 2D Euclidean.
+  Default `NULL` uses the distance configuration the competition
+  actually ran under (`trace$dist_config()`); pass an explicit value
+  only to deliberately show the WinSet under a different metric than the
+  trace.
 
 - winset_k:
 
@@ -180,16 +182,18 @@ animate_competition_canvas(
 - compute_voronoi:
 
   Logical. When `TRUE`, compute Euclidean Voronoi (candidate) regions
-  per frame and show a "Voronoi" toggle in the canvas. Currently only
-  Euclidean (L2, uniform weights) is supported; a non-Euclidean
-  `voronoi_dist_config` raises an error. Default `FALSE`.
+  per frame and show a "Voronoi" toggle in the canvas. Requires the
+  trace itself to have run under Euclidean (L2) distance with uniform
+  salience (`trace$dist_config()`) — raises an error naming the trace's
+  actual metric otherwise, since Voronoi regions are only geometrically
+  valid relative to the metric the competition used. Default `FALSE`.
 
 - voronoi_dist_config:
 
   Distance configuration for Voronoi (must be Euclidean when
-  `compute_voronoi` is `TRUE`). Default `NULL` uses 2D Euclidean. If
-  provided, must be Euclidean with uniform salience; otherwise an error
-  is raised.
+  `compute_voronoi` is `TRUE`). Default `NULL` uses the trace's own
+  distance configuration, which must itself be Euclidean with uniform
+  salience for `compute_voronoi = TRUE` to succeed.
 
 ## Value
 

@@ -1871,7 +1871,8 @@ Pass an integer in <code>[1, n_voters]</code> for a k-majority.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Voter weights (length <code>n_voters</code>; all must be &gt; 0).</p>
+                <p>Voter weights, exactly one per voter (all must be &gt; 0).  Any other
+length raises <code>ValueError</code>.</p>
               </div>
             </td>
             <td>
