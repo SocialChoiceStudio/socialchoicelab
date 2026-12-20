@@ -190,7 +190,17 @@ void reset_for_run(uint64_t global_master_seed, uint64_t run_index) {
 }
 ```
 
-Where `combine_seed` uses FNV-1a or a similar deterministic combiner consistent with `generate_stream_seed`.
+Where `combine_seed` mixes the master seed before combining it with the run index:
+
+```
+run_seed = F(F(master_seed) + (run_index + 1) * 0x9E3779B97F4A7C15)
+```
+
+`F` is the SplitMix64 finalizer already used by `generate_stream_seed`, and the arithmetic wraps at 2^64. The run seeds of one master seed are therefore the successive outputs of the SplitMix64 generator started from `F(master_seed)`.
+
+- Under one master seed, different run indices always give different run seeds.
+- Nearby master seeds give unrelated run seeds. An earlier combiner applied XOR to the master seed and the run index before any mixing, so master seeds 1 and 2 shared all of their first 100 run seeds (review finding S02a-002, fixed in package F06).
+- After `reset_for_run`, `master_seed()` returns the run seed.
 
 ### C5. Remove `mutable` from member declarations
 

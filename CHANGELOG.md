@@ -47,6 +47,13 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Fixed
 
+#### Nearby master seeds give different runs (review package F06)
+
+- **What was wrong:** an experiment turns its master seed and each run number into one seed per run. The master seed and the run number were combined before either was mixed, so master seeds 1 and 2 with 100 runs produced the same 100 run seeds. Two experiments that looked independent were the same runs in a different order.
+- **What changed:** `StreamManager::reset_for_run` now mixes the master seed first, adds the run number, and mixes again (`run_seed = F(F(master) + (run + 1) * 0x9E3779B97F4A7C15)`, the SplitMix64 sequence started from `F(master)`). Under one master seed two runs can never get the same seed.
+- **What users see:** every experiment with several runs (`run_competition_experiment` in C++, `competition_run_experiment` in R and Python) gives different numbers once for the same master seed. A single competition run and a `StreamManager` built from a seed are not affected. Flag for the website: experiment results change once.
+- **Tests:** master seeds 1 and 2, 42 and 43, 2026 and 2027 and others share no run seed over 100 and 1000 runs; fixed expected run seeds computed separately in Python; and the StreamManager promises that had no test (a stream's seed does not depend on creation order, fixed expected stream seeds, a reset keeps the registered names, a reset for a run reports the run's seed). Findings: S02a-002, S04a-002, S04a-012.
+
 #### Hare largest remainder: exact ties follow the documented order (review package F05)
 
 - **What was wrong:** the remainders were held as decimal numbers. When two remainders were exactly equal, rounding made one look larger, so the documented next rule (the competitor with more votes wins) was never applied. Votes `{0, 7, 35}` with 9 seats gave `{0, 2, 7}`; the documented order gives `{0, 1, 8}`.
