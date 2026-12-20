@@ -1,13 +1,14 @@
 # Aggregation Layer Design Document
 
 Covers Layers 4–5 of SocialChoiceLab: preference profiles, positional voting
-rules, approval voting, social rankings, Pareto efficiency, and Condorcet/
-majority consistency.
+rules, approval voting, social rankings, Pareto efficiency, Condorcet/
+majority consistency, seat allocation, and voter samplers.
 
 **Implementation status:** complete.  All headers in
 `include/socialchoicelab/aggregation/`.  Tests in `tests/unit/test_profile.cpp`,
 `test_voting_rules.cpp`, `test_aggregation_properties.cpp`,
-`test_aggregation_integration.cpp`.
+`test_aggregation_integration.cpp`, `test_seat_allocation.cpp`,
+`test_voter_sampler.cpp`.
 
 ---
 
@@ -263,6 +264,83 @@ by strict majority.  Stronger than Condorcet consistency; implies it.
 
 ---
 
+## 8a. Seat allocation
+
+### Header: `aggregation/seat_allocation.h`
+
+Turns vote totals into seat counts. The competition layer calls these
+functions once per round (`competition/election_feedback.h`).
+
+| Function | Rule |
+|---|---|
+| `plurality_top_k_seat_allocation(vote_totals, seat_count)` | The `seat_count` competitors with the most votes win one seat each. `seat_count` may not exceed the number of competitors. |
+| `hare_largest_remainder_allocation(vote_totals, seat_count)` | Hare-quota method with residual fit by greatest remainders. `seat_count` may exceed the number of competitors. |
+
+**Hare largest remainder.** With V total votes and S seats, competitor i first
+receives the whole-number part of v_i · S / V. The seats still unfilled go, one
+each, to the competitors with the greatest remainders (Pukelsheim 2017,
+Sect. 5.2, pp. 95–96). The same method is also called the largest remainder
+method, the Hamilton method and the Hare–Niemeyer method (Sect. 5.7, p. 100).
+Among the shift-quota methods it is the only one that on average favours
+neither stronger nor weaker parties (Sect. 7.12, pp. 145–147).
+
+**Exact remainders.** The remainders are computed in 64-bit whole numbers
+(v_i · S divided by V, keeping the whole-number remainder), so two remainders
+that are equal on paper always compare as equal. An earlier version held the
+remainders as decimal numbers, and rounding then decided some exact ties
+against the tie order below (about 5% of them in a check of every
+three-party case with up to 60 votes and 12 seats; review finding S02c-001).
+
+**Tie order.** The method itself does not say who wins a tie (Pukelsheim 2017,
+p. 96); electoral laws add a provision (Sect. 4.9, p. 85). The library uses:
+
+| Rule | Order for a tied seat | Source |
+|---|---|---|
+| Plurality top-k | More votes; then the competitor listed first. | Final step: the library's own rule. |
+| Hare largest remainder | Greatest remainder; then more votes; then the competitor listed first. | "More votes" is the provision Pukelsheim calls "Stronger parties first". Final step: the library's own rule. |
+
+Example: votes `{0, 7, 35}` with 9 seats have exact shares 0, 1.5 and 7.5. The
+remainders tie, the 35-vote competitor is stronger, and the result is
+`{0, 1, 8}`.
+
+Whether the final "listed first" step should be replaced by a random draw is
+open (owner question Q26 in
+`docs/reviews/2026_10_codebase_review/owner_questions.md`).
+
+**All-zero votes.** The source assumes at least one vote was cast. When every
+vote total is zero, the Hare rule spreads the seats as evenly as possible and
+gives any seats left over to the competitors listed first. This is the
+library's own rule.
+
+**Errors.** Both functions throw `std::invalid_argument` for a negative
+`seat_count` or a negative vote total; plurality top-k also throws when
+`seat_count` exceeds the number of competitors. Each message states the value
+entered and how to fix it.
+
+**References:** Pukelsheim (2017).
+
+---
+
+## 8b. Voter samplers
+
+### Header: `aggregation/voter_sampler.h`
+
+`draw_voters(n_voters, n_dims, cfg, prng)` draws voter ideal points and
+returns them as one flat row-major vector `[x0, y0, x1, y1, ...]` of length
+`n_voters * n_dims`. It returns coordinates only, not a preference profile
+(the profile generators of Section 2 do that).
+
+| Configuration | Each coordinate is drawn from |
+|---|---|
+| `make_voter_sampler_uniform(lo, hi)` | the uniform distribution on the range from `lo` to `hi`; requires finite `lo < hi` |
+| `make_voter_sampler_gaussian(mean, stddev)` | the normal distribution with that mean and standard deviation; requires finite values and `stddev > 0` |
+
+All draws come from the `PRNG` passed in, in coordinate order, so the same
+seeded stream gives the same voters. `n_voters` and `n_dims` must each be at
+least 1.
+
+---
+
 ## 9. Known limitations
 
 1. **Weak preferences:** ties at exactly equal spatial distance are broken by
@@ -298,6 +376,7 @@ by strict majority.  Stronger than Condorcet consistency; implies it.
 | Pareto efficiency (ordinal) | Pareto (1906); Arrow (1951) | Pareto (1906) original; Arrow (1951) formalises in social choice setting. |
 | Condorcet consistency | Condorcet (1785); Arrow (1951) | Condorcet (1785) proposes the concept. |
 | Condorcet paradox / cycling | Condorcet (1785) | Demonstrates the majority cycle. |
+| Hare largest remainder seat allocation | Pukelsheim (2017), Sect. 5.2, pp. 95–96 | Tie provisions in Sect. 4.9, p. 85; unbiasedness in Sect. 7.12, pp. 145–147. |
 | Impartial culture | Guilbaud ([1952] 1966); Gehrlein & Lepelley (2011) | English translation in Lazarsfeld & Henry (eds.) 1966, MIT Press. |
 
 ---
@@ -325,6 +404,9 @@ by strict majority.  Stronger than Condorcet consistency; implies it.
   logique de l'agrégation," *Économie Appliquée* 5 (1952), 501–584.)
 - **Pareto, V. (1906).** *Manuale di economia politica.* Società Editrice Libraria,
   Milan. (English translation: *Manual of Political Economy*, 1971.)
+- **Pukelsheim, F. (2017).** *Proportional Representation: Apportionment
+  Methods and Their Applications.* 2nd ed. Springer.
+  DOI 10.1007/978-3-319-64707-4.
 - **Sen, A. K. (1970).** *Collective Choice and Social Welfare.* Holden-Day.
 - **Young, H. P. (1975).** "Social choice scoring functions." *SIAM Journal on
   Applied Mathematics* 28(4), 824–838.

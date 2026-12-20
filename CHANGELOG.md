@@ -47,6 +47,15 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Fixed
 
+#### Hare largest remainder: exact ties follow the documented order (review package F05)
+
+- **What was wrong:** the remainders were held as decimal numbers. When two remainders were exactly equal, rounding made one look larger, so the documented next rule (the competitor with more votes wins) was never applied. Votes `{0, 7, 35}` with 9 seats gave `{0, 2, 7}`; the documented order gives `{0, 1, 8}`.
+- **What changed:** `hare_largest_remainder_allocation` computes the remainders in 64-bit whole numbers, so equal remainders compare as equal. Vote totals whose sum is larger than an `int` no longer overflow.
+- **What users see:** seat counts change only where two remainders are exactly equal. Competition runs that use the Hare rule can change in those cases, in R and in Python. Flag for the website: seat totals can change.
+- **Documentation:** `seat_allocation.h` now states the tie rules and cites Pukelsheim (2017); `docs/architecture/aggregation_design.md` has new sections on seat allocation (8a) and voter samplers (8b). Error messages state the value entered and how to fix it.
+- **Not changed:** the final step of the tie order (the competitor listed first wins) waits for owner question Q26.
+- **Tests:** the two failing cases from the review; Pukelsheim's Bulgaria 2014 example; every three-competitor case with 0 to 40 votes and 1 to 12 seats, checked against the definition; every error message. Findings: S02c-001, S04d-004, S02c-009 (with S04d-018), S02c-013.
+
 #### The Yolk is computed correctly (review package F04)
 
 - **`yolk_2d` / `scs_yolk_2d`:** the old solver never left the voter mean, so its centre and

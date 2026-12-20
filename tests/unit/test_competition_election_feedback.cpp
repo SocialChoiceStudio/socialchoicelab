@@ -64,6 +64,9 @@ TEST(CompetitionElectionFeedback,
   EXPECT_DOUBLE_EQ(feedback.seat_shares[0], 0.5);
 }
 
+// Tie rule pending Q26: with votes {2, 2, 2} and 4 seats the extra seat goes
+// to the competitor listed first. This may change when owner question Q26
+// (who wins a tied last seat) is answered.
 TEST(CompetitionElectionFeedback,
      TwoDimensionalHareFeedbackMatchesExpectations) {
   ElectionFeedbackConfig config;
