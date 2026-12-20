@@ -311,6 +311,10 @@ large coordinates are safe.
 number the centres can form a segment (Tovey's 2-by-1 rectangle); `yolk_2d`
 reports the one closest to the voter mean (owner decision Q22).
 
+**Accuracy.** The radius is certified to 1e-12 of the voter spread. The centre is
+usually as accurate; where the radius grows only with the square of the distance
+from the centre, the certificate pins the centre only to about 1e-6 of the spread.
+
 **Cost.** O(n³) to build the median-line structure, then a few dozen small
 linear programs whose size is the number of limiting median lines.
 

@@ -1190,9 +1190,10 @@ SCS_API int scs_heart_boundary_2d(const double* voter_ideals_xy, int n_voters,
  * (Tovey 1992; Koehler 1992). This holds for odd and even numbers of voters;
  * with an even number the Yolk reaches both edges of the band of median lines
  * in each direction. The radius is exact to 1e-12 of the voter spread (the
- * solver certifies it with a lower bound). When the centre is not unique
- * (possible with an even number of voters) the centre closest to the mean of
- * the voter ideal points is returned.
+ * solver certifies it with a lower bound); the centre is exact to about 1e-6
+ * of the spread in the worst case (see yolk_2d in yolk.h). When the centre is
+ * not unique (possible with an even number of voters) the centre closest to the
+ * mean of the voter ideal points is returned.
  *
  * The Yolk is defined for Euclidean preferences and simple majority only.
  * Other distance types, unequal salience weights and other thresholds are

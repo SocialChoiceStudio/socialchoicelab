@@ -573,13 +573,22 @@ inline constexpr double kYolkTwoPi = 2.0 * std::numbers::pi;
  * Centre. With an odd number of voters the Yolk centre is unique (Tovey 1992,
  * p. 270, note 1). With an even number it can be a segment (Tovey's example:
  * the corners of a 2-by-1 rectangle). Then the centre reported is the one
- * closest to the mean of the voter ideal points (owner decision Q22), found
- * by a quadratic program over the same constraints; it is exact up to about
- * 1e-10 of the voter spread.
+ * closest to the mean of the voter ideal points (owner decision Q22). It is
+ * found by a quadratic program over the minimisers of the solver's
+ * cutting-plane model, so the reported radius stays within the certified
+ * gap.
  *
- * Coordinates are shifted to the voter mean and scaled by the largest
- * distance from it before solving, so the result does not depend on the
- * coordinate scale.
+ * Accuracy. The radius is certified to 1e-12 of the voter spread. The centre
+ * is usually as accurate, but where the radius grows only with the square of
+ * the distance from the centre (for example two voters on a circle whose
+ * swivelling median lines meet the Yolk at the same tangent), the
+ * certificate pins the centre only to about the square root of the gap,
+ * roughly 1e-6 of the voter spread.
+ *
+ * Coordinates are first scaled by an exact power of two into (-1, 1), so
+ * finite inputs near the largest double do not overflow, then shifted to the
+ * voter mean and scaled by the largest distance from it; the result does not
+ * depend on the coordinate scale.
  *
  * Cost: O(n³) to build the median-line structure, then a few dozen small
  * linear programs whose size is the number of limiting median lines.
@@ -631,24 +640,41 @@ inline constexpr double kYolkTwoPi = 2.0 * std::numbers::pi;
         "for simple majority.");
   }
 
-  // Shift to the mean and scale by the largest distance from it.
-  double mx = 0.0, my = 0.0;
+  // First scale by an exact power of two so every coordinate lies in
+  // (-1, 1): sums below cannot overflow, even for coordinates near the
+  // largest double. Then shift to the mean and scale by the largest distance
+  // from it.
+  double max_abs = 0.0;
   for (const auto& v : voter_ideals) {
+    max_abs = std::max({max_abs, std::abs(v.x()), std::abs(v.y())});
+  }
+  if (max_abs == 0.0) {
+    return Yolk2d{voter_ideals[0], 0.0};  // all voters at the origin
+  }
+  int exponent = 0;
+  (void)std::frexp(max_abs, &exponent);  // max_abs < 2^exponent
+  std::vector<core::types::Point2d> u;
+  u.reserve(voter_ideals.size());
+  for (const auto& v : voter_ideals) {
+    u.emplace_back(std::ldexp(v.x(), -exponent), std::ldexp(v.y(), -exponent));
+  }
+  double mx = 0.0, my = 0.0;
+  for (const auto& v : u) {
     mx += v.x();
     my += v.y();
   }
   mx /= n;
   my /= n;
   double scale = 0.0;
-  for (const auto& v : voter_ideals) {
+  for (const auto& v : u) {
     scale = std::max(scale, std::hypot(v.x() - mx, v.y() - my));
   }
   if (!(scale > 0.0)) {
     return Yolk2d{voter_ideals[0], 0.0};  // all voters at one point
   }
   std::vector<core::types::Point2d> w;
-  w.reserve(voter_ideals.size());
-  for (const auto& v : voter_ideals) {
+  w.reserve(u.size());
+  for (const auto& v : u) {
     w.emplace_back((v.x() - mx) / scale, (v.y() - my) / scale);
   }
 
@@ -667,8 +693,8 @@ inline constexpr double kYolkTwoPi = 2.0 * std::numbers::pi;
   // binds at the optimum, so each linear program's value is a valid lower
   // bound on the Yolk radius.
   constexpr double kBox = 4.0;
-  constexpr double kGapTol = 1e-12;  // certified radius gap (scaled units)
-  constexpr double kTieTol = 1e-10;  // slack for the even-n centre choice
+  constexpr double kGapTol = 1e-12;      // certified radius gap (scaled units)
+  constexpr double kModelSlack = 1e-13;  // even-n centre choice (scaled)
   constexpr int kMaxSteps = 1000;
 
   std::vector<detail::YolkCut> cuts;
@@ -705,14 +731,24 @@ inline constexpr double kYolkTwoPi = 2.0 * std::numbers::pi;
   double r = best_r;
   if (n % 2 == 0) {
     // The set of Yolk centres may be a segment: report the one closest to the
-    // voter mean (the origin here) among centres within kTieTol of the Yolk
-    // radius.
-    const double r_cap = best_r + kTieTol;
+    // voter mean (the origin here). The candidates are the minimisers of the
+    // cutting-plane model (the maximum of the cuts), not the centres whose
+    // true radius is within a tolerance of the minimum. The true radius can
+    // grow with the square of the distance from a unique centre, so a radius
+    // tolerance t would let the centre move by about sqrt(t); the model is a
+    // maximum of planes and grows in proportion to the distance, so its
+    // minimisers stay within about kModelSlack of the true centres. Every
+    // true Yolk centre minimises the model too (the model is below the true
+    // radius and its minimum equals the Yolk radius to kGapTol). A model
+    // minimiser is accepted once its true radius is within kGapTol of the
+    // Yolk radius; otherwise the cut it violates is added and the model
+    // solved again.
     converged = false;
     for (int step = 0; step < kMaxSteps; ++step) {
-      const auto qp = detail::yolk_solve_qp(cuts, r_cap, kBox);
+      const auto lp = detail::yolk_solve_lp(cuts, kBox);
+      const auto qp = detail::yolk_solve_qp(cuts, lp[2] + kModelSlack, kBox);
       const auto far = detail::yolk_farthest_median_line(w, arcs, qp[0], qp[1]);
-      if (far.distance <= r_cap + kGapTol) {
+      if (far.distance <= best_r + kGapTol) {
         cx = qp[0];
         cy = qp[1];
         r = far.distance;
@@ -730,8 +766,9 @@ inline constexpr double kYolkTwoPi = 2.0 * std::numbers::pi;
     }
   }
 
-  return Yolk2d{core::types::Point2d(mx + scale * cx, my + scale * cy),
-                std::max(0.0, scale * r)};
+  return Yolk2d{core::types::Point2d(std::ldexp(mx + scale * cx, exponent),
+                                     std::ldexp(my + scale * cy, exponent)),
+                std::ldexp(std::max(0.0, scale * r), exponent)};
 }
 
 // ---------------------------------------------------------------------------

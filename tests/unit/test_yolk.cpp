@@ -648,6 +648,23 @@ TEST(Yolk2d, LargeCoordinates_FiniteAndCorrect) {
   EXPECT_NEAR(w.center.y() / 1e7, 1.0, 1e-9);
 }
 
+// Finite coordinates near the largest double must not overflow while the
+// solver shifts and scales them (PR #16 review).
+TEST(Yolk2d, HugeFiniteCoordinates_NoOverflow) {
+  const Yolk2d two = yolk_2d({Point2d(1e308, 0.0), Point2d(1e308, 1e308)});
+  ASSERT_TRUE(std::isfinite(two.radius));
+  EXPECT_NEAR(two.radius / 5e307, 1.0, 1e-12);
+  EXPECT_NEAR(two.center.x() / 1e308, 1.0, 1e-12);
+  EXPECT_NEAR(two.center.y() / 5e307, 1.0, 1e-12);
+
+  const Yolk2d tri =
+      yolk_2d({Point2d(0.0, 0.0), Point2d(4e307, 0.0), Point2d(0.0, 3e307)});
+  ASSERT_TRUE(std::isfinite(tri.radius));
+  EXPECT_NEAR(tri.radius / 1e307, 1.0, 1e-9);
+  EXPECT_NEAR(tri.center.x() / 1e307, 1.0, 1e-9);
+  EXPECT_NEAR(tri.center.y() / 1e307, 1.0, 1e-9);
+}
+
 // ---------------------------------------------------------------------------
 // Published examples
 // ---------------------------------------------------------------------------
@@ -729,6 +746,26 @@ TEST(Yolk2d, EvenVoters_CentreIsAYolkCentre) {
   EXPECT_NEAR(y.radius, ref.r, 1e-9);
   EXPECT_NEAR(tovey_radius_at(voters, y.center.x(), y.center.y()), ref.r, 1e-9);
   EXPECT_NEAR(y.center.x(), 1.0, 1e-8);
+}
+
+// An even number of voters with a unique Yolk centre whose radius grows only
+// with the square of the distance from it: (-1,0), (1,0), (-2,0.5), (2,0.5)
+// have the Yolk centre (0,0) and radius 1 (the circle through (-1,0) and
+// (1,0)). The voter mean is (0, 0.25); the centre must not be pulled towards
+// it (PR #16 review). The radius is certified to 1e-12 of the voter spread
+// (here 2.06), so it is within 3e-12. Moving the centre by y raises the
+// radius only by about y²/2, so the certificate pins the centre to about
+// sqrt(2 · 2e-12) ≈ 2e-6; the old rule moved it by about 2e-5.
+TEST(Yolk2d, EvenVoters_UniqueCentreNotPulledTowardsMean) {
+  const std::vector<Point2d> voters = {Point2d(-1, 0), Point2d(1, 0),
+                                       Point2d(-2, 0.5), Point2d(2, 0.5)};
+  const Yolk2d y = yolk_2d(voters);
+  EXPECT_NEAR(y.radius, 1.0, 3e-12);
+  EXPECT_NEAR(y.center.x(), 0.0, 1e-9);
+  EXPECT_NEAR(y.center.y(), 0.0, 2e-6);
+  const Circle ref = tovey_yolk(voters);
+  EXPECT_NEAR(ref.r, 1.0, 1e-9);
+  EXPECT_NEAR(ref.y, 0.0, 1e-9);
 }
 
 // ---------------------------------------------------------------------------
