@@ -678,11 +678,13 @@ TEST(Yolk2d, Koehler1992_StoneToveyAnomaly) {
 }
 
 // Koehler's LP yolk itself: the first linear program of the solver, over the
-// limiting median lines only, reproduces his published centre (2.407, 1.699).
-// The text of the PDF in references/ gives the radius as "0.2290", but the
-// farthest of the nine limiting median lines from his own published centre is
-// 0.2244 away, so 0.2290 cannot be right for that centre; the computed value
-// 0.22398 rounds to 0.2240, which suggests the scan reads a 4 as a 9.
+// limiting median lines only, reproduces his published centre (2.407, 1.699)
+// (footnote 1, p. 38). The same footnote prints the radius as 0.2290, which
+// disagrees with that centre: the farthest of the nine limiting median lines
+// from (2.407, 1.699) is 0.2244 away, and the smallest circle meeting them all
+// has radius 0.22398 (checked independently of this solver). A likely cause is
+// that the printed ideal points are rounded to two decimals; the paper does
+// not say. This test pins the value computed from the printed points.
 TEST(Yolk2d, Koehler1992_LpYolkMatchesPublishedValue) {
   namespace d = socialchoicelab::geometry::detail;
   const std::vector<Point2d> V = {Point2d(0.80, 3.40), Point2d(2.10, 0.90),
