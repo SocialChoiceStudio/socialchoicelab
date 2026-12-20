@@ -289,7 +289,10 @@ neither stronger nor weaker parties (Sect. 7.12, pp. 145–147).
 that are equal on paper always compare as equal. An earlier version held the
 remainders as decimal numbers, and rounding then decided some exact ties
 against the tie order below (about 5% of them in a check of every
-three-party case with up to 60 votes and 12 seats; review finding S02c-001).
+three-party case with up to 60 votes and 12 seats; review finding S02c-001). With
+very large numbers (for example a billion votes and two billion seats) the
+decimal arithmetic could also treat two nearly equal remainders as a tie; the
+whole-number arithmetic is exact at every size.
 
 **Tie order.** The method itself does not say who wins a tie (Pukelsheim 2017,
 p. 96); electoral laws add a provision (Sect. 4.9, p. 85). The library uses:

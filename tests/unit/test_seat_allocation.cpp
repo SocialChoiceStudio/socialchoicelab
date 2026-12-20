@@ -283,6 +283,16 @@ TEST(SeatAllocation, HareHandlesLargeVoteTotalsAndSeatCounts) {
             (std::vector<int>{1000000000, 500000000, 500000000}));
 }
 
+// The two exact shares are 999999999.50000000025 and 1000000000.49999999975,
+// so the first competitor has the larger remainder. Held as decimal numbers,
+// both remainders rounded to 0.5, the tie went to the competitor with more
+// votes, and the result was {999999999, 1000000001}.
+TEST(SeatAllocation, HareNearlyEqualRemaindersAreNotTreatedAsATie) {
+  EXPECT_EQ(
+      hare_largest_remainder_allocation({1000000000, 1000000001}, 2000000000),
+      (std::vector<int>{1000000000, 1000000000}));
+}
+
 TEST(SeatAllocation, HareRejectsNegativeSeatCount) {
   const std::string message = invalid_argument_message(
       [] { (void)hare_largest_remainder_allocation({5, 3}, -1); });
