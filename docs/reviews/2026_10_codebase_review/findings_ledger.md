@@ -11,8 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 482, merged 24, decided 13, question 16, wontfix 11, fixed 17.
-- Fix packages finished (updated 2026-12-19): F01 (PR #9), F02 (PR #13), F03 (PR #14). Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 469, merged 24, decided 13, question 15, wontfix 11, fixed 31.
+- Fix packages finished (updated 2026-12-20): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -22,7 +22,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | F01 | Stop the crash when a stream name is mistyped | 2 | 1 | 0 | 1 | 0 |
 | F02 | R and Python check the length of every vector before calling the library | 12 | 6 | 1 | 1 | 2 |
 | F03 | R gives experiment positions and utility matrices in the right order | 2 | 2 | 0 | 0 | 0 |
-| F04 | Replace the Yolk solver so it finds the real Yolk | 12 | 1 | 3 | 7 | 1 |
+| F04 | Replace the Yolk solver so it finds the real Yolk | 14 | 1 | 5 | 7 | 1 |
 | F05 | Hare largest remainder gives exact ties their documented order | 5 | 0 | 2 | 1 | 1 |
 | F06 | Nearby master seeds give independent replications | 3 | 0 | 2 | 1 | 0 |
 | F07 | Competition engine: Aggregator, Reflect boundary and cycle detection | 13 | 0 | 6 | 5 | 2 |
@@ -60,7 +60,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | F39 | Tests cannot skip silently, and R and Python are compared automatically | 8 | 0 | 0 | 5 | 3 |
 | F40 | Remove the Heart | 10 | 0 | 0 | 0 | 10 |
 | F41 | Remove layer_yolk until the Yolk is bound | 1 | 0 | 0 | 0 | 1 |
-| F42 | Yolk for an even number of voters and supermajorities; bind the Yolk | 4 | 0 | 2 | 0 | 2 |
+| F42 | Yolk for an even number of voters and supermajorities; bind the Yolk | 2 | 0 | 0 | 0 | 2 |
 | F43 | One version number for the whole project | 4 | 0 | 0 | 0 | 4 |
 | F44 | Ties go to the lowest-index alternative by default, everywhere | 3 | 0 | 0 | 2 | 1 |
 | F45 | Exact Minkowski distance at every order p | 14 | 0 | 3 | 7 | 4 |
@@ -141,21 +141,21 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02a-018 | P3 | P3 | open |  | F09 |  |  | `distance_to_utility` / `normalize_utility` take four adjacent defaulted `T` parameters | `stage_02a_core_rng_preference.md:458` |  |
 | S02a-019 | P3 | P3 | open |  | F09 |  |  | `level_set.h` docs and validation order | `stage_02a_core_rng_preference.md:470` |  |
 | S02b-001 | P0 | none | fixed |  | - |  | fixed | Equal non-unit salience weights make every preferred-to polygon the wrong size | `stage_02b_geometry.md:109` | Stage 10: fixed in 01f5aba (PR #1). |
-| S02b-002 | P0 | P0 | open |  | F04 |  | confirmed | `yolk_2d` never moves from the voter centroid | `stage_02b_geometry.md:138` |  |
+| S02b-002 | P0 | P0 | fixed |  | F04 |  | confirmed | `yolk_2d` never moves from the voter centroid | `stage_02b_geometry.md:138` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-003 | P0 | none | fixed |  | - |  | fixed | Zero salience weight aborts the process in `winset_2d` | `stage_02b_geometry.md:174` | Stage 10: fixed in 01f5aba (PR #1). |
 | S02b-004 | P1 | P1 | open |  | F08 |  | confirmed | Voronoi cells are dropped when a bisector passes through an existing vertex | `stage_02b_geometry.md:196` |  |
-| S02b-005 | P1 | P1 | question |  | F42 | Q22 | confirmed | Yolk line family uses only one edge of each median band (even n, k-majority) | `stage_02b_geometry.md:220` | Under Q22 option (b) the code stays and is documented. |
+| S02b-005 | P1 | P1 | fixed |  | F04 |  | confirmed | Yolk line family uses only one edge of each median band (even n, k-majority) | `stage_02b_geometry.md:220` | Moved from F42 to F04 after Q22 was answered (both band edges; simple majority only). Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-006 | P1 | P1 | open |  | F49 |  | confirmed | `weighted_majority_prefers` lets exactly half the weight win, in both directions | `stage_02b_geometry.md:246` |  |
 | S02b-007 | P2 | P2 | open |  | F52 | Q24 |  | Voronoi bisector built in double: nearly coincident sites lose their cell | `stage_02b_geometry.md:267` | Q7 shared cell; "same place" waits for Q24. |
 | S02b-008 | P2 | P2 | open |  | F65 | Q25 |  | Uncovered-set boundary is not an outer bound, collapses to a point, and has no size limit | `stage_02b_geometry.md:284` | Outer-bound claim and size limit are fixable now; kept with the Q25 degenerate-shape part. |
-| S02b-009 | P2 | P2 | open |  | F04 |  |  | `yolk_2d` cost is O(n²·10⁴) with no limit; `n_sample` is unvalidated | `stage_02b_geometry.md:315` |  |
+| S02b-009 | P2 | P2 | fixed |  | F04 |  |  | `yolk_2d` cost is O(n²·10⁴) with no limit; `n_sample` is unvalidated | `stage_02b_geometry.md:315` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-010 | P2 | P2 | open |  | F64 |  |  | `winset_2d` uses an absolute 1e-12 cut-off and silently drops non-simple polygons | `stage_02b_geometry.md:331` |  |
-| S02b-011 | P2 | P2 | open |  | F04 |  |  | Duplicate voters give degenerate `0x + 0y + 0 = 0` quantile lines flagged "limiting" | `stage_02b_geometry.md:346` |  |
+| S02b-011 | P2 | P2 | fixed |  | F04 |  |  | Duplicate voters give degenerate `0x + 0y + 0 = 0` quantile lines flagged "limiting" | `stage_02b_geometry.md:346` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-012 | P2 | P2 | open |  | F86 |  |  | "Pareto set ⊆ convex hull (outer bound)" is false for Manhattan | `stage_02b_geometry.md:359` |  |
 | S02b-013 | P3 | P3 | open |  | F86 |  |  | "The Copeland winner always lies in the uncovered set" fails when majority ties exist | `stage_02b_geometry.md:375` |  |
 | S02b-014 | P3 | P3 | open |  | F50 |  |  | `core_2d` unanimity comment contradicts itself and the theory | `stage_02b_geometry.md:388` |  |
 | S02b-015 | P3 | P3 | open |  | F66 |  |  | Uncovered-set grid default is 30 in C++ but 15 in the C API and both bindings | `stage_02b_geometry.md:401` |  |
-| S02b-016 | P3 | P3 | open |  | F04 |  |  | The Yolk is described differently in each place, and none matches the code | `stage_02b_geometry.md:410` |  |
+| S02b-016 | P3 | P3 | fixed |  | F04 |  |  | The Yolk is described differently in each place, and none matches the code | `stage_02b_geometry.md:410` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-017 | P3 | P3 | open |  | F42 | Q23 |  | Citations do not match the sources in `references/`, and two claims rest on them | `stage_02b_geometry.md:428` | Citations fixable now, but two claims rest on Q23; kept together. |
 | S02b-018 | P3 | P3 | open |  | F86 |  |  | `geometry_design.md` documents API that does not exist | `stage_02b_geometry.md:450` |  |
 | S02b-019 | P3 | P3 | wontfix |  | F40 |  |  | Heart leftovers to be removed (Q1) | `stage_02b_geometry.md:463` | Heart material removed under Q1. |
@@ -209,13 +209,13 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S03b-001 | P0 | P0 | fixed |  | F01 |  | confirmed | Unregistered stream name throws through the C boundary and aborts the process | `stage_03b_geometry_aggregation.md:50` | Fixed in 9e9f164 (PR #9), 2026-12-19. |
 | S03b-002 | P1 | P1 | open |  | F12 |  | confirmed | Array lengths are computed by multiplication before the counts are range-checked | `stage_03b_geometry_aggregation.md:58` |  |
 | S03b-003 | P1 | P1 | open |  | F10 |  | confirmed | Duplicate alternatives are reported as the same index | `stage_03b_geometry_aggregation.md:69` |  |
-| S03b-004 | P1 | P1 | open |  | F04 |  | confirmed | Yolk returns NaN with SCS_OK at large coordinates; `scs_core_2d` then rejects valid input with a misleading error | `stage_03b_geometry_aggregation.md:76` | Same step rule as S02b-002 gives NaN; separate symptom in core_2d, fixed together. |
+| S03b-004 | P1 | P1 | fixed |  | F04 |  | confirmed | Yolk returns NaN with SCS_OK at large coordinates; `scs_core_2d` then rejects valid input with a misleading error | `stage_03b_geometry_aggregation.md:76` | Same step rule as S02b-002 gives NaN; separate symptom in core_2d, fixed together. Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S03b-005 | P1 | P1 | open |  | F46 |  | confirmed | Alternative coordinates drawn in compiler-dependent order | `stage_03b_geometry_aggregation.md:92` |  |
 | S03b-006 | P1 | P1 | merged | S02c-004 | F10 |  | confirmed | Condorcet and majority predicates accept out-of-range indices (S02c-004 passes through the C API) | `stage_03b_geometry_aggregation.md:99` | C API passes the core predicate through unchanged. |
 | S03b-007 | P2 | P2 | open |  | F37 |  |  | Profile handle leaks whenever a constructor's core call throws | `stage_03b_geometry_aggregation.md:106` |  |
 | S03b-008 | P2 | P2 | open |  | F13 |  |  | `tie_break` values are not validated | `stage_03b_geometry_aggregation.md:113` |  |
 | S03b-009 | P2 | P2 | open |  | F12 |  |  | Negative and zero counts are not rejected at the boundary | `stage_03b_geometry_aggregation.md:120` |  |
-| S03b-010 | P2 | P2 | open |  | F04 |  |  | `scs_yolk_2d` accepts any distance config, ignores it, and does not validate `num_samples` | `stage_03b_geometry_aggregation.md:131` |  |
+| S03b-010 | P2 | P2 | fixed |  | F04 |  |  | `scs_yolk_2d` accepts any distance config, ignores it, and does not validate `num_samples` | `stage_03b_geometry_aggregation.md:131` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S03b-011 | P2 | P2 | open |  | F64 |  |  | `grid_resolution` is silently clamped and has no upper limit | `stage_03b_geometry_aggregation.md:138` |  |
 | S03b-012 | P2 | P2 | open |  | F64 |  |  | Finite ranges whose width overflows produce non-finite voters with SCS_OK | `stage_03b_geometry_aggregation.md:145` |  |
 | S03b-013 | P3 | P2 | merged | S03h-003 | F37 |  |  | "Buffer too small" uses two different error codes | `stage_03b_geometry_aggregation.md:152` | Slice-3b sites of the same two-code inconsistency; rated P3, takes P2. |
@@ -285,15 +285,15 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04b-017 | P3 | P3 | open |  | F66 |  |  | Tests lock in `pairwise_matrix` accepting and ignoring k | `stage_04b_geometry_i_tests.md:147` |  |
 | S04b-018 | P3 | P3 | open |  | F78 |  |  | Misleading names, comments and duplicated fixtures | `stage_04b_geometry_i_tests.md:152` |  |
 | S04b-019 | P3 | P3 | open |  | F78 |  |  | `weighted_majority_prefers` tests live in `test_copeland.cpp` | `stage_04b_geometry_i_tests.md:162` |  |
-| S04c-001 | P1 | P1 | open |  | F04 |  | confirmed | No Yolk test can catch S02b-002 (solver never leaves the centroid) | `stage_04c_geometry_ii_tests.md:32` |  |
-| S04c-002 | P1 | P1 | open |  | F42 | Q22 | confirmed | No test covers the even-n or supermajority line family (S02b-005) | `stage_04c_geometry_ii_tests.md:39` |  |
-| S04c-003 | P2 | P2 | open |  | F04 |  |  | `Unanimity_ShiftsLineToOutermostVoter` is true for every k, so it cannot detect a wrongly handled k | `stage_04c_geometry_ii_tests.md:46` |  |
-| S04c-004 | P2 | P2 | open |  | F04 |  |  | Loose tolerances on the Yolk analytic tests; other Yolk assertions are vacuous | `stage_04c_geometry_ii_tests.md:53` |  |
+| S04c-001 | P1 | P1 | fixed |  | F04 |  | confirmed | No Yolk test can catch S02b-002 (solver never leaves the centroid) | `stage_04c_geometry_ii_tests.md:32` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
+| S04c-002 | P1 | P1 | fixed |  | F04 |  | confirmed | No test covers the even-n or supermajority line family (S02b-005) | `stage_04c_geometry_ii_tests.md:39` | Moved from F42 to F04 after Q22 was answered (both band edges; simple majority only). Fixed in 9cd0f65 (PR #16), 2026-12-20. |
+| S04c-003 | P2 | P2 | fixed |  | F04 |  |  | `Unanimity_ShiftsLineToOutermostVoter` is true for every k, so it cannot detect a wrongly handled k | `stage_04c_geometry_ii_tests.md:46` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
+| S04c-004 | P2 | P2 | fixed |  | F04 |  |  | Loose tolerances on the Yolk analytic tests; other Yolk assertions are vacuous | `stage_04c_geometry_ii_tests.md:53` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S04c-005 | P2 | P2 | open |  | F79 |  |  | Vacuous and misnamed assertions in the integration tests | `stage_04c_geometry_ii_tests.md:60` |  |
 | S04c-006 | P2 | P2 | open |  | F79 |  |  | `covers()` condition (2) is only tested where it fails or is vacuous | `stage_04c_geometry_ii_tests.md:72` |  |
 | S04c-007 | P2 | P2 | open |  | F79 |  |  | No uncovered-set test uses a non-default `DistConfig` | `stage_04c_geometry_ii_tests.md:79` |  |
 | S04c-008 | P2 | P2 | open |  | F65 | Q25 |  | Uncovered-set boundary: tests cannot detect a wrong set, degenerate hulls, resolution handling or the default | `stage_04c_geometry_ii_tests.md:86` |  |
-| S04c-009 | P2 | P2 | open |  | F04 |  |  | Missing edge-case tests for `yolk_2d` and the quantile lines | `stage_04c_geometry_ii_tests.md:97` |  |
+| S04c-009 | P2 | P2 | fixed |  | F04 |  |  | Missing edge-case tests for `yolk_2d` and the quantile lines | `stage_04c_geometry_ii_tests.md:97` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S04c-010 | P2 | P2 | open |  | F49 |  |  | The weighted-versus-unweighted majority test uses odd n only, so it cannot catch S02b-006 (Decision: Q6) | `stage_04c_geometry_ii_tests.md:110` |  |
 | S04c-011 | P2 | P2 | open |  | F79 |  |  | `uncovered_set` and `covers` edge cases are untested | `stage_04c_geometry_ii_tests.md:117` |  |
 | S04c-012 | P3 | P3 | wontfix |  | F40 |  |  | Heart tests to be removed (Q1) | `stage_04c_geometry_ii_tests.md:124` | Heart material removed under Q1. |
@@ -348,12 +348,12 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04e-019 | P3 | P3 | open |  | F45 |  |  | Q2 (exact Minkowski at p ≥ 100) has no test at the C API and would fail today | `stage_04e_c_api_tests_i.md:153` |  |
 | S04e-020 | P3 | P3 | open |  | F81 |  |  | Misleading names, comments and dead code | `stage_04e_c_api_tests_i.md:159` |  |
 | S04e-021 | P3 | P3 | open |  | F81 |  |  | Duplicated tests and helpers, scattered groups, message checks too weak | `stage_04e_c_api_tests_i.md:164` |  |
-| S04f-001 | P1 | P1 | open |  | F04 |  | confirmed | Yolk tests cannot detect that the solver returns the centroid (S02b-002, P0) | `stage_04f_c_api_tests_ii.md:42` |  |
+| S04f-001 | P1 | P1 | fixed |  | F04 |  | confirmed | Yolk tests cannot detect that the solver returns the centroid (S02b-002, P0) | `stage_04f_c_api_tests_ii.md:42` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S04f-002 | P1 | P2 | fixed |  | F01 |  | confirmed severity changed | No test for the unregistered-stream abort (S03b-001, P0); no random tie-break success path anywhere in the range | `stage_04f_c_api_tests_ii.md:58` | Fixed in 9e9f164 (PR #9), 2026-12-19. |
 | S04f-003 | P1 | P2 | open |  | F10 |  | confirmed severity changed | No test for duplicate alternatives in the uncovered set (S03b-003) | `stage_04f_c_api_tests_ii.md:65` |  |
 | S04f-004 | P1 | P2 | open |  | F10 |  | confirmed severity changed | No test for out-of-range indices in the Condorcet predicates (S03b-006, S02c-004); the pair of tests cannot tell the two predicates apart | `stage_04f_c_api_tests_ii.md:72` |  |
 | S04f-005 | P1 | P2 | open |  | F12 |  | confirmed severity changed | No test of zero, negative or overflowing counts (S03b-002, S03b-009) | `stage_04f_c_api_tests_ii.md:79` |  |
-| S04f-006 | P1 | P2 | open |  | F04 |  | confirmed severity changed | No Yolk test at realistic coordinate scales (S03b-004) | `stage_04f_c_api_tests_ii.md:91` |  |
+| S04f-006 | P1 | P2 | fixed |  | F04 |  | confirmed severity changed | No Yolk test at realistic coordinate scales (S03b-004) | `stage_04f_c_api_tests_ii.md:91` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S04f-007 | P1 | P2 | decided |  | F46 |  | confirmed severity changed | Seeded tests assert no values, so they cannot catch a change in draw order or algorithm (S03b-005, SCP-004, Q4) | `stage_04f_c_api_tests_ii.md:98` | Q4 Implies golden-value test; same reasoning Stage 10 gave for S04d-007. |
 | S04f-008 | P2 | P2 | open |  | F65 | Q25 |  | Uncovered-set boundary tests accept a single-vertex result and never check a vertex | `stage_04f_c_api_tests_ii.md:105` |  |
 | S04f-009 | P2 | P2 | open |  | F82 |  |  | Condorcet, core and Copeland tests miss every "not found" case and do not check score values | `stage_04f_c_api_tests_ii.md:112` |  |

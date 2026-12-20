@@ -1,7 +1,7 @@
 # Handoff
 
-**Date:** 2026-12-19
-**State:** `main` matches GitHub. No uncommitted work and no separate copies (worktrees) on disk.
+**Date:** 2026-12-20
+**State:** `main` matches GitHub. No uncommitted work. The separate copy (worktree) `affectionate-almeida-94cf84`, used for F04, still exists on disk and can be removed.
 
 ## What is going on
 
@@ -19,12 +19,13 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 | F01 | Mistyped stream name no longer crashes R or Python; clearer message; Python garbage-collection freeze fixed | #9, #10, #11 |
 | F02 | R and Python check vector lengths and settings before calling the library | #13 |
 | F03 | R gives experiment positions and utility matrices in the right order | #14 |
+| F04 | The Yolk is the true Yolk (Tovey 1992 method, exact CGAL linear programs); both band edges for an even number of voters; simple majority only; when the centre is not unique, the one closest to the voter mean (Q22) | #16 |
 
 ## Next
 
-**F04: replace the Yolk solver so it finds the real Yolk.** Rated P0 and large. It is mostly C++ (core, C API, tests). The known problem and the candidate algorithms are described in `docs/status/WHERE_WE_ARE.md` under "Known Issues". Propose the approach to the owner before writing code.
+**F05: Hare largest remainder gives exact ties their documented order.** Rated P1 and small. C++ core only. Remainders must be compared exactly so the documented order decides every tied last seat. Q26 (who wins a tied last seat) is a separate question and its part is in F54. Propose the approach to the owner before writing code.
 
-After F04 the plan continues with F05. 22 of the remaining packages wait for an owner answer; the plan's table says which questions block each one.
+The Yolk is still not available in R or Python: binding it is F42, which also waits for Q23. A limitation found during F04 (`core_2d` misses some cores with an even number of voters) is in `docs/status/follow_up_queue.md`. 22 of the remaining packages wait for an owner answer; the plan's table says which questions block each one.
 
 ## Open decisions for the owner
 
