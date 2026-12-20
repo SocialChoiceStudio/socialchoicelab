@@ -235,23 +235,14 @@ These are not on the active roadmap but are worth keeping in view as the project
 | Horizon  | Focus |
 |----------|-------|
 | **Near** | `0.2.0` and `0.3.0` are already released. Short remaining work is listed in [follow_up_queue.md](follow_up_queue.md). Next sitting: the non-Euclidean overlay guard on the competition animation. Then correct the paper draft's false Fishburn sentence. |
-| **Mid**  | Replace the approximate yolk calculation. See the yolk section below. |
+| **Mid**  | Work through the October 2026 review's fix plan (`docs/reviews/2026_10_codebase_review/stage_11_synthesis.md`). The yolk calculation was replaced in F04. |
 | **Long** | Finish the next major feature track (working title: Characteristics of Voting Rules), then release `1.0.0`. After that, a simple graphical interface and other advanced features. |
 
 ---
 
 ## Yolk and Heart algorithm investigation (needed before geometry milestone re-certification)
 
-The current `yolk_2d` implementation (subgradient descent over sampled directions including n(n−1)/2 critical directions) computes an **LP yolk** — the smallest ball intersecting all *limiting* median lines — rather than the true yolk which must intersect *all* median lines. These are different concepts:
-
-- **Stone, R.E. & Tovey, C.A. (1992).** "Limiting median lines do not suffice to determine the yolk." *Social Choice and Welfare*, 9(1), 33–35. — Proves by counter-example that the LP yolk can be strictly smaller than the true yolk.
-- **Hu, R. & Bailey, J.P. (2024).** "On the approximability of the yolk in the spatial model of voting." arXiv:2410.10788. — For odd n in ℝ², LP yolk radius ≥ ½ × true yolk radius (tight bound), but centre can be arbitrarily far; for even n or dimension ≥ 3 the LP yolk can be arbitrarily small relative to the true yolk.
-
-Candidate algorithms to investigate and potentially adopt:
-
-1. **Gudmundsson, J. & Wong, S. (2019).** "Computing the yolk in spatial voting games without computing median lines." arXiv:1902.04735. (AAAI 2019.) — O(n log⁷ n) near-linear time for exact L1/L∞ yolk; O(n log⁷ n · log⁴(1/ε)) time for (1+ε)-approximation of L2 yolk. Avoids computing limiting median lines entirely (breaks prior O(n^{4/3}) bottleneck). Uses Megiddo's parametric search. **Most promising near-term option for 2D L2.**
-2. **Liu, Y. & Tovey, C.A. (2023).** "Polynomial-time algorithm for computing the yolk in fixed dimension." (Poster/preprint.) — Extends Tovey (1992)'s exact algorithm, O(n^{m+1}²) in m dimensions. A possible counter-example in 3D is under investigation; 2D case believed sound.
-3. **Tovey, C.A. (1992).** "A polynomial-time algorithm for computing the yolk in fixed dimension." *Mathematical Programming*, 57(1), 259–277. — Original O(n⁴) exact algorithm in 2D; known correct but slow.
+**Yolk: done (F04, 2026-12-19).** `yolk_2d` computes the true Yolk with a checked method based on Tovey (1992), *Mathematical Programming* 57, 259–277 (Theorem 1 for the exact distance to the farthest median line, and the exchange method suggested on p. 275), with CGAL's exact linear-programming solver. Tests compare it with a copy of Tovey's exact enumeration algorithm. Gudmundsson & Wong (2019) was not used: its parametric search is hard to implement and gives only a (1+ε)-approximation for Euclidean distance. See `docs/architecture/geometry_design.md` § 9.
 
 **For the `heart_boundary_2d`:** The continuous Heart in policy space has no known exact algorithm or closed-form characterisation. The current grid + convex-hull approach is a visualisation aid, not a rigorous solution concept. Mark as approximate in all documentation and c_api exposure.
 

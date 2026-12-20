@@ -57,7 +57,7 @@ extern "C" {
 
 /** Default number of samples for winset boundary export. */
 #define SCS_DEFAULT_WINSET_SAMPLES 64
-/** Default number of samples for yolk/boundary grid resolution. */
+/** Default grid resolution for uncovered-set and Heart boundaries. */
 #define SCS_DEFAULT_BOUNDARY_GRID_RESOLUTION 15
 
 // ---------------------------------------------------------------------------
@@ -577,12 +577,8 @@ typedef struct SCS_WinsetImpl SCS_Winset;
 /**
  * @brief 2D Yolk result: center and radius.
  *
- * ⚠ APPROXIMATION WARNING: scs_yolk_2d computes the LP yolk (smallest circle
- * intersecting the limiting median lines), NOT the true yolk (smallest circle
- * intersecting ALL median lines). These can differ — see the project notes in
- * where_we_are.md and milestone_gates.md for references and the planned
- * replacement algorithms (Gudmundsson & Wong 2019, Liu & Tovey 2023).
- * Do not treat results as exact.
+ * The Yolk is the smallest circle that meets every median line (a line with
+ * at least half the voters on each closed side). See scs_yolk_2d.
  */
 typedef struct {
   double center_x;
@@ -1187,21 +1183,26 @@ SCS_API int scs_heart_boundary_2d(const double* voter_ideals_xy, int n_voters,
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Compute an approximation of the 2D k-majority Yolk.
+ * @brief Compute the 2D Yolk under simple majority.
  *
- * ⚠ APPROXIMATION: this function computes the LP yolk (smallest circle
- * intersecting the limiting median lines), not the true Yolk. The two can
- * differ. See the SCS_Yolk2d struct comment and where_we_are.md for details.
+ * The Yolk is the smallest circle that meets every median line, where a
+ * median line has at least half the voter ideal points on each closed side
+ * (Tovey 1992; Koehler 1992). This holds for odd and even numbers of voters;
+ * with an even number the Yolk reaches both edges of the band of median lines
+ * in each direction. The radius is exact to 1e-12 of the voter spread (the
+ * solver certifies it with a lower bound). When the centre is not unique
+ * (possible with an even number of voters) the centre closest to the mean of
+ * the voter ideal points is returned.
  *
- * @param voter_ideals_xy   Flat [x0,y0,...] array, length 2*n_voters.
- * @param n_voters          Number of voters (>= 3 for a non-trivial Yolk).
- * @param dist_cfg          Distance configuration (n_weights == 2; Euclidean
- *                          recommended — the theoretical Yolk is Euclidean).
- * @param k                 SCS_MAJORITY_SIMPLE or 1..n_voters.
- * @param num_samples       Directional samples for the solver. Higher values
- *                          improve accuracy at the cost of runtime. A value
- *                          of 720 (SCS_DEFAULT_BOUNDARY_GRID_RESOLUTION * 48)
- *                          is reasonable for exploratory use.
+ * The Yolk is defined for Euclidean preferences and simple majority only.
+ * Other distance types, unequal salience weights and other thresholds are
+ * rejected with SCS_ERROR_INVALID_ARGUMENT.
+ *
+ * @param voter_ideals_xy   Flat [x0,y0,...] array, length 2*n_voters, finite.
+ * @param n_voters          Number of voters (>= 2).
+ * @param dist_cfg          Distance configuration: SCS_DIST_EUCLIDEAN with two
+ *                          equal positive salience weights.
+ * @param k                 SCS_MAJORITY_SIMPLE or n_voters/2 + 1.
  * @param[out] out          SCS_Yolk2d result (center and radius).
  * @param err_buf           Optional error message buffer.
  * @param err_buf_len       Length of err_buf.
@@ -1209,8 +1210,7 @@ SCS_API int scs_heart_boundary_2d(const double* voter_ideals_xy, int n_voters,
  */
 SCS_API int scs_yolk_2d(const double* voter_ideals_xy, int n_voters,
                         const SCS_DistanceConfig* dist_cfg, int k,
-                        int num_samples, SCS_Yolk2d* out, char* err_buf,
-                        int err_buf_len);
+                        SCS_Yolk2d* out, char* err_buf, int err_buf_len);
 
 // ---------------------------------------------------------------------------
 // Aggregation — Profile opaque handle and tie-break  (C5.1)

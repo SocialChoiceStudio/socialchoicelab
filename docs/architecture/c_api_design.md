@@ -136,7 +136,6 @@ across the expanded surface:
 ```c
 #define SCS_MAJORITY_SIMPLE (-1)
 #define SCS_DEFAULT_WINSET_SAMPLES 64
-#define SCS_DEFAULT_YOLK_SAMPLES 720
 #define SCS_DEFAULT_BOUNDARY_GRID_RESOLUTION 15
 ```
 
@@ -204,6 +203,10 @@ No heap allocation: polygon vertices are stored inline (max 4 for all current
 level-set shapes).
 
 ### `SCS_Yolk2d`
+
+Result of `scs_yolk_2d(voters_xy, n_voters, dist_cfg, k, out, err_buf,
+err_buf_len)`: the Yolk under simple majority, Euclidean distance with equal
+weights only (see `geometry_design.md` § 9).
 
 ```c
 typedef struct {
@@ -591,7 +594,7 @@ if (ws) {
 
 // Yolk (smallest circle intersecting all median lines).
 SCS_Yolk2d yolk = {0};
-scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, 720, &yolk, err, 512);
+scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 512);
 
 // Condorcet winner from profile (ordinal).
 int cw_found = 0, cw_idx = -1;

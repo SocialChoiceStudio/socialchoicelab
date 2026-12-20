@@ -19,10 +19,11 @@
 - [ ] Decide: how to handle the 31 scenarios with no status quo point (let users click one, or add real ones from the literature). See `docs/architecture/hosted_mvp_design.md` § "Expanding scenario coverage".
 - [ ] Winset errors differ between bindings: Python raises `scs_winset_2d failed: <message>`, R shows `<message>` only. Make them identical (R/Python parity).
 - [ ] Decide: Python error type for C functions that return a pointer. 17 C API functions return a pointer and report failure only through the message buffer, so Python raises the general `SCSError` for every failure in them, while functions that return a code raise the matching subclass (for example `SCSInvalidArgumentError` for an unregistered stream name in a draw). One of the 17 is `scs_competition_run`, which the website calls. Fixing this means changing those 17 functions in the C API and checking the website. Found while fixing F01 (2026-12-19).
+- [ ] `core_2d` misses a core that is neither the Yolk centre nor a voter ideal point. With an even number of voters this happens: voters (0,0), (2,2), (0,2), (3,−1) have the core (1,1) under simple majority, but the Yolk centre is about (1.162, 0.838), so `core_2d` returns no core. Before F04 it also missed it (it tried the voter mean, (1.25, 0.75)). Documented in `core.h`. Found while fixing F04 (2026-12-19).
 - [ ] Token efficiency: trim `docs/status/WHERE_WE_ARE.md` (445 lines, mostly session logs back to Feb) to the current snapshot and known issues; move old session logs to `docs/status/archive/`.
 - [ ] Token efficiency: reduce overlap between the status docs (WHERE_WE_ARE, `.cursor/HANDOFF.md`, ROADMAP, this file, CHANGELOG) so one question needs one file.
 - [ ] Token efficiency: add a Claude Code `.claude/settings.json` that blocks reads of what `.cursorignore` hides (`old_codebases/`, `docs/site/`, `r/docs/`, vendored `three.min.js`) and of `.env` / `.github_token`.
 
 ## Not a short task
 
-Leave these for a planned block: yolk algorithm replacement, the Heart boundary, Characteristics of Voting Rules, per-run position re-randomization, PrefLib import, correcting the paper draft's Fishburn sentence, and giving the finished-but-unreleased work its own release number.
+Leave these for a planned block: the Heart boundary, Characteristics of Voting Rules, per-run position re-randomization, PrefLib import, correcting the paper draft's Fishburn sentence, and giving the finished-but-unreleased work its own release number.

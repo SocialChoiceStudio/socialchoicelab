@@ -48,6 +48,7 @@
 #include <cstring>
 #include <limits>
 #include <numbers>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <variant>
@@ -2038,8 +2039,7 @@ extern "C" SCS_Winset* scs_winset_clone(const SCS_Winset* ws, char* err_buf,
 
 extern "C" int scs_yolk_2d(const double* voter_ideals_xy, int n_voters,
                            const SCS_DistanceConfig* dist_cfg, int k,
-                           int num_samples, SCS_Yolk2d* out, char* err_buf,
-                           int err_buf_len) {
+                           SCS_Yolk2d* out, char* err_buf, int err_buf_len) {
   if (!voter_ideals_xy || !out) {
     set_error(err_buf, err_buf_len, "scs_yolk_2d: null pointer argument");
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2055,16 +2055,41 @@ extern "C" int scs_yolk_2d(const double* voter_ideals_xy, int n_voters,
                                err_buf, err_buf_len)) {
     return SCS_ERROR_INVALID_ARGUMENT;
   }
-  // dist_cfg is validated by to_dist_config but yolk_2d only uses the k
-  // parameter and voter positions — the distance metric is not used.
-  // We validate the pointer to catch accidental null, but do not apply it.
-  if (!dist_cfg) {
-    set_error(err_buf, err_buf_len, "scs_yolk_2d: dist_cfg must not be null");
+  socialchoicelab::geometry::DistConfig cfg;
+  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  // The Yolk is a Euclidean concept. Equal positive weights only rescale
+  // distances, which leaves every preference unchanged; anything else would
+  // need a different definition (owner decision Q14).
+  const double w0 = cfg.salience_weights[0];
+  const double w1 = cfg.salience_weights[1];
+  if (dist_cfg->distance_type != SCS_DIST_EUCLIDEAN || !(w0 > 0.0) ||
+      w0 != w1) {
+    std::ostringstream msg;
+    msg << "scs_yolk_2d: the Yolk is defined for Euclidean distance with two "
+           "equal positive salience weights; got distance_type "
+        << static_cast<int>(dist_cfg->distance_type) << " with weights (" << w0
+        << ", " << w1
+        << "). Pass SCS_DIST_EUCLIDEAN with equal weights, for example "
+           "(1, 1).";
+    set_error(err_buf, err_buf_len, msg.str().c_str());
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (k != SCS_MAJORITY_SIMPLE && k != n_voters / 2 + 1) {
+    set_error(
+        err_buf, err_buf_len,
+        ("scs_yolk_2d: the Yolk is defined for simple majority only (k = "
+         "SCS_MAJORITY_SIMPLE or " +
+         std::to_string(n_voters / 2 + 1) + " for " + std::to_string(n_voters) +
+         " voters); got k = " + std::to_string(k) +
+         ". No published source defines a supermajority Yolk.")
+            .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   try {
     auto voters = build_voters(voter_ideals_xy, n_voters);
-    auto yolk = socialchoicelab::geometry::yolk_2d(voters, k, num_samples);
+    auto yolk = socialchoicelab::geometry::yolk_2d(voters);
     out->center_x = yolk.center.x();
     out->center_y = yolk.center.y();
     out->radius = yolk.radius;

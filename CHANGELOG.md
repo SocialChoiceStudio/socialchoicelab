@@ -47,6 +47,31 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Fixed
 
+#### The Yolk is computed correctly (review package F04)
+
+- **`yolk_2d` / `scs_yolk_2d`:** the old solver never left the voter mean, so its centre and
+  radius were wrong for almost every input, and it returned NaN with `SCS_OK` near
+  coordinates of 3e7. It is replaced by a checked method based on Tovey (1992): the exact
+  distance to the farthest median line (Theorem 1), minimised by solving linear programs
+  until a lower and an upper bound on the radius agree to 1e-12 of the voter spread. This
+  is the true Yolk, not the LP yolk (Stone & Tovey 1992). For three voters it is the
+  triangle's incircle; triangle (0,0), (4,0), (0,3) now gives centre (1,1) and radius 1
+  (was (1.333, 1) and 1.333).
+- **Even numbers of voters:** the Yolk now reaches both edges of each band of median lines
+  (Tovey 1992; Koehler 1992), and when the centre is not unique the one closest to the voter
+  mean is returned (owner decision Q22). Before, only one edge was used, so reflecting the
+  voters could change the radius.
+- **Errors instead of wrong answers:** `yolk_2d` rejects non-finite coordinates and any
+  threshold other than simple majority (no source defines a supermajority Yolk);
+  `scs_yolk_2d` also rejects non-Euclidean distance and unequal weights (owner decision Q14).
+- **Breaking:** the `n_sample` argument of `yolk_2d` and the `num_samples` argument of
+  `scs_yolk_2d` are removed; the new method does not sample directions. The Yolk is not in
+  the R or Python bindings, so they are unchanged.
+- **`core_2d`:** under simple majority it now starts from the true Yolk centre; under other
+  thresholds it checks the voter ideal points only.
+- **`quantile_lines_2d` and its variants:** pairs of identical voters no longer produce an
+  empty `0x + 0y + 0 = 0` line.
+
 #### Local checks test the right library and cover C++ changes
 
 - **`scripts/check-all.sh`** stops with a message when `SCS_LIB_PATH` or `SCS_INCLUDE_PATH`

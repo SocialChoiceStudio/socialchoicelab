@@ -121,12 +121,19 @@ namespace socialchoicelab::geometry {
  * @brief Searches for the k-majority Condorcet winner in continuous 2D policy
  *        space, returning it if found or std::nullopt otherwise.
  *
- * Strategy: the Yolk centre c* (which minimises the maximum distance to any
- * k-quantile line) is the best candidate for a Condorcet winner.  If the
- * winset W(c*) is empty — i.e. no point beats c* — then c* IS the Condorcet
- * winner.  The voter ideal points are also checked as secondary candidates
- * (they are the Condorcet winner in the median-voter case on a 1D issue
- * dimension embedded in 2D).
+ * Strategy: under simple majority the Yolk centre c* (the centre of the
+ * smallest circle that meets every median line, yolk_2d) is the first
+ * candidate. If the winset W(c*) is empty — i.e. no point beats c* — then c*
+ * IS the Condorcet winner. The voter ideal points are also checked as
+ * candidates (they are the Condorcet winner in the median-voter case on a 1D
+ * issue dimension embedded in 2D). Under any other threshold the Yolk is not
+ * defined (owner decision Q22), so only the voter ideal points are checked.
+ *
+ * Limitation: with an even number of voters a core can exist at a point that
+ * is neither the Yolk centre nor a voter ideal point, and then this function
+ * returns std::nullopt. Example: voters (0,0), (2,2), (0,2), (3,−1) have the
+ * core (1,1) under simple majority, but the Yolk centre is about
+ * (1.162, 0.838).
  *
  * Notes:
  * - Under simple majority in 2D, a Condorcet winner requires Plott's (1967)
@@ -137,8 +144,7 @@ namespace socialchoicelab::geometry {
  *   hull loses to at least one other point under unanimity; the only
  *   Condorcet winner is the voter ideal point itself when all voters have the
  *   same ideal.  This function detects these cases.
- * - Accuracy is limited by num_samples (winset polygon approximation) and
- *   the Yolk solver's numerical precision.
+ * - Accuracy is limited by num_samples (winset polygon approximation).
  *
  * @param voter_ideals  At least 2 voter ideal points.
  * @param cfg           Distance configuration.
@@ -156,10 +162,19 @@ namespace socialchoicelab::geometry {
   }
   detail::require_shape_weights(cfg, "core_2d");
 
-  // Candidates: Yolk centre + all voter ideal points.
+  // Candidates: the Yolk centre (simple majority only: the Yolk is not
+  // defined for other thresholds, owner decision Q22) and every voter ideal
+  // point. With an odd number of voters a core point is the centre of a Yolk
+  // of radius 0 (Tovey 1992, p. 260), so the Yolk centre finds it. With an
+  // even number the core can lie at neither candidate; see the limitation
+  // in this function's notes.
+  const int n = static_cast<int>(voter_ideals.size());
+  const int threshold = detail::resolve_k(k, n);
   std::vector<core::types::Point2d> candidates;
   candidates.reserve(voter_ideals.size() + 1);
-  candidates.push_back(yolk_2d(voter_ideals, k).center);
+  if (threshold == n / 2 + 1) {
+    candidates.push_back(yolk_2d(voter_ideals).center);
+  }
   for (const auto& v : voter_ideals) candidates.push_back(v);
 
   for (const auto& c : candidates) {
