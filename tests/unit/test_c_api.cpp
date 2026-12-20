@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -1909,35 +1910,139 @@ TEST(CApi_Winset, VetoWinset_VetoAtSQGivesEmpty) {
 // ---------------------------------------------------------------------------
 
 TEST(CApi_Yolk, EquilateralTriangle_CenterAndRadius) {
-  // 3 voters at equilateral triangle: (0,0), (2,0), (1,√3).
-  // Known: center ≈ centroid (1, √3/3), radius ≈ √3/3 ≈ 0.577.
+  // 3 voters at equilateral triangle: (0,0), (2,0), (1,√3). The Yolk of
+  // three voters is the incircle: centre (1, √3/3), radius √3/3.
   const double sq3 = std::sqrt(3.0);
   double voters[] = {0.0, 0.0, 2.0, 0.0, 1.0, sq3};
   double w[2] = {1.0, 1.0};
   SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
   SCS_Yolk2d yolk{};
   char err[256] = {};
-  int rc =
-      scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, 720, &yolk, err, 256);
+  int rc = scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256);
   EXPECT_EQ(rc, SCS_OK) << err;
-  EXPECT_NEAR(yolk.center_x, 1.0, 0.05);
-  EXPECT_NEAR(yolk.center_y, sq3 / 3.0, 0.05);
-  EXPECT_NEAR(yolk.radius, sq3 / 3.0, 0.05);
-  EXPECT_GE(yolk.radius, 0.0);
+  EXPECT_NEAR(yolk.center_x, 1.0, 1e-9);
+  EXPECT_NEAR(yolk.center_y, sq3 / 3.0, 1e-9);
+  EXPECT_NEAR(yolk.radius, sq3 / 3.0, 1e-9);
 }
 
-TEST(CApi_Yolk, CollinearVoters_RadiusNearZero) {
-  // Median voter at (1,0) is Condorcet winner → Yolk radius ≈ 0.
+// Owner decision Q14's test case: the right triangle (0,0), (4,0), (0,3)
+// has the incircle with centre (1,1) and radius 1. The old solver returned
+// centre (1.333, 1) and radius 1.333 (S04f-001).
+TEST(CApi_Yolk, RightTriangle_Incircle) {
+  double voters[] = {0.0, 0.0, 4.0, 0.0, 0.0, 3.0};
+  double w[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
+  SCS_Yolk2d yolk{};
+  char err[256] = {};
+  ASSERT_EQ(scs_yolk_2d(voters, 3, &dc, 2, &yolk, err, 256), SCS_OK) << err;
+  EXPECT_NEAR(yolk.center_x, 1.0, 1e-12);
+  EXPECT_NEAR(yolk.center_y, 1.0, 1e-12);
+  EXPECT_NEAR(yolk.radius, 1.0, 1e-12);
+}
+
+// Realistic coordinate scale (S04f-006, S03b-004): the old solver returned
+// NaN with SCS_OK here.
+TEST(CApi_Yolk, LargeCoordinates_Finite) {
+  const double o = 3e7;
+  double voters[] = {o, o, o + 4.0, o, o, o + 3.0};
+  double w[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
+  SCS_Yolk2d yolk{};
+  char err[256] = {};
+  ASSERT_EQ(scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_NEAR(yolk.center_x, o + 1.0, 1e-6);
+  EXPECT_NEAR(yolk.center_y, o + 1.0, 1e-6);
+  EXPECT_NEAR(yolk.radius, 1.0, 1e-6);
+}
+
+// Even number of voters: Tovey's (1992, p. 270) rectangle. The centre
+// closest to the voter mean is (1, 0.5) (owner decision Q22).
+TEST(CApi_Yolk, Rectangle_EvenVoters) {
+  double voters[] = {0.0, 0.0, 2.0, 0.0, 0.0, 1.0, 2.0, 1.0};
+  double w[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
+  SCS_Yolk2d yolk{};
+  char err[256] = {};
+  ASSERT_EQ(scs_yolk_2d(voters, 4, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_NEAR(yolk.center_x, 1.0, 1e-8);
+  EXPECT_NEAR(yolk.center_y, 0.5, 1e-8);
+  EXPECT_NEAR(yolk.radius, 1.0, 1e-9);
+}
+
+TEST(CApi_Yolk, CollinearVoters_RadiusZero) {
+  // Median voter at (1,0) is Condorcet winner → Yolk radius 0 there.
   double voters[] = {0.0, 0.0, 1.0, 0.0, 2.0, 0.0};
   double w[2] = {1.0, 1.0};
   SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
   SCS_Yolk2d yolk{};
   char err[256] = {};
-  int rc =
-      scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, 720, &yolk, err, 256);
+  int rc = scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256);
   EXPECT_EQ(rc, SCS_OK) << err;
-  EXPECT_LT(yolk.radius, 0.05);
-  EXPECT_GE(yolk.radius, 0.0);
+  EXPECT_NEAR(yolk.radius, 0.0, 1e-12);
+  EXPECT_NEAR(yolk.center_x, 1.0, 1e-12);
+  EXPECT_NEAR(yolk.center_y, 0.0, 1e-12);
+}
+
+// Equal positive weights only rescale distances, so they give the same Yolk.
+TEST(CApi_Yolk, EqualWeights_Accepted) {
+  double voters[] = {0.0, 0.0, 4.0, 0.0, 0.0, 3.0};
+  double w[2] = {2.5, 2.5};
+  SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
+  SCS_Yolk2d yolk{};
+  char err[256] = {};
+  ASSERT_EQ(scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_NEAR(yolk.radius, 1.0, 1e-12);
+}
+
+// The Yolk is Euclidean only (owner decision Q14, S03b-010).
+TEST(CApi_Yolk, Error_NonEuclideanOrUnequalWeights) {
+  double voters[] = {0.0, 0.0, 4.0, 0.0, 0.0, 3.0};
+  SCS_Yolk2d yolk{};
+  char err[256] = {};
+  double w[2] = {1.0, 1.0};
+  for (SCS_DistanceType t :
+       {SCS_DIST_MANHATTAN, SCS_DIST_CHEBYSHEV, SCS_DIST_MINKOWSKI}) {
+    SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
+    dc.distance_type = t;
+    dc.order_p = 3.0;
+    err[0] = '\0';
+    EXPECT_EQ(scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("Euclidean"), std::string::npos) << err;
+  }
+  for (auto weights :
+       {std::array<double, 2>{1.0, 2.0}, std::array<double, 2>{0.0, 0.0},
+        std::array<double, 2>{-1.0, -1.0}}) {
+    SCS_DistanceConfig dc = make_euclidean_dist(weights.data(), 2);
+    err[0] = '\0';
+    EXPECT_EQ(scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("equal positive"), std::string::npos)
+        << err;
+  }
+}
+
+// Simple majority only (owner decision Q22).
+TEST(CApi_Yolk, Error_Supermajority) {
+  double voters[] = {0.0, 0.0, 4.0, 0.0, 0.0, 3.0};
+  double w[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
+  SCS_Yolk2d yolk{};
+  char err[256] = {};
+  for (int k : {0, 1, 3, 4}) {
+    err[0] = '\0';
+    EXPECT_EQ(scs_yolk_2d(voters, 3, &dc, k, &yolk, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT)
+        << "k = " << k;
+    EXPECT_NE(std::string(err).find("simple majority"), std::string::npos)
+        << err;
+  }
 }
 
 TEST(CApi_Yolk, Error_TooFewVoters) {
@@ -1946,8 +2051,7 @@ TEST(CApi_Yolk, Error_TooFewVoters) {
   SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
   SCS_Yolk2d yolk{};
   char err[256] = {};
-  int rc =
-      scs_yolk_2d(voters, 1, &dc, SCS_MAJORITY_SIMPLE, 720, &yolk, err, 256);
+  int rc = scs_yolk_2d(voters, 1, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256);
   EXPECT_EQ(rc, SCS_ERROR_INVALID_ARGUMENT);
   EXPECT_GT(std::strlen(err), 0u);
 }
@@ -1957,9 +2061,22 @@ TEST(CApi_Yolk, Error_NullVoters) {
   SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
   SCS_Yolk2d yolk{};
   char err[256] = {};
-  int rc =
-      scs_yolk_2d(nullptr, 3, &dc, SCS_MAJORITY_SIMPLE, 720, &yolk, err, 256);
+  int rc = scs_yolk_2d(nullptr, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256);
   EXPECT_EQ(rc, SCS_ERROR_INVALID_ARGUMENT);
+}
+
+TEST(CApi_Yolk, Error_NullDistConfigAndNonFinite) {
+  double voters[] = {0.0, 0.0, 4.0, 0.0, 0.0, 3.0};
+  SCS_Yolk2d yolk{};
+  char err[256] = {};
+  EXPECT_EQ(
+      scs_yolk_2d(voters, 3, nullptr, SCS_MAJORITY_SIMPLE, &yolk, err, 256),
+      SCS_ERROR_INVALID_ARGUMENT);
+  double w[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc = make_euclidean_dist(w, 2);
+  voters[3] = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_EQ(scs_yolk_2d(voters, 3, &dc, SCS_MAJORITY_SIMPLE, &yolk, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
 }
 
 // ==========================================================================

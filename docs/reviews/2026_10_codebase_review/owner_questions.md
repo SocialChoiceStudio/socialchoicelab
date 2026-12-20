@@ -1154,6 +1154,26 @@ Options: (a) touch both edges, as Koehler; (b) keep one edge and document why. A
 source should the k-majority yolk follow?
 
 **Answer:**
+**Decision (2026-12-19): touch both band edges (option a); simple majority only; when
+the centre is not unique, report the centre closest to the voter mean.**
+
+- **Even number of voters, simple majority.** A median line is any line with at least
+  half the voters on each closed side; the Yolk is the smallest circle that meets every
+  median line, so it reaches both edges of the middle band. Sources: Tovey (1992),
+  Mathematical Programming 57, p. 261; Koehler (1992), Social Choice and Welfare 9,
+  p. 38. Tovey's algorithm covers odd and even n, so this is done in F04, not F42.
+- **Supermajority.** No source in `references/` defines a supermajority Yolk (Tovey,
+  Koehler 1992, Feld, Grofman and Miller, Miller and Godfrey 2009, Hu and Bailey 2024,
+  Gudmundsson and Wong 2019, Schofield 2008, Liu 2023 all treat simple majority).
+  `yolk_2d` and `scs_yolk_2d` accept simple majority only and reject any other
+  threshold with an end-user error. `core_2d` with another threshold does not use a
+  Yolk centre as a candidate.
+- **Centre not unique.** With an even number of voters the set of Yolk centres can be a
+  segment (Tovey 1992, p. 270: the 2-by-1 rectangle). The reported centre is the one
+  closest to the mean of the voter ideal points, so the result is unique.
+- **Not settled here.** Koehler (1990) defines "a-yolk" and "b-yolk" variants for even
+  n; that paper is not in `references/`. The project follows the Tovey and Koehler
+  (1992) definition above.
 
 ### Q23. "The yolk centre is always in the uncovered set"
 Tests and docs rely on this, but the cited paper (Feld, Grofman & Miller 1988) does not

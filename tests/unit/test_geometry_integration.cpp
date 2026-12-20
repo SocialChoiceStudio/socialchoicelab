@@ -278,35 +278,36 @@ TEST(Integration_Winset, VetoPlayer_ShrinksWinset) {
 // Layer 4 — Yolk feeds into uncovered set and core
 // ---------------------------------------------------------------------------
 
-TEST(Integration_Yolk, YolkCenter_NearVoterCentroid) {
-  // For a tight voter cluster the Yolk centre should be near the centroid.
-  const auto y = yolk_2d(kVoters5, -1);
-
-  double cx = 0.0;
-  double cy = 0.0;
-  for (const auto& v : kVoters5) {
-    cx += v.x();
-    cy += v.y();
-  }
-  cx /= static_cast<double>(kVoters5.size());
-  cy /= static_cast<double>(kVoters5.size());
-
-  const double dist = std::hypot(y.center.x() - cx, y.center.y() - cy);
-  EXPECT_LE(dist, 2.0)
-      << "Yolk centre should be within 2 units of the voter centroid.";
-}
-
-TEST(Integration_Yolk, YolkRadius_NonNegative) {
-  const auto y = yolk_2d(kVoters5, -1);
-  EXPECT_GE(y.radius, 0.0);
-}
-
-TEST(Integration_Yolk, Cycle_YolkCenter_InsideVoterHull) {
+// The Yolk of three voters is the incircle of their triangle; the solver must
+// move away from the voter mean to find it (S04c-001). For kCycleVoters the
+// mean is (0, 1/3), which is not the incentre.
+TEST(Integration_Yolk, CycleVoters_YolkIsIncircle) {
+  const auto& A = kCycleVoters[0];
+  const auto& B = kCycleVoters[1];
+  const auto& C = kCycleVoters[2];
+  const double a = std::hypot(B.x() - C.x(), B.y() - C.y());
+  const double b = std::hypot(A.x() - C.x(), A.y() - C.y());
+  const double c = std::hypot(A.x() - B.x(), A.y() - B.y());
+  const double area = 0.5 * std::abs((B.x() - A.x()) * (C.y() - A.y()) -
+                                     (C.x() - A.x()) * (B.y() - A.y()));
+  const double ix = (a * A.x() + b * B.x() + c * C.x()) / (a + b + c);
+  const double iy = (a * A.y() + b * B.y() + c * C.y()) / (a + b + c);
   const auto y = yolk_2d(kCycleVoters, -1);
-  const Polygon2E hull = convex_hull_2d(kCycleVoters);
-  const auto side = bounded_side(hull, to_exact(y.center));
-  EXPECT_NE(side, BoundedSide::kOnUnboundedSide)
-      << "Yolk centre of cycle voters should lie inside the voter convex hull.";
+  EXPECT_NEAR(y.radius, area / (0.5 * (a + b + c)), 1e-9);
+  EXPECT_NEAR(y.center.x(), ix, 1e-9);
+  EXPECT_NEAR(y.center.y(), iy, 1e-9);
+  EXPECT_GT(std::hypot(y.center.x() - 0.0, y.center.y() - 1.0 / 3.0), 0.05)
+      << "the Yolk centre is not the voter mean here";
+}
+
+// kVoters5 contains a Condorcet point only among the listed alternatives, not
+// in the plane: the Yolk radius is positive, and its centre's winset is not
+// empty (so core_2d does not report it).
+TEST(Integration_Yolk, Voters5_PositiveRadius_NoCoreAtCentre) {
+  const auto y = yolk_2d(kVoters5, -1);
+  EXPECT_GT(y.radius, 1e-3);
+  const auto ws = winset_2d(y.center, kVoters5, kEuc, -1, 64);
+  EXPECT_FALSE(winset_is_empty(ws));
 }
 
 // ---------------------------------------------------------------------------
@@ -447,9 +448,9 @@ TEST(Integration_Extended, CopelandScores_CondorcetWinnerHasMaxScore) {
 TEST(Integration_Extended, Core2D_FindsMedianVoterCore) {
   // With 5 collinear voters at x ∈ {-2,-1,0,1,2} on the x-axis, the
   // continuous Condorcet core is (0,0) — the median voter's ideal point.
-  // core_2d checks the Yolk centre and all voter ideal points; the Yolk centre
-  // for this symmetric configuration is (0,0) exactly, which has an empty
-  // winset, so core_2d should return (0,0).
+  // core_2d checks the Yolk centre and all voter ideal points; every median
+  // line passes through (0,0), so the Yolk is (0,0) with radius 0, which has
+  // an empty winset, so core_2d should return (0,0).
   const auto c = core_2d(kCollinear5, kEuc, -1, 64);
   ASSERT_TRUE(c.has_value())
       << "core_2d should find the Condorcet core for collinear voters.";

@@ -269,32 +269,64 @@ are exact. The first argument is taken by value to allow in-place modification.
 
 ---
 
-## 9. Yolk (Phase C — complete)
+## 9. Yolk
 
 **File:** `include/socialchoicelab/geometry/yolk.h`
 
 ```cpp
-struct Yolk { Point2d center; double radius; };
+struct Yolk2d { Point2d center; double radius; };
 
-Yolk yolk_2d(const std::vector<Point2d>& voter_ideals, int k = -1);
+Yolk2d yolk_2d(const std::vector<Point2d>& voter_ideals, int k = -1);
+double yolk_radius(const std::vector<Point2d>& voter_ideals, int k = -1);
 ```
 
-The k-Yolk is the smallest circle that intersects all k-quantile lines (the lines
-that partition the voter set into groups of at most k and n-k). Under simple
-majority the Yolk is the smallest circle intersecting all median lines.
+**Definition.** A median line is a line whose two closed sides each contain at
+least half of the voter ideal points. The Yolk is the smallest circle that meets
+every median line (McKelvey 1986; Tovey 1992, p. 261; Koehler 1992, p. 38). The
+definition covers odd and even numbers of voters; with an even number the median
+lines in each direction form a band between the two middle voters, and the Yolk
+reaches both edges of the band. The Yolk is Euclidean and simple-majority only:
+`k` must be negative or ⌊n/2⌋+1, and the C API also rejects other distance types
+and unequal weights (owner decisions Q14, Q22). No published source defines a
+supermajority Yolk.
 
-**Algorithm:** The Yolk is computed by iterating over all pairs of orthogonal
-directions, finding the median lines in each direction, and minimising the
-enclosing circle radius. The implementation approximates by sampling many
-directions.
+**Not the LP yolk.** The smallest circle that meets only the limiting median
+lines (lines through two voters) is the "LP yolk". It can be smaller than the
+Yolk (Stone & Tovey 1992). `yolk_2d` computes the Yolk itself.
 
-**Key properties:**
-- The Yolk centre is the "centre of gravity" of the voter configuration.
-- McKelvey's (1979) chaos theorem: any point within distance 4r of the Yolk
-  centre (where r = Yolk radius) can be reached from any other point by a
-  finite sequence of majority-preferred moves.
-- The Yolk centre approximates the location of the uncovered set and Heart in
-  large voter populations (Ferejohn, McKelvey & Packel 1984).
+**Algorithm.** Let h(θ) be the upper median of the voter projections onto
+u(θ) = (cos θ, sin θ). The distance from a centre c to the farthest median line
+is r(c) = max over θ of h(θ) − u(θ)·c, which is convex in c (Tovey 1992,
+Lemma 1). It is computed exactly with Tovey's Theorem 1: only the limiting
+median lines and, for each voter v, the line through v perpendicular to v − c
+need checking. The Yolk minimises r(c). `yolk_2d` uses the exchange method Tovey
+suggests (p. 275): solve the LP yolk, add the median line farthest from its
+centre, solve again. Each linear program is a lower bound on the Yolk radius and
+each centre an upper bound; the solver stops when they agree to 1e-12 of the
+voter spread. The programs are solved exactly by CGAL's linear and quadratic
+programming solver. Inputs are shifted to the voter mean and scaled first, so
+large coordinates are safe.
+
+**Centre.** Unique for an odd number of voters (Tovey 1992, p. 270). For an even
+number the centres can form a segment (Tovey's 2-by-1 rectangle); `yolk_2d`
+reports the one closest to the voter mean (owner decision Q22).
+
+**Accuracy.** The radius is certified to 1e-12 of the voter spread. The centre is
+usually as accurate; where the radius grows only with the square of the distance
+from the centre, the certificate pins the centre only to about 1e-6 of the spread.
+
+**Cost.** O(n³) to build the median-line structure, then a few dozen small
+linear programs whose size is the number of limiting median lines.
+
+**Tests.** `tests/unit/test_yolk.cpp` checks triangle incircles, Koehler's
+(1992) seven-voter example (where the LP yolk is not the Yolk), Tovey's
+rectangle, invariance under reflection, rotation, translation, scaling and
+reordering, and agreement with a copy of Tovey's (1992) exact enumeration
+algorithm on random configurations.
+
+**Related results.** McKelvey (1986) shows the uncovered set lies within 4r of
+the Yolk centre. Whether the Yolk centre always lies in the uncovered set is
+owner question Q23.
 
 ---
 

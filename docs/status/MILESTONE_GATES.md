@@ -162,5 +162,5 @@ These are documented approximations that are clearly labelled in the codebase an
 
 | Item | Status | Detail |
 |------|--------|--------|
-| **Yolk computation (LP-yolk approximation)** | ⏭ Deferred post-`0.2.0` | `yolk_2d` computes the LP-yolk (smallest ball through limiting median lines), not the true yolk. Clearly labelled as approximate in `scs_api.h` (`SCS_Yolk2d` comment) and `where_we_are.md`. `layer_yolk` removed from example scripts. Candidate replacement: Gudmundsson & Wong (2019). See ROADMAP.md for full investigation notes. |
+| **Yolk computation** | ✅ Fixed 2026-12-19 (F04) | `yolk_2d` / `scs_yolk_2d` compute the true Yolk (Tovey 1992 method, checked against Tovey's exact enumeration). Not yet bound in R/Python (F42, waits for Q23). |
 | **Heart boundary (grid approximation)** | ⏭ Deferred post-`0.2.0` | `heart_boundary_2d` is a grid + convex-hull approximation. The continuous Heart has no known exact algorithm (open research problem). Labelled as approximate in API and docs. Not shown in example scripts. See ROADMAP.md and `where_we_are.md`. |

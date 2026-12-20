@@ -14,21 +14,13 @@
 
 ## ⚠️ Known Issues — Revisit Before Exposing via c_api or Bindings
 
-### Yolk computation is approximate and may be wrong for some configurations
+### Yolk: replaced in F04 (2026-12-19)
 
-**Status:** Flagged 2026-03-05. Do not treat `yolk_2d` results as exact until this is resolved.
-
-Our `yolk_2d` (in `yolk.h`, Phase C2) uses subgradient descent over 720 sampled directions plus the n(n−1)/2 critical directions. This is essentially computing an **LP yolk** (smallest circle intersecting the limiting median lines), not the true yolk. The two concepts are distinct:
-
-- **Stone, R.E. & Tovey, C.A. (1992).** "Limiting median lines do not suffice to determine the yolk." *Social Choice and Welfare*, 9(1), 33–35. — Proves by counter-example that limiting median lines alone do not determine the yolk. The LP yolk can be strictly smaller than the true yolk.
-- **Hu, R. & Bailey, J.P. (2024).** "On the approximability of the yolk in the spatial model of voting." arXiv:2410.10788. — For odd n in ℝ², the LP yolk radius is at least ½ the true yolk radius (tight bound), but the LP yolk centre can be arbitrarily far from the true yolk centre. For even n or dimension ≥ 3 the LP yolk can be arbitrarily small relative to the true yolk.
-
-**Candidate replacement algorithms to investigate:**
-- **Gudmundsson, J. & Wong, S. (2019).** "Computing the yolk in spatial voting games without computing median lines." arXiv:1902.04735. (AAAI 2019.) — Near-linear O(n log⁷ n) time for exact L1/L∞ yolk and (1+ε)-approximation for L2, using Megiddo's parametric search without precomputing limiting median lines. Most promising for us.
-- **Liu, Y. & Tovey, C.A. (2023).** "Polynomial-time algorithm for computing the yolk in fixed dimension." (Poster/preprint.) — Exact polynomial-time algorithm for fixed dimension, improving Tovey (1992)'s O(n⁴) bound; possible counter-example in 3D being investigated.
-- **Tovey, C.A. (1992).** "A polynomial-time algorithm for computing the yolk in fixed dimension." *Mathematical Programming*, 57(1), 259–277. — Original polynomial exact algorithm (O(n⁴) in 2D); proven correct but slow.
-
-**Action (deferred post-`0.2.0`):** `SCS_Yolk2d` is already labelled as an LP-yolk approximation in `scs_api.h`. `layer_yolk` has been removed from example scripts. Replacing with an exact algorithm (Gudmundsson & Wong 2019 is the top candidate) is tracked in ROADMAP.md and `milestone_gates.md § Deferred known issues`.
+`yolk_2d` / `scs_yolk_2d` now compute the true Yolk (smallest circle meeting every median
+line) with a checked method based on Tovey (1992), for simple majority and any number of
+voters; see `docs/architecture/geometry_design.md` § 9. The old solver returned the voter
+mean for almost every input. The Yolk is still not in R or Python: binding it (and bringing
+back `layer_yolk`) is fix package F42 and waits for owner question Q23.
 
 ### Heart boundary is an approximation; theoretical status is open
 
