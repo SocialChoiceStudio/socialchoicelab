@@ -208,7 +208,7 @@ TEST(SeatAllocation, HareTieWithEqualVotesGoesToTheFirstListed) {
 // Every allocation for three competitors with 0 to 40 votes each and 1 to 12
 // seats, checked against the definition.
 TEST(SeatAllocation, HareMatchesTheDefinitionOnEverySmallCase) {
-  long long cases = 0;
+  std::int64_t cases = 0;
   for (int a = 0; a <= 40; ++a) {
     for (int b = 0; b <= 40; ++b) {
       for (int c = 0; c <= 40; ++c) {
@@ -227,7 +227,7 @@ TEST(SeatAllocation, HareMatchesTheDefinitionOnEverySmallCase) {
       }
     }
   }
-  EXPECT_EQ(cases, (41LL * 41 * 41 - 1) * 12);
+  EXPECT_EQ(cases, std::int64_t{(41 * 41 * 41 - 1) * 12});
 }
 
 // Five competitors, where up to four seats are settled by remainders.
