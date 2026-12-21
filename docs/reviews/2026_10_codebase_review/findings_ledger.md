@@ -11,8 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 433, merged 24, decided 13, question 15, wontfix 11, fixed 67.
-- Fix packages finished (updated 2026-12-21): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21), F09 (726514d). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 428, merged 24, decided 13, question 15, wontfix 11, fixed 72.
+- Fix packages finished (updated 2026-12-21): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21), F09 (726514d), F10 (f1ec6a8). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -163,7 +163,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02c-001 | P1 | P1 | fixed |  | F05 |  | confirmed | Hare largest remainder: floating-point remainders decide exact ties against the documented tie order | `stage_02c_aggregation.md:160` | Fixed in 3232d08 (PR #17), 2026-12-20. |
 | S02c-002 | P1 | P1 | open |  | F29 | Q27 | confirmed | `pairwise_ranking` is documented as Copeland but computes a different score than the library's Copeland | `stage_02c_aggregation.md:185` |  |
 | S02c-003 | P1 | P2 | open |  | F30 | Q28 | confirmed severity changed | `is_majority_consistent` uses a non-standard definition and states the logical relation backwards | `stage_02c_aggregation.md:216` |  |
-| S02c-004 | P1 | P1 | open |  | F10 |  | confirmed | Condorcet and majority predicates accept out-of-range indices and return `true`; Python passes them through, R rejects them | `stage_02c_aggregation.md:250` |  |
+| S02c-004 | P1 | P1 | fixed |  | F10 |  | confirmed | Condorcet and majority predicates accept out-of-range indices and return `true`; Python passes them through, R rejects them | `stage_02c_aggregation.md:250` | Fixed in f1ec6a8, 2026-12-21. R and Python check the index before calling the library, with the same sentence in each language's numbering; `is_pareto_efficient` uses the same sentence. |
 | S02c-005 | P2 | P2 | open |  | F18 |  |  | `scoring_rule_*` is not anonymous: voter order changes the winner set for ordinary weights | `stage_02c_aggregation.md:274` |  |
 | S02c-006 | P2 | P2 | open |  | F18 |  |  | `rank_by_scores` loops forever on a NaN score | `stage_02c_aggregation.md:297` |  |
 | S02c-007 | P2 | P2 | open |  | F18 |  |  | Profiles with zero alternatives are accepted; downstream functions break their contracts or give internal errors | `stage_02c_aggregation.md:313` |  |
@@ -208,7 +208,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S03a-015 | P3 | P3 | open |  | F50 |  |  | Header still states exact emptiness for `scs_winset_is_empty` | `stage_03a_helpers_geometry.md:207` |  |
 | S03b-001 | P0 | P0 | fixed |  | F01 |  | confirmed | Unregistered stream name throws through the C boundary and aborts the process | `stage_03b_geometry_aggregation.md:50` | Fixed in 9e9f164 (PR #9), 2026-12-19. |
 | S03b-002 | P1 | P1 | open |  | F12 |  | confirmed | Array lengths are computed by multiplication before the counts are range-checked | `stage_03b_geometry_aggregation.md:58` |  |
-| S03b-003 | P1 | P1 | open |  | F10 |  | confirmed | Duplicate alternatives are reported as the same index | `stage_03b_geometry_aggregation.md:69` |  |
+| S03b-003 | P1 | P1 | fixed |  | F10 |  | confirmed | Duplicate alternatives are reported as the same index | `stage_03b_geometry_aggregation.md:69` | Fixed in f1ec6a8, 2026-12-21. Each alternative keeps its own index (duplicates are accepted, not refused). `scs_heart_2d` still looks points up by coordinates; the Heart is removed in F40. |
 | S03b-004 | P1 | P1 | fixed |  | F04 |  | confirmed | Yolk returns NaN with SCS_OK at large coordinates; `scs_core_2d` then rejects valid input with a misleading error | `stage_03b_geometry_aggregation.md:76` | Same step rule as S02b-002 gives NaN; separate symptom in core_2d, fixed together. Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S03b-005 | P1 | P1 | open |  | F46 |  | confirmed | Alternative coordinates drawn in compiler-dependent order | `stage_03b_geometry_aggregation.md:92` |  |
 | S03b-006 | P1 | P1 | merged | S02c-004 | F10 |  | confirmed | Condorcet and majority predicates accept out-of-range indices (S02c-004 passes through the C API) | `stage_03b_geometry_aggregation.md:99` | C API passes the core predicate through unchanged. |
@@ -306,7 +306,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04d-003 | P1 | P2 | open |  | F30 | Q28 | confirmed severity changed | Four tests encode `is_majority_consistent` as "is the Condorcet winner" (S02c-003); Q28 is open | `stage_04d_aggregation_competition_tests.md:98` |  |
 | S04d-004 | P1 | P1 | fixed |  | F05 |  | confirmed | Hare tests use binary-exact quotients, so S02c-001 is invisible | `stage_04d_aggregation_competition_tests.md:109` | Fixed in 3232d08 (PR #17), 2026-12-20. |
 | S04d-005 | P1 | P2 | open |  | F29 | Q27 | confirmed severity changed | `pairwise_ranking` is tested only on a profile where it agrees with Copeland (S02c-002) | `stage_04d_aggregation_competition_tests.md:116` |  |
-| S04d-006 | P1 | P1 | open |  | F10 |  | confirmed | No test of out-of-range indices for the Condorcet and majority predicates (S02c-004) | `stage_04d_aggregation_competition_tests.md:123` |  |
+| S04d-006 | P1 | P1 | fixed |  | F10 |  | confirmed | No test of out-of-range indices for the Condorcet and majority predicates (S02c-004) | `stage_04d_aggregation_competition_tests.md:123` | Fixed in f1ec6a8, 2026-12-21. |
 | S04d-007 | P1 | P2 | decided |  | F46 |  | decided | Seeded tests cannot detect draw-order or portability changes (SCP-004, S02d-005, Q4) | `stage_04d_aggregation_competition_tests.md:130` | Stage 10: Q4 Implies lists profile_generators and golden-value tests. |
 | S04d-008 | P1 | P1 | fixed |  | F07 |  | confirmed | No test for an Aggregator with no supporters (S02d-001) | `stage_04d_aggregation_competition_tests.md:137` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S04d-009 | P1 | P1 | open |  | F31 | Q32 | confirmed | Share-delta step test locks in the zero first step and nothing checks that anyone ever moves (S02d-002) | `stage_04d_aggregation_competition_tests.md:144` |  |
@@ -350,8 +350,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04e-021 | P3 | P3 | open |  | F81 |  |  | Duplicated tests and helpers, scattered groups, message checks too weak | `stage_04e_c_api_tests_i.md:164` |  |
 | S04f-001 | P1 | P1 | fixed |  | F04 |  | confirmed | Yolk tests cannot detect that the solver returns the centroid (S02b-002, P0) | `stage_04f_c_api_tests_ii.md:42` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S04f-002 | P1 | P2 | fixed |  | F01 |  | confirmed severity changed | No test for the unregistered-stream abort (S03b-001, P0); no random tie-break success path anywhere in the range | `stage_04f_c_api_tests_ii.md:58` | Fixed in 9e9f164 (PR #9), 2026-12-19. |
-| S04f-003 | P1 | P2 | open |  | F10 |  | confirmed severity changed | No test for duplicate alternatives in the uncovered set (S03b-003) | `stage_04f_c_api_tests_ii.md:65` |  |
-| S04f-004 | P1 | P2 | open |  | F10 |  | confirmed severity changed | No test for out-of-range indices in the Condorcet predicates (S03b-006, S02c-004); the pair of tests cannot tell the two predicates apart | `stage_04f_c_api_tests_ii.md:72` |  |
+| S04f-003 | P1 | P2 | fixed |  | F10 |  | confirmed severity changed | No test for duplicate alternatives in the uncovered set (S03b-003) | `stage_04f_c_api_tests_ii.md:65` | Fixed in f1ec6a8, 2026-12-21. |
+| S04f-004 | P1 | P2 | fixed |  | F10 |  | confirmed severity changed | No test for out-of-range indices in the Condorcet predicates (S03b-006, S02c-004); the pair of tests cannot tell the two predicates apart | `stage_04f_c_api_tests_ii.md:72` | Fixed in f1ec6a8, 2026-12-21. The Felsenthal counter-example waits for Q28 and goes in F30. |
 | S04f-005 | P1 | P2 | open |  | F12 |  | confirmed severity changed | No test of zero, negative or overflowing counts (S03b-002, S03b-009) | `stage_04f_c_api_tests_ii.md:79` |  |
 | S04f-006 | P1 | P2 | fixed |  | F04 |  | confirmed severity changed | No Yolk test at realistic coordinate scales (S03b-004) | `stage_04f_c_api_tests_ii.md:91` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S04f-007 | P1 | P2 | decided |  | F46 |  | confirmed severity changed | Seeded tests assert no values, so they cannot catch a change in draw order or algorithm (S03b-005, SCP-004, Q4) | `stage_04f_c_api_tests_ii.md:98` | Q4 Implies golden-value test; same reasoning Stage 10 gave for S04d-007. |

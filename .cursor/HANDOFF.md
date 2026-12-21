@@ -1,7 +1,7 @@
 # Handoff
 
 **Date:** 2026-12-21
-**State:** `main` on GitHub holds F01 to F09 and the removal of threshold loss (383d362). F09 is 726514d, with a style fix in d203b72.
+**State:** `main` on GitHub holds F01 to F10 and the removal of threshold loss (383d362). F09 is 726514d, with a style fix in d203b72. F10 is f1ec6a8.
 
 ## What is going on
 
@@ -25,12 +25,15 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 | F07 | Competition engine: the Aggregator moves to its supporters' average in one move, as published (Q64), and stays put with no supporters; the Reflect boundary no longer hangs; no false cycles; a run where nobody moves reports "converged"; bad step, stopping and seat values are rejected at the start; stored rounds keep per-competitor results only | #18 |
 | F08 | Voronoi regions: every site gets its region when a dividing line passes exactly through a corner of the box or of an earlier cut; tests check exact corners and that the regions add up to the box | none (f803d66, straight to `main`) |
 | F09 | Indifference curves are built from the distance to the reference point, so Gaussian curves work for any status quo in 1D and 2D; `level_set_1d` gives an error for bad settings and is empty only for an unreachable level; Gaussian loss is accurate near distance 0; loss settings are one value in the C++ core | none (726514d, straight to `main`) |
+| F10 | `uncovered_set_2d` reports two alternatives at the same point under their own indices (it reported both under the lower index); `is_condorcet_consistent` and `is_majority_consistent` refuse an index that names no alternative, in C++, the C API, R and Python; R and Python use one sentence for that error, and `is_pareto_efficient` uses it too | none (f1ec6a8, straight to `main`) |
 
 ## Next
 
 **Owner decisions on 2026-12-21 (Q19, Q21), carried out the same day in 383d362:** threshold loss is removed from the C++ core, C API, R and Python, because no voting source for it was found. Asking for loss type "threshold" in R or Python is an error that lists linear, quadratic and gaussian. The ε rule is on the roadmap (`docs/status/ROADMAP.md`) as a future feature and is not part of this review. The Gaussian formula has a source: Poole and Rosenthal (1985), equation (2); the code matches it and the comments now say so. A direct C caller that passes the old loss number 3 gets quadratic loss with no error until F13 makes unknown loss numbers an error; R and Python reject the name first.
 
-**F10: duplicate alternatives and out-of-range indices.** Rated S with low risk and no owner decision needed, so it is a small package. Look at F11 to F13 when proposing: consecutive small packages in the same part of the code can share one proposal.
+**F11: level-set-to-polygon checks the level set it is given.** Rated S with low risk. Its plan holds one either/or (a polygon level set "reports its real centre or documents (0, 0)"), so the proposal has to recommend one and say why. F12 and F13 are rated M and are each proposed alone.
+
+**Left by F10, on purpose:** `scs_heart_2d` still finds indices by looking points up by coordinates, so it repeats an index for two alternatives at the same point; the Heart is removed in F40. The meaning of `is_majority_consistent` waits for Q28 (F30); the F10 tests on a cycle profile record today's meaning and are rewritten there if the meaning changes.
 
 **Start of the next session:** start it in the main folder `socialchoicelab/`. Check that the folder matches GitHub and read the GitHub checks for the last upload.
 
@@ -41,6 +44,7 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 **Published definitions are followed (owner, 2026-12-20).** "Laver & Sergenti is the reference, not the target" is about their NetLogo or R code as an implementation, which the project does not have to copy. It is not about the definitions of algorithms or other logic. Where a fix touches a rule the cited literature defines, read the sources in `references/` first and propose the published rule; a departure is the owner's decision. Recorded under Q64 in `owner_questions.md`.
 
 **Flags for the website:**
+- From F10: none. The website and the Shiny app do not call `uncovered_set_2d`, `is_condorcet_consistent`, `is_majority_consistent` or `is_pareto_efficient`.
 - From F09: none. The website and the Shiny app do not call the level set or curve functions directly and never set a loss type. Indifference curves drawn by the plot functions are unchanged for linear and quadratic loss.
 - From the removal of threshold loss (2026-12-21): none. The website and the Shiny app never set a loss type.
 - From F08: none. The website does not use Voronoi regions.
