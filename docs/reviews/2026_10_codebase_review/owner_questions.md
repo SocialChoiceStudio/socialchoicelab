@@ -1224,7 +1224,8 @@ Notes toward an answer (agent's reading, not a decision):
 - It can apply only where two options are compared (winset, pairwise majority, a voter
   choosing between a current party and another). It does not give a ranking, so it has
   no direct meaning for Borda-style rankings or for a single indifference curve.
-- **Not done:** none of these papers has an entry in `REFERENCE_INDEX.md` yet.
+- **Indexed (2026-12-21):** the nine papers in `references/social_choice/loss_functions/`
+  have entries in `REFERENCE_INDEX.md`, under "Loss Functions and Voter Thresholds".
 
 ### Q22. Yolk with an even number of voters, or a supermajority
 For an even number of voters there are two "median lines" per direction, with a band
