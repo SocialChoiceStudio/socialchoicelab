@@ -86,27 +86,13 @@ _DECLARATIONS = """
     typedef int32_t SCS_TieBreak;
 
     /* ---------------------------------------------------------------------------
-     * Enums
+     * Option values: 32-bit whole numbers, as in scs_api.h (not C enums)
      * ------------------------------------------------------------------------- */
-    typedef enum {
-        SCS_LOSS_LINEAR    = 0,
-        SCS_LOSS_QUADRATIC = 1,
-        SCS_LOSS_GAUSSIAN  = 2
-    } SCS_LossType;
+    typedef int32_t SCS_LossType;
 
-    typedef enum {
-        SCS_DIST_EUCLIDEAN = 0,
-        SCS_DIST_MANHATTAN = 1,
-        SCS_DIST_CHEBYSHEV = 2,
-        SCS_DIST_MINKOWSKI = 3
-    } SCS_DistanceType;
+    typedef int32_t SCS_DistanceType;
 
-    typedef enum {
-        SCS_LEVEL_SET_CIRCLE       = 0,
-        SCS_LEVEL_SET_ELLIPSE      = 1,
-        SCS_LEVEL_SET_SUPERELLIPSE = 2,
-        SCS_LEVEL_SET_POLYGON      = 3
-    } SCS_LevelSetType;
+    typedef int32_t SCS_LevelSetType;
 
     /* ---------------------------------------------------------------------------
      * POD structs
@@ -151,41 +137,17 @@ _DECLARATIONS = """
     typedef struct SCS_CompetitionTraceImpl SCS_CompetitionTrace;
     typedef struct SCS_CompetitionExperimentImpl SCS_CompetitionExperiment;
 
-    typedef enum {
-        SCS_COMPETITION_STRATEGY_STICKER = 0,
-        SCS_COMPETITION_STRATEGY_HUNTER = 1,
-        SCS_COMPETITION_STRATEGY_AGGREGATOR = 2,
-        SCS_COMPETITION_STRATEGY_PREDATOR = 3
-    } SCS_CompetitionStrategyKind;
+    typedef int32_t SCS_CompetitionStrategyKind;
 
-    typedef enum {
-        SCS_COMPETITION_SEAT_RULE_PLURALITY_TOP_K = 0,
-        SCS_COMPETITION_SEAT_RULE_HARE_LARGEST_REMAINDER = 1
-    } SCS_CompetitionSeatRule;
+    typedef int32_t SCS_CompetitionSeatRule;
 
-    typedef enum {
-        SCS_COMPETITION_STEP_FIXED = 0,
-        SCS_COMPETITION_STEP_RANDOM_UNIFORM = 1,
-        SCS_COMPETITION_STEP_SHARE_DELTA_PROPORTIONAL = 2
-    } SCS_CompetitionStepPolicyKind;
+    typedef int32_t SCS_CompetitionStepPolicyKind;
 
-    typedef enum {
-        SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX = 0,
-        SCS_COMPETITION_BOUNDARY_STAY_PUT = 1,
-        SCS_COMPETITION_BOUNDARY_REFLECT = 2
-    } SCS_CompetitionBoundaryPolicy;
+    typedef int32_t SCS_CompetitionBoundaryPolicy;
 
-    typedef enum {
-        SCS_COMPETITION_OBJECTIVE_VOTE_SHARE = 0,
-        SCS_COMPETITION_OBJECTIVE_SEAT_SHARE = 1
-    } SCS_CompetitionObjectiveKind;
+    typedef int32_t SCS_CompetitionObjectiveKind;
 
-    typedef enum {
-        SCS_COMPETITION_TERM_MAX_ROUNDS = 0,
-        SCS_COMPETITION_TERM_CONVERGED = 1,
-        SCS_COMPETITION_TERM_CYCLE_DETECTED = 2,
-        SCS_COMPETITION_TERM_NO_IMPROVEMENT_WINDOW = 3
-    } SCS_CompetitionTerminationReason;
+    typedef int32_t SCS_CompetitionTerminationReason;
 
     typedef struct {
         SCS_CompetitionStepPolicyKind kind;
@@ -551,10 +513,7 @@ _DECLARATIONS = """
     /* ---------------------------------------------------------------------------
      * Voter sampling
      * ------------------------------------------------------------------------- */
-    typedef enum {
-        SCS_VOTER_SAMPLER_UNIFORM  = 0,
-        SCS_VOTER_SAMPLER_GAUSSIAN = 1
-    } SCS_VoterSamplerKind;
+    typedef int32_t SCS_VoterSamplerKind;
 
     typedef struct {
         SCS_VoterSamplerKind kind;

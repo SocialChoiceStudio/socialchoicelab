@@ -141,6 +141,42 @@ bool validate_finite_doubles(const double* p, int count, const char* context,
   return true;
 }
 
+// --- Option values (review findings S03a-002, S03b-008, S03c-003, S03h-002)
+//
+// An option arrives as an int32_t. A value that names no option is an error
+// that says which setting, which value and which values are allowed; it is
+// never replaced by a default.
+std::string unknown_option_message(const char* fn, const std::string& setting,
+                                   std::int64_t value, const char* allowed) {
+  return std::string(fn) + ": " + setting + " is " + std::to_string(value) +
+         ", but it must be " + allowed + ".";
+}
+
+// The allowed values of each option, as an error message lists them.
+struct OptionValues {
+  static constexpr const char* kLossTypeValues =
+      "0 (linear), 1 (quadratic) or 2 (gaussian)";
+  static constexpr const char* kDistanceTypeValues =
+      "0 (euclidean), 1 (manhattan), 2 (chebyshev) or 3 (minkowski)";
+  static constexpr const char* kLevelSetTypeValues =
+      "0 (circle), 1 (ellipse), 2 (superellipse) or 3 (polygon)";
+  static constexpr const char* kStrategyKindValues =
+      "0 (sticker), 1 (hunter), 2 (aggregator), 3 (predator) or 4 "
+      "(hunter_sticker)";
+  static constexpr const char* kSeatRuleValues =
+      "0 (plurality_top_k) or 1 (hare_largest_remainder)";
+  static constexpr const char* kStepKindValues =
+      "0 (fixed), 1 (random_uniform) or 2 (share_delta_proportional)";
+  static constexpr const char* kBoundaryPolicyValues =
+      "0 (project_to_box), 1 (stay_put) or 2 (reflect)";
+  static constexpr const char* kObjectiveKindValues =
+      "0 (vote_share) or 1 (seat_share)";
+  static constexpr const char* kVoterSamplerKindValues =
+      "0 (uniform) or 1 (gaussian)";
+  static constexpr const char* kTieBreakValues =
+      "0 (random) or 1 (smallest_index)";
+};
+
 // --- Count checks (review findings SCP-003, S03a-004, S03a-005, S03a-009,
 // S03b-002, S03b-009, S03c-004) ---
 //
@@ -300,7 +336,7 @@ int copy_int_vector(const std::vector<int>& values, int* out, int out_len,
 // Convert a C SCS_DistanceConfig to the C++ geometry::DistConfig.
 // Validates that dist_cfg is non-null and has exactly 2 weights.
 // Returns false and sets err_buf on failure.
-bool to_dist_config(const SCS_DistanceConfig* dist_cfg,
+bool to_dist_config(const char* fn, const SCS_DistanceConfig* dist_cfg,
                     socialchoicelab::geometry::DistConfig& out, char* err_buf,
                     int err_buf_len) {
   using DT = socialchoicelab::preference::distance::DistanceType;
@@ -337,7 +373,11 @@ bool to_dist_config(const SCS_DistanceConfig* dist_cfg,
       out.type = DT::MINKOWSKI;
       break;
     default:
-      set_error(err_buf, err_buf_len, "unknown SCS_DistanceType value");
+      set_error(err_buf, err_buf_len,
+                unknown_option_message(fn, "dist_cfg->distance_type",
+                                       dist_cfg->distance_type,
+                                       OptionValues::kDistanceTypeValues)
+                    .c_str());
       return false;
   }
   out.order_p = dist_cfg->order_p;
@@ -364,7 +404,7 @@ bool check_shape_weights(const socialchoicelab::geometry::DistConfig& cfg,
 
 // Map C loss type to C++ enum.
 socialchoicelab::preference::loss::LossFunctionType to_cpp_loss(
-    SCS_LossType t) {
+    const char* fn, SCS_LossType t) {
   using LT = socialchoicelab::preference::loss::LossFunctionType;
   switch (t) {
     case SCS_LOSS_LINEAR:
@@ -374,20 +414,21 @@ socialchoicelab::preference::loss::LossFunctionType to_cpp_loss(
     case SCS_LOSS_GAUSSIAN:
       return LT::GAUSSIAN;
     default:
-      return LT::QUADRATIC;
+      throw std::invalid_argument(unknown_option_message(
+          fn, "loss_cfg->loss_type", t, OptionValues::kLossTypeValues));
   }
 }
 
 // Build C++ LossConfig from C POD struct.
 socialchoicelab::preference::indifference::LossConfig to_cpp_loss_config(
-    const SCS_LossConfig& cfg) {
-  return {to_cpp_loss(cfg.loss_type), cfg.sensitivity, cfg.max_loss,
+    const char* fn, const SCS_LossConfig& cfg) {
+  return {to_cpp_loss(fn, cfg.loss_type), cfg.sensitivity, cfg.max_loss,
           cfg.steepness};
 }
 
 // Map C distance type to C++ enum.
 socialchoicelab::preference::distance::DistanceType to_cpp_dist(
-    SCS_DistanceType t) {
+    const char* fn, SCS_DistanceType t) {
   using DT = socialchoicelab::preference::distance::DistanceType;
   switch (t) {
     case SCS_DIST_EUCLIDEAN:
@@ -399,16 +440,17 @@ socialchoicelab::preference::distance::DistanceType to_cpp_dist(
     case SCS_DIST_MINKOWSKI:
       return DT::MINKOWSKI;
     default:
-      return DT::EUCLIDEAN;
+      throw std::invalid_argument(unknown_option_message(
+          fn, "dist_cfg->distance_type", t, OptionValues::kDistanceTypeValues));
   }
 }
 
 // Build C++ DistanceConfig from C POD struct + array pointer.
 socialchoicelab::preference::indifference::DistanceConfig to_cpp_dist_config(
-    const SCS_DistanceConfig& cfg) {
+    const char* fn, const SCS_DistanceConfig& cfg) {
   std::vector<double> weights(cfg.salience_weights,
                               cfg.salience_weights + cfg.n_weights);
-  return {to_cpp_dist(cfg.distance_type), cfg.order_p, std::move(weights)};
+  return {to_cpp_dist(fn, cfg.distance_type), cfg.order_p, std::move(weights)};
 }
 
 // Build a vector<Point2d> from a flat C array.  Assumes n >= 1 and
@@ -421,7 +463,8 @@ std::vector<socialchoicelab::core::types::Point2d> build_voters(
   return v;
 }
 
-bool to_competition_dist_config(const SCS_DistanceConfig* dist_cfg, int n_dims,
+bool to_competition_dist_config(const char* fn,
+                                const SCS_DistanceConfig* dist_cfg, int n_dims,
                                 socialchoicelab::geometry::DistConfig& out,
                                 char* err_buf, int err_buf_len) {
   using DT = socialchoicelab::preference::distance::DistanceType;
@@ -458,7 +501,11 @@ bool to_competition_dist_config(const SCS_DistanceConfig* dist_cfg, int n_dims,
       out.type = DT::MINKOWSKI;
       break;
     default:
-      set_error(err_buf, err_buf_len, "unknown SCS_DistanceType value");
+      set_error(err_buf, err_buf_len,
+                unknown_option_message(fn, "dist_cfg->distance_type",
+                                       dist_cfg->distance_type,
+                                       OptionValues::kDistanceTypeValues)
+                    .c_str());
       return false;
   }
   out.order_p = dist_cfg->order_p;
@@ -480,7 +527,7 @@ std::vector<socialchoicelab::core::types::PointNd> build_points_nd(
 }
 
 socialchoicelab::competition::CompetitorStrategyKind to_cpp_comp_strategy(
-    int kind) {
+    const char* fn, int index, int kind) {
   using K = socialchoicelab::competition::CompetitorStrategyKind;
   switch (kind) {
     case SCS_COMPETITION_STRATEGY_STICKER:
@@ -494,12 +541,14 @@ socialchoicelab::competition::CompetitorStrategyKind to_cpp_comp_strategy(
     case SCS_COMPETITION_STRATEGY_HUNTER_STICKER:
       return K::kHunterSticker;
     default:
-      throw std::invalid_argument("unknown SCS_CompetitionStrategyKind value");
+      throw std::invalid_argument(unknown_option_message(
+          fn, "strategy_kinds[" + std::to_string(index) + "]", kind,
+          OptionValues::kStrategyKindValues));
   }
 }
 
 socialchoicelab::competition::SeatRuleKind to_cpp_seat_rule(
-    SCS_CompetitionSeatRule rule) {
+    const char* fn, SCS_CompetitionSeatRule rule) {
   using R = socialchoicelab::competition::SeatRuleKind;
   switch (rule) {
     case SCS_COMPETITION_SEAT_RULE_PLURALITY_TOP_K:
@@ -507,12 +556,13 @@ socialchoicelab::competition::SeatRuleKind to_cpp_seat_rule(
     case SCS_COMPETITION_SEAT_RULE_HARE_LARGEST_REMAINDER:
       return R::kHareLargestRemainder;
     default:
-      return R::kPluralityTopK;
+      throw std::invalid_argument(unknown_option_message(
+          fn, "engine_cfg->seat_rule", rule, OptionValues::kSeatRuleValues));
   }
 }
 
 socialchoicelab::competition::StepPolicyConfig to_cpp_step_config(
-    const SCS_CompetitionStepConfig& cfg) {
+    const char* fn, const SCS_CompetitionStepConfig& cfg) {
   using K = socialchoicelab::competition::StepPolicyKind;
   socialchoicelab::competition::StepPolicyConfig out;
   switch (cfg.kind) {
@@ -527,7 +577,8 @@ socialchoicelab::competition::StepPolicyConfig to_cpp_step_config(
       break;
     default:
       throw std::invalid_argument(
-          "unknown SCS_CompetitionStepPolicyKind value");
+          unknown_option_message(fn, "engine_cfg->step_config.kind", cfg.kind,
+                                 OptionValues::kStepKindValues));
   }
   out.fixed_step_size = cfg.fixed_step_size;
   out.min_step_size = cfg.min_step_size;
@@ -538,7 +589,7 @@ socialchoicelab::competition::StepPolicyConfig to_cpp_step_config(
 }
 
 socialchoicelab::competition::BoundaryPolicyKind to_cpp_boundary_policy(
-    SCS_CompetitionBoundaryPolicy policy) {
+    const char* fn, SCS_CompetitionBoundaryPolicy policy) {
   using B = socialchoicelab::competition::BoundaryPolicyKind;
   switch (policy) {
     case SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX:
@@ -548,12 +599,14 @@ socialchoicelab::competition::BoundaryPolicyKind to_cpp_boundary_policy(
     case SCS_COMPETITION_BOUNDARY_REFLECT:
       return B::kReflect;
     default:
-      return B::kProjectToBox;
+      throw std::invalid_argument(
+          unknown_option_message(fn, "engine_cfg->boundary_policy", policy,
+                                 OptionValues::kBoundaryPolicyValues));
   }
 }
 
 socialchoicelab::competition::CompetitionObjectiveKind to_cpp_objective_kind(
-    SCS_CompetitionObjectiveKind kind) {
+    const char* fn, SCS_CompetitionObjectiveKind kind) {
   using O = socialchoicelab::competition::CompetitionObjectiveKind;
   switch (kind) {
     case SCS_COMPETITION_OBJECTIVE_VOTE_SHARE:
@@ -561,7 +614,9 @@ socialchoicelab::competition::CompetitionObjectiveKind to_cpp_objective_kind(
     case SCS_COMPETITION_OBJECTIVE_SEAT_SHARE:
       return O::kSeatShare;
     default:
-      return O::kVoteShare;
+      throw std::invalid_argument(
+          unknown_option_message(fn, "engine_cfg->objective_kind", kind,
+                                 OptionValues::kObjectiveKindValues));
   }
 }
 
@@ -617,37 +672,38 @@ socialchoicelab::competition::TerminationConfig to_cpp_termination_config(
 }
 
 bool to_cpp_competition_engine_config(
-    const SCS_CompetitionEngineConfig* cfg, const SCS_DistanceConfig* dist_cfg,
-    int n_dims, socialchoicelab::competition::CompetitionEngineConfig& out,
-    char* err_buf, int err_buf_len) {
+    const char* fn, const SCS_CompetitionEngineConfig* cfg,
+    const SCS_DistanceConfig* dist_cfg, int n_dims,
+    socialchoicelab::competition::CompetitionEngineConfig& out, char* err_buf,
+    int err_buf_len) {
   if (!cfg) {
     set_error(err_buf, err_buf_len, "engine_cfg must not be null");
     return false;
   }
   out.election_feedback.seat_count = cfg->seat_count;
-  out.election_feedback.seat_rule = to_cpp_seat_rule(cfg->seat_rule);
-  if (!to_competition_dist_config(dist_cfg, n_dims,
+  out.election_feedback.seat_rule = to_cpp_seat_rule(fn, cfg->seat_rule);
+  if (!to_competition_dist_config(fn, dist_cfg, n_dims,
                                   out.election_feedback.distance_config,
                                   err_buf, err_buf_len)) {
     return false;
   }
-  out.step_policy = to_cpp_step_config(cfg->step_config);
-  out.boundary_policy = to_cpp_boundary_policy(cfg->boundary_policy);
-  out.objective_kind = to_cpp_objective_kind(cfg->objective_kind);
+  out.step_policy = to_cpp_step_config(fn, cfg->step_config);
+  out.boundary_policy = to_cpp_boundary_policy(fn, cfg->boundary_policy);
+  out.objective_kind = to_cpp_objective_kind(fn, cfg->objective_kind);
   out.max_rounds = cfg->max_rounds;
   out.termination = to_cpp_termination_config(cfg->termination);
   return true;
 }
 
 std::vector<socialchoicelab::competition::CompetitorState> build_competitors(
-    const double* positions, const double* headings, const int* strategy_kinds,
-    int n_competitors, int n_dims) {
+    const char* fn, const double* positions, const double* headings,
+    const int* strategy_kinds, int n_competitors, int n_dims) {
   std::vector<socialchoicelab::competition::CompetitorState> competitors;
   competitors.reserve(static_cast<std::size_t>(n_competitors));
   for (int i = 0; i < n_competitors; ++i) {
     socialchoicelab::competition::CompetitorState competitor;
     competitor.id = i;
-    competitor.strategy_kind = to_cpp_comp_strategy(strategy_kinds[i]);
+    competitor.strategy_kind = to_cpp_comp_strategy(fn, i, strategy_kinds[i]);
     competitor.position = socialchoicelab::core::types::PointNd(n_dims);
     competitor.heading = socialchoicelab::core::types::PointNd(n_dims);
     for (int d = 0; d < n_dims; ++d) {
@@ -782,7 +838,11 @@ extern "C" int scs_calculate_distance(const double* ideal_point,
         break;
       default:
         set_error(err_buf, err_buf_len,
-                  "scs_calculate_distance: unknown distance type");
+                  unknown_option_message("scs_calculate_distance",
+                                         "dist_cfg->distance_type",
+                                         dist_cfg->distance_type,
+                                         OptionValues::kDistanceTypeValues)
+                      .c_str());
         return SCS_ERROR_INVALID_ARGUMENT;
     }
     return SCS_OK;
@@ -816,7 +876,8 @@ extern "C" int scs_distance_to_utility(double distance,
   }
   try {
     using socialchoicelab::preference::loss::distance_to_utility;
-    *out = distance_to_utility(distance, to_cpp_loss_config(*loss_cfg));
+    *out = distance_to_utility(
+        distance, to_cpp_loss_config("scs_distance_to_utility", *loss_cfg));
     return SCS_OK;
   } catch (const std::invalid_argument& e) {
     set_error(err_buf, err_buf_len, e.what());
@@ -843,8 +904,9 @@ extern "C" int scs_normalize_utility(double utility, double max_distance,
   }
   try {
     using socialchoicelab::preference::loss::normalize_utility;
-    *out =
-        normalize_utility(utility, max_distance, to_cpp_loss_config(*loss_cfg));
+    *out = normalize_utility(
+        utility, max_distance,
+        to_cpp_loss_config("scs_normalize_utility", *loss_cfg));
     return SCS_OK;
   } catch (const std::invalid_argument& e) {
     set_error(err_buf, err_buf_len, e.what());
@@ -879,7 +941,7 @@ extern "C" int scs_level_set_1d(double ideal, double weight,
     using socialchoicelab::preference::indifference::DistanceConfig;
     using socialchoicelab::preference::indifference::level_set_1d;
     using socialchoicelab::preference::indifference::LossConfig;
-    LossConfig lcfg = to_cpp_loss_config(*loss_cfg);
+    LossConfig lcfg = to_cpp_loss_config("scs_level_set_1d", *loss_cfg);
     DistanceConfig dcfg;
     dcfg.distance_type =
         socialchoicelab::preference::distance::DistanceType::EUCLIDEAN;
@@ -936,15 +998,18 @@ extern "C" int scs_ic_interval_1d(double ideal, double reference_x,
       break;
     default:
       set_error(err_buf, err_buf_len,
-                "scs_ic_interval_1d: unknown distance type");
+                unknown_option_message(
+                    "scs_ic_interval_1d", "dist_cfg->distance_type",
+                    dist_cfg->distance_type, OptionValues::kDistanceTypeValues)
+                    .c_str());
       return SCS_ERROR_INVALID_ARGUMENT;
   }
   try {
     using socialchoicelab::preference::indifference::DistanceConfig;
     using socialchoicelab::preference::indifference::ic_interval_1d;
     using socialchoicelab::preference::indifference::LossConfig;
-    LossConfig lcfg = to_cpp_loss_config(*loss_cfg);
-    DistanceConfig dcfg = to_cpp_dist_config(*dist_cfg);
+    LossConfig lcfg = to_cpp_loss_config("scs_ic_interval_1d", *loss_cfg);
+    DistanceConfig dcfg = to_cpp_dist_config("scs_ic_interval_1d", *dist_cfg);
     Eigen::VectorXd ip(1);
     ip(0) = ideal;
     Eigen::VectorXd ref(1);
@@ -1000,8 +1065,8 @@ extern "C" int scs_level_set_2d(double ideal_x, double ideal_y,
     using socialchoicelab::preference::indifference::LossConfig;
     using socialchoicelab::preference::indifference::Polygon2d;
     using socialchoicelab::preference::indifference::Superellipse2d;
-    LossConfig lcfg = to_cpp_loss_config(*loss_cfg);
-    DistanceConfig dcfg = to_cpp_dist_config(*dist_cfg);
+    LossConfig lcfg = to_cpp_loss_config("scs_level_set_2d", *loss_cfg);
+    DistanceConfig dcfg = to_cpp_dist_config("scs_level_set_2d", *dist_cfg);
 
     Eigen::Vector2d ideal(ideal_x, ideal_y);
     LevelSet2d ls = level_set_2d(ideal, utility_level, lcfg, dcfg);
@@ -1119,7 +1184,10 @@ extern "C" int scs_level_set_to_polygon(const SCS_LevelSet2d* level_set,
       }
       default:
         set_error(err_buf, err_buf_len,
-                  "scs_level_set_to_polygon: unknown level set type");
+                  unknown_option_message("scs_level_set_to_polygon",
+                                         "level_set->type", level_set->type,
+                                         OptionValues::kLevelSetTypeValues)
+                      .c_str());
         return SCS_ERROR_INVALID_ARGUMENT;
     }
 
@@ -1214,8 +1282,8 @@ extern "C" int scs_ic_polygon_2d(double ideal_x, double ideal_y, double sq_x,
     using socialchoicelab::preference::indifference::ic_polygon_2d;
     using socialchoicelab::preference::indifference::LossConfig;
     using socialchoicelab::preference::indifference::Polygon2d;
-    LossConfig lcfg = to_cpp_loss_config(*loss_cfg);
-    DistanceConfig dcfg = to_cpp_dist_config(*dist_cfg);
+    LossConfig lcfg = to_cpp_loss_config("scs_ic_polygon_2d", *loss_cfg);
+    DistanceConfig dcfg = to_cpp_dist_config("scs_ic_polygon_2d", *dist_cfg);
     Eigen::Vector2d ideal(ideal_x, ideal_y);
     Eigen::Vector2d sq(sq_x, sq_y);
     Polygon2d poly = ic_polygon_2d(ideal, sq, lcfg, dcfg,
@@ -1320,7 +1388,8 @@ extern "C" int scs_majority_prefers_2d(double point_a_x, double point_a_y,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_majority_prefers_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     using socialchoicelab::core::types::Point2d;
@@ -1383,7 +1452,8 @@ extern "C" int scs_pairwise_matrix_2d(const double* alt_xy, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_pairwise_matrix_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     using socialchoicelab::core::types::Point2d;
@@ -1450,7 +1520,8 @@ extern "C" int scs_weighted_majority_prefers_2d(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_weighted_majority_prefers_2d", dist_cfg, cfg,
+                      err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     using socialchoicelab::core::types::Point2d;
@@ -1520,7 +1591,8 @@ extern "C" SCS_Winset* scs_winset_2d(double status_quo_x, double status_quo_y,
     return nullptr;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) return nullptr;
+  if (!to_dist_config("scs_winset_2d", dist_cfg, cfg, err_buf, err_buf_len))
+    return nullptr;
   if (!check_shape_weights(cfg, "winset_2d", err_buf, err_buf_len))
     return nullptr;
   try {
@@ -1559,7 +1631,9 @@ extern "C" SCS_Winset* scs_weighted_winset_2d(
     return nullptr;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) return nullptr;
+  if (!to_dist_config("scs_weighted_winset_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
+    return nullptr;
   if (!check_shape_weights(cfg, "weighted_winset_2d", err_buf, err_buf_len))
     return nullptr;
   try {
@@ -1605,7 +1679,9 @@ extern "C" SCS_Winset* scs_winset_with_veto_2d(
     return nullptr;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) return nullptr;
+  if (!to_dist_config("scs_winset_with_veto_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
+    return nullptr;
   if (!check_shape_weights(cfg, "winset_with_veto_2d", err_buf, err_buf_len))
     return nullptr;
   try {
@@ -2174,7 +2250,7 @@ extern "C" int scs_yolk_2d(const double* voter_ideals_xy, int n_voters,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) {
+  if (!to_dist_config("scs_yolk_2d", dist_cfg, cfg, err_buf, err_buf_len)) {
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   // The Yolk is a Euclidean concept. Equal positive weights only rescale
@@ -2306,7 +2382,8 @@ extern "C" int scs_copeland_scores_2d(const double* alt_xy, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_copeland_scores_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -2352,7 +2429,8 @@ extern "C" int scs_copeland_winner_2d(const double* alt_xy, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_copeland_winner_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -2404,7 +2482,8 @@ extern "C" int scs_has_condorcet_winner_2d(const double* alt_xy, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_has_condorcet_winner_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -2447,7 +2526,8 @@ extern "C" int scs_condorcet_winner_2d(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_condorcet_winner_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -2489,7 +2569,7 @@ extern "C" int scs_core_2d(const double* voter_ideals_xy, int n_voters,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_core_2d", dist_cfg, cfg, err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   if (!check_shape_weights(cfg, "core_2d", err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2545,7 +2625,8 @@ extern "C" int scs_uncovered_set_2d(const double* alt_xy, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_uncovered_set_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -2619,7 +2700,8 @@ extern "C" int scs_uncovered_set_boundary_2d(const double* voter_ideals_xy,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_uncovered_set_boundary_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   if (!check_shape_weights(cfg, "uncovered_set_boundary_2d", err_buf,
                            err_buf_len))
@@ -2666,7 +2748,8 @@ extern "C" int scs_uncovered_set_boundary_2d_heap(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_uncovered_set_boundary_2d_heap", dist_cfg, cfg,
+                      err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   if (!check_shape_weights(cfg, "uncovered_set_boundary_2d", err_buf,
                            err_buf_len))
@@ -2733,7 +2816,7 @@ extern "C" int scs_heart_2d(const double* alt_xy, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_heart_2d", dist_cfg, cfg, err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -2789,7 +2872,8 @@ extern "C" int scs_heart_boundary_size_2d(const double* voter_ideals_xy,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_heart_boundary_size_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   if (!check_shape_weights(cfg, "heart_boundary_2d", err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2834,7 +2918,8 @@ extern "C" int scs_heart_boundary_2d(const double* voter_ideals_xy,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_heart_boundary_2d", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   if (!check_shape_weights(cfg, "heart_boundary_2d", err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2885,7 +2970,9 @@ extern "C" SCS_Profile* scs_profile_build_spatial(
     return nullptr;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) return nullptr;
+  if (!to_dist_config("scs_profile_build_spatial", dist_cfg, cfg, err_buf,
+                      err_buf_len))
+    return nullptr;
   try {
     auto alts = build_voters(alt_xy, n_alts);
     auto voters = build_voters(voter_ideals_xy, n_voters);
@@ -3038,7 +3125,9 @@ extern "C" SCS_Profile* scs_profile_uniform_spatial(
     return nullptr;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) return nullptr;
+  if (!to_dist_config("scs_profile_uniform_spatial", dist_cfg, cfg, err_buf,
+                      err_buf_len))
+    return nullptr;
   try {
     using socialchoicelab::core::types::Point2d;
     auto& prng = mgr->mgr.get_stream(stream_name);
@@ -3107,7 +3196,9 @@ extern "C" SCS_Profile* scs_profile_gaussian_spatial(
     return nullptr;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len)) return nullptr;
+  if (!to_dist_config("scs_profile_gaussian_spatial", dist_cfg, cfg, err_buf,
+                      err_buf_len))
+    return nullptr;
   try {
     using socialchoicelab::core::types::Point2d;
     auto& prng = mgr->mgr.get_stream(stream_name);
@@ -3179,7 +3270,10 @@ extern "C" int scs_draw_voters(int n_voters, int n_dims,
       break;
     default:
       set_error(err_buf, err_buf_len,
-                "scs_draw_voters: unknown SCS_VoterSamplerKind");
+                unknown_option_message("scs_draw_voters", "config->kind",
+                                       config->kind,
+                                       OptionValues::kVoterSamplerKindValues)
+                    .c_str());
       return SCS_ERROR_INVALID_ARGUMENT;
   }
   const socialchoicelab::aggregation::VoterSamplerConfig cpp_cfg{
@@ -3300,13 +3394,23 @@ CppTieBreak to_cpp_tie_break(SCS_TieBreak tb) {
 
 // Resolve a PRNG* for the tie-breaking entry points.
 // Returns SCS_OK, or an error code with err_buf set: SCS_ERROR_INVALID_ARGUMENT
-// if kRandom is requested but mgr/stream_name are null, or if stream_name is
+// if tb names no tie-break rule (review finding S03b-008), if kRandom is
+// requested but mgr/stream_name are null, or if stream_name is
 // not in the manager's registered set. Never throws, so callers may call it
 // outside their try block.
-int resolve_prng(SCS_TieBreak tb, SCS_StreamManager* mgr,
+int resolve_prng(const char* fn, SCS_TieBreak tb, SCS_StreamManager* mgr,
                  const char* stream_name, CppPRNG** out_prng, char* err_buf,
                  int err_buf_len) {
   *out_prng = nullptr;
+  if (tb != SCS_TIEBREAK_RANDOM && tb != SCS_TIEBREAK_SMALLEST_INDEX) {
+    // snprintf does not allocate, so this cannot throw.
+    if (err_buf && err_buf_len > 0) {
+      std::snprintf(err_buf, static_cast<size_t>(err_buf_len),
+                    "%s: tie_break is %d, but it must be %s.", fn,
+                    static_cast<int>(tb), OptionValues::kTieBreakValues);
+    }
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (tb != SCS_TIEBREAK_RANDOM) return SCS_OK;
   if (!mgr || !stream_name) {
     set_error(err_buf, err_buf_len,
@@ -3415,8 +3519,8 @@ extern "C" int scs_plurality_one_winner(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  const int prng_rc =
-      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  const int prng_rc = resolve_prng("scs_plurality_one_winner", tie_break, mgr,
+                                   stream_name, &prng, err_buf, err_buf_len);
   if (prng_rc != SCS_OK) return prng_rc;
   try {
     *out_winner = socialchoicelab::aggregation::plurality_one_winner(
@@ -3488,8 +3592,8 @@ extern "C" int scs_borda_one_winner(const SCS_Profile* p,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  const int prng_rc =
-      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  const int prng_rc = resolve_prng("scs_borda_one_winner", tie_break, mgr,
+                                   stream_name, &prng, err_buf, err_buf_len);
   if (prng_rc != SCS_OK) return prng_rc;
   try {
     *out_winner = socialchoicelab::aggregation::borda_one_winner(
@@ -3521,8 +3625,8 @@ extern "C" int scs_borda_ranking(const SCS_Profile* p, SCS_TieBreak tie_break,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  const int prng_rc =
-      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  const int prng_rc = resolve_prng("scs_borda_ranking", tie_break, mgr,
+                                   stream_name, &prng, err_buf, err_buf_len);
   if (prng_rc != SCS_OK) return prng_rc;
   try {
     auto r = socialchoicelab::aggregation::borda_ranking(
@@ -3598,7 +3702,8 @@ extern "C" int scs_antiplurality_one_winner(
   }
   CppPRNG* prng = nullptr;
   const int prng_rc =
-      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+      resolve_prng("scs_antiplurality_one_winner", tie_break, mgr, stream_name,
+                   &prng, err_buf, err_buf_len);
   if (prng_rc != SCS_OK) return prng_rc;
   try {
     *out_winner = socialchoicelab::aggregation::antiplurality_one_winner(
@@ -3709,7 +3814,8 @@ extern "C" int scs_scoring_rule_one_winner(
   }
   CppPRNG* prng = nullptr;
   const int prng_rc =
-      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+      resolve_prng("scs_scoring_rule_one_winner", tie_break, mgr, stream_name,
+                   &prng, err_buf, err_buf_len);
   if (prng_rc != SCS_OK) return prng_rc;
   try {
     std::vector<double> sv(score_weights, score_weights + n_weights);
@@ -3767,7 +3873,8 @@ extern "C" int scs_approval_scores_spatial(const double* alt_xy, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_approval_scores_spatial", dist_cfg, cfg, err_buf,
+                      err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -3815,7 +3922,8 @@ extern "C" int scs_approval_all_winners_spatial(
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   socialchoicelab::geometry::DistConfig cfg;
-  if (!to_dist_config(dist_cfg, cfg, err_buf, err_buf_len))
+  if (!to_dist_config("scs_approval_all_winners_spatial", dist_cfg, cfg,
+                      err_buf, err_buf_len))
     return SCS_ERROR_INVALID_ARGUMENT;
   try {
     auto alts = build_voters(alt_xy, n_alts);
@@ -4152,8 +4260,8 @@ extern "C" int scs_rank_by_scores(const double* scores, int n_alts,
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   CppPRNG* prng = nullptr;
-  const int prng_rc =
-      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+  const int prng_rc = resolve_prng("scs_rank_by_scores", tie_break, mgr,
+                                   stream_name, &prng, err_buf, err_buf_len);
   if (prng_rc != SCS_OK) return prng_rc;
   try {
     std::vector<double> sv(scores, scores + n_alts);
@@ -4202,7 +4310,8 @@ extern "C" int scs_pairwise_ranking_from_matrix(
   }
   CppPRNG* prng = nullptr;
   const int prng_rc =
-      resolve_prng(tie_break, mgr, stream_name, &prng, err_buf, err_buf_len);
+      resolve_prng("scs_pairwise_ranking_from_matrix", tie_break, mgr,
+                   stream_name, &prng, err_buf, err_buf_len);
   if (prng_rc != SCS_OK) return prng_rc;
   try {
     Eigen::MatrixXi mat(n_alts, n_alts);
@@ -4501,8 +4610,9 @@ extern "C" SCS_CompetitionTrace* scs_competition_run(
   }
   try {
     socialchoicelab::competition::CompetitionEngineConfig cpp_cfg;
-    if (!to_cpp_competition_engine_config(engine_cfg, dist_cfg, n_dims, cpp_cfg,
-                                          err_buf, err_buf_len)) {
+    if (!to_cpp_competition_engine_config("scs_competition_run", engine_cfg,
+                                          dist_cfg, n_dims, cpp_cfg, err_buf,
+                                          err_buf_len)) {
       return nullptr;
     }
     cpp_cfg.bounds.lower =
@@ -4528,9 +4638,9 @@ extern "C" SCS_CompetitionTrace* scs_competition_run(
       cpp_cfg.bounds.upper[d] = max_value + 1.0;
     }
 
-    auto competitors =
-        build_competitors(competitor_positions, competitor_headings,
-                          strategy_kinds, n_competitors, n_dims);
+    auto competitors = build_competitors(
+        "scs_competition_run", competitor_positions, competitor_headings,
+        strategy_kinds, n_competitors, n_dims);
     auto voters = build_points_nd(voter_ideals, n_voters, n_dims);
     auto trace = socialchoicelab::competition::run_fixed_round_competition(
         cpp_cfg, competitors, voters, mgr ? &mgr->mgr : nullptr);
@@ -4821,9 +4931,9 @@ extern "C" SCS_CompetitionExperiment* scs_competition_run_experiment(
   }
   try {
     socialchoicelab::competition::CompetitionEngineConfig cpp_engine_cfg;
-    if (!to_cpp_competition_engine_config(engine_cfg, dist_cfg, n_dims,
-                                          cpp_engine_cfg, err_buf,
-                                          err_buf_len)) {
+    if (!to_cpp_competition_engine_config(
+            "scs_competition_run_experiment", engine_cfg, dist_cfg, n_dims,
+            cpp_engine_cfg, err_buf, err_buf_len)) {
       return nullptr;
     }
     cpp_engine_cfg.bounds.lower =
@@ -4848,9 +4958,9 @@ extern "C" SCS_CompetitionExperiment* scs_competition_run_experiment(
     }
     socialchoicelab::competition::CompetitionExperimentConfig cpp_cfg;
     cpp_cfg.engine_config = cpp_engine_cfg;
-    cpp_cfg.initial_competitors =
-        build_competitors(competitor_positions, competitor_headings,
-                          strategy_kinds, n_competitors, n_dims);
+    cpp_cfg.initial_competitors = build_competitors(
+        "scs_competition_run_experiment", competitor_positions,
+        competitor_headings, strategy_kinds, n_competitors, n_dims);
     cpp_cfg.voter_ideals = build_points_nd(voter_ideals, n_voters, n_dims);
     cpp_cfg.master_seed = master_seed;
     cpp_cfg.num_runs = num_runs;

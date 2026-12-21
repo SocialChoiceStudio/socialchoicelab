@@ -79,6 +79,19 @@ extern "C" {
 #define SCS_ERROR_OUT_OF_MEMORY 4
 
 // ---------------------------------------------------------------------------
+// Option values
+// ---------------------------------------------------------------------------
+//
+// Every option (loss type, distance type, seat rule and so on) is a 32-bit
+// whole number, int32_t, with one named constant per allowed value. They are
+// not C enums: the size of an enum can depend on compiler flags, and a value
+// outside an enum's list is undefined behaviour in C++ before the library can
+// check it. A function that receives a value that names no option returns
+// SCS_ERROR_INVALID_ARGUMENT (or NULL, for a function that returns a handle)
+// with a message that names the setting, the value and the allowed values. No
+// function replaces an unknown value by a default.
+
+// ---------------------------------------------------------------------------
 // Counts
 // ---------------------------------------------------------------------------
 //
@@ -137,11 +150,14 @@ typedef int32_t SCS_PairwiseResult;
 // ---------------------------------------------------------------------------
 
 /** Loss function type discriminant. */
-typedef enum {
-  SCS_LOSS_LINEAR = 0,    /**< u = -α|d| */
-  SCS_LOSS_QUADRATIC = 1, /**< u = -αd²  */
-  SCS_LOSS_GAUSSIAN = 2   /**< u = -α(1 - e^(-βd²)) */
-} SCS_LossType;
+typedef int32_t SCS_LossType;
+
+/** u = -α|d| */
+#define SCS_LOSS_LINEAR ((SCS_LossType)0)
+/** u = -αd² */
+#define SCS_LOSS_QUADRATIC ((SCS_LossType)1)
+/** u = -α(1 - e^(-βd²)) */
+#define SCS_LOSS_GAUSSIAN ((SCS_LossType)2)
 
 /**
  * @brief Loss function configuration.
@@ -165,12 +181,16 @@ typedef struct {
 // ---------------------------------------------------------------------------
 
 /** Distance metric type. */
-typedef enum {
-  SCS_DIST_EUCLIDEAN = 0, /**< L2 norm (p=2) */
-  SCS_DIST_MANHATTAN = 1, /**< L1 norm (p=1) */
-  SCS_DIST_CHEBYSHEV = 2, /**< L∞ norm (p=∞) */
-  SCS_DIST_MINKOWSKI = 3  /**< General Lp norm */
-} SCS_DistanceType;
+typedef int32_t SCS_DistanceType;
+
+/** L2 norm (p=2) */
+#define SCS_DIST_EUCLIDEAN ((SCS_DistanceType)0)
+/** L1 norm (p=1) */
+#define SCS_DIST_MANHATTAN ((SCS_DistanceType)1)
+/** L∞ norm (p=∞) */
+#define SCS_DIST_CHEBYSHEV ((SCS_DistanceType)2)
+/** General Lp norm */
+#define SCS_DIST_MINKOWSKI ((SCS_DistanceType)3)
 
 /**
  * @brief Distance configuration.
@@ -192,12 +212,16 @@ typedef struct {
 // ---------------------------------------------------------------------------
 
 /** Level set shape type for 2D results. */
-typedef enum {
-  SCS_LEVEL_SET_CIRCLE = 0,       /**< Euclidean, equal weights. */
-  SCS_LEVEL_SET_ELLIPSE = 1,      /**< Euclidean, unequal weights. */
-  SCS_LEVEL_SET_SUPERELLIPSE = 2, /**< Minkowski 1 < p < ∞. */
-  SCS_LEVEL_SET_POLYGON = 3       /**< Manhattan or Chebyshev (4 vertices). */
-} SCS_LevelSetType;
+typedef int32_t SCS_LevelSetType;
+
+/** Euclidean, equal weights. */
+#define SCS_LEVEL_SET_CIRCLE ((SCS_LevelSetType)0)
+/** Euclidean, unequal weights. */
+#define SCS_LEVEL_SET_ELLIPSE ((SCS_LevelSetType)1)
+/** Minkowski 1 < p < ∞. */
+#define SCS_LEVEL_SET_SUPERELLIPSE ((SCS_LevelSetType)2)
+/** Manhattan or Chebyshev (4 vertices). */
+#define SCS_LEVEL_SET_POLYGON ((SCS_LevelSetType)3)
 
 /**
  * @brief 2D level-set result.
@@ -1301,35 +1325,38 @@ typedef struct SCS_CompetitionExperimentImpl SCS_CompetitionExperiment;
  * 2008; Laver & Sergenti 2012, ch. 3); the step configuration does not apply
  * to it. An Aggregator with no supporters keeps its position.
  */
-typedef enum {
-  SCS_COMPETITION_STRATEGY_STICKER = 0,
-  SCS_COMPETITION_STRATEGY_HUNTER = 1,
-  SCS_COMPETITION_STRATEGY_AGGREGATOR = 2,
-  SCS_COMPETITION_STRATEGY_PREDATOR = 3,
-  SCS_COMPETITION_STRATEGY_HUNTER_STICKER = 4
-} SCS_CompetitionStrategyKind;
+typedef int32_t SCS_CompetitionStrategyKind;
 
-typedef enum {
-  SCS_COMPETITION_SEAT_RULE_PLURALITY_TOP_K = 0,
-  SCS_COMPETITION_SEAT_RULE_HARE_LARGEST_REMAINDER = 1
-} SCS_CompetitionSeatRule;
+#define SCS_COMPETITION_STRATEGY_STICKER ((SCS_CompetitionStrategyKind)0)
+#define SCS_COMPETITION_STRATEGY_HUNTER ((SCS_CompetitionStrategyKind)1)
+#define SCS_COMPETITION_STRATEGY_AGGREGATOR ((SCS_CompetitionStrategyKind)2)
+#define SCS_COMPETITION_STRATEGY_PREDATOR ((SCS_CompetitionStrategyKind)3)
+#define SCS_COMPETITION_STRATEGY_HUNTER_STICKER ((SCS_CompetitionStrategyKind)4)
 
-typedef enum {
-  SCS_COMPETITION_STEP_FIXED = 0,
-  SCS_COMPETITION_STEP_RANDOM_UNIFORM = 1,
-  SCS_COMPETITION_STEP_SHARE_DELTA_PROPORTIONAL = 2
-} SCS_CompetitionStepPolicyKind;
+typedef int32_t SCS_CompetitionSeatRule;
 
-typedef enum {
-  SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX = 0,
-  SCS_COMPETITION_BOUNDARY_STAY_PUT = 1,
-  SCS_COMPETITION_BOUNDARY_REFLECT = 2
-} SCS_CompetitionBoundaryPolicy;
+#define SCS_COMPETITION_SEAT_RULE_PLURALITY_TOP_K ((SCS_CompetitionSeatRule)0)
+#define SCS_COMPETITION_SEAT_RULE_HARE_LARGEST_REMAINDER \
+  ((SCS_CompetitionSeatRule)1)
 
-typedef enum {
-  SCS_COMPETITION_OBJECTIVE_VOTE_SHARE = 0,
-  SCS_COMPETITION_OBJECTIVE_SEAT_SHARE = 1
-} SCS_CompetitionObjectiveKind;
+typedef int32_t SCS_CompetitionStepPolicyKind;
+
+#define SCS_COMPETITION_STEP_FIXED ((SCS_CompetitionStepPolicyKind)0)
+#define SCS_COMPETITION_STEP_RANDOM_UNIFORM ((SCS_CompetitionStepPolicyKind)1)
+#define SCS_COMPETITION_STEP_SHARE_DELTA_PROPORTIONAL \
+  ((SCS_CompetitionStepPolicyKind)2)
+
+typedef int32_t SCS_CompetitionBoundaryPolicy;
+
+#define SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX \
+  ((SCS_CompetitionBoundaryPolicy)0)
+#define SCS_COMPETITION_BOUNDARY_STAY_PUT ((SCS_CompetitionBoundaryPolicy)1)
+#define SCS_COMPETITION_BOUNDARY_REFLECT ((SCS_CompetitionBoundaryPolicy)2)
+
+typedef int32_t SCS_CompetitionObjectiveKind;
+
+#define SCS_COMPETITION_OBJECTIVE_VOTE_SHARE ((SCS_CompetitionObjectiveKind)0)
+#define SCS_COMPETITION_OBJECTIVE_SEAT_SHARE ((SCS_CompetitionObjectiveKind)1)
 
 /**
  * Why a run stopped.
@@ -1339,12 +1366,14 @@ typedef enum {
  * CYCLE_DETECTED: the new state repeats a state from two or more rounds
  *   earlier, within cycle_memory. States are compared by position only.
  */
-typedef enum {
-  SCS_COMPETITION_TERM_MAX_ROUNDS = 0,
-  SCS_COMPETITION_TERM_CONVERGED = 1,
-  SCS_COMPETITION_TERM_CYCLE_DETECTED = 2,
-  SCS_COMPETITION_TERM_NO_IMPROVEMENT_WINDOW = 3
-} SCS_CompetitionTerminationReason;
+typedef int32_t SCS_CompetitionTerminationReason;
+
+#define SCS_COMPETITION_TERM_MAX_ROUNDS ((SCS_CompetitionTerminationReason)0)
+#define SCS_COMPETITION_TERM_CONVERGED ((SCS_CompetitionTerminationReason)1)
+#define SCS_COMPETITION_TERM_CYCLE_DETECTED \
+  ((SCS_CompetitionTerminationReason)2)
+#define SCS_COMPETITION_TERM_NO_IMPROVEMENT_WINDOW \
+  ((SCS_CompetitionTerminationReason)3)
 
 /**
  * Step sizes for competitors that move by a step (not the Aggregator). The
@@ -1401,8 +1430,8 @@ typedef struct {
  */
 typedef int32_t SCS_TieBreak;
 
-#define SCS_TIEBREAK_RANDOM ((int32_t)0)
-#define SCS_TIEBREAK_SMALLEST_INDEX ((int32_t)1)
+#define SCS_TIEBREAK_RANDOM ((SCS_TieBreak)0)
+#define SCS_TIEBREAK_SMALLEST_INDEX ((SCS_TieBreak)1)
 
 // ---------------------------------------------------------------------------
 // Aggregation — Profile constructors  (C5.2, C5.3, C5.4)
@@ -1492,10 +1521,10 @@ SCS_API SCS_Profile* scs_profile_gaussian_spatial(
 // Voter sampling  (C5.6)
 // ---------------------------------------------------------------------------
 
-typedef enum {
-  SCS_VOTER_SAMPLER_UNIFORM = 0,
-  SCS_VOTER_SAMPLER_GAUSSIAN = 1
-} SCS_VoterSamplerKind;
+typedef int32_t SCS_VoterSamplerKind;
+
+#define SCS_VOTER_SAMPLER_UNIFORM ((SCS_VoterSamplerKind)0)
+#define SCS_VOTER_SAMPLER_GAUSSIAN ((SCS_VoterSamplerKind)1)
 
 /**
  * Configuration for standalone voter ideal-point generation.

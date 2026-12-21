@@ -355,7 +355,10 @@ TEST(CApi_IcInterval1d, InvalidSettingsAreAnError) {
   dc.distance_type = static_cast<SCS_DistanceType>(99);
   EXPECT_EQ(scs_ic_interval_1d(0.0, 1.0, &lc, &dc, pts, &n, err, 256),
             SCS_ERROR_INVALID_ARGUMENT);
-  EXPECT_STREQ(err, "scs_ic_interval_1d: unknown distance type");
+  EXPECT_STREQ(
+      err,
+      "scs_ic_interval_1d: dist_cfg->distance_type is 99, but it must be 0 "
+      "(euclidean), 1 (manhattan), 2 (chebyshev) or 3 (minkowski).");
 
   err[0] = '\0';
   dc.distance_type = SCS_DIST_MINKOWSKI;
@@ -5349,4 +5352,340 @@ TEST(CApi_Counts, CompetitionRefusesBadCountsAndProducts) {
             std::string::npos)
       << err;
   scs_stream_manager_destroy(mgr);
+}
+
+// ---------------------------------------------------------------------------
+// F13: an option value that names no option is an error, never a default
+// (review findings S03a-002, S03b-008, S03c-003, S03h-002, S04e-003, S04f-012)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// The message every unknown option gives: "<fn>: <setting> is <value>, but
+// it must be <allowed values>."
+void f13_expect_message(const char* err, const std::string& fn,
+                        const std::string& setting, int value) {
+  const std::string msg(err);
+  const std::string want = fn + ": " + setting + " is " +
+                           std::to_string(value) + ", but it must be 0 (";
+  EXPECT_EQ(msg.rfind(want, 0), 0u) << msg;
+}
+
+const int f13_bad[] = {99, -1, INT_MIN, INT_MAX};
+
+}  // namespace
+
+TEST(CApi_Options, UnknownLossTypeIsRefusedEverywhere) {
+  double w1[1] = {1.0};
+  double w2[2] = {1.0, 1.0};
+  SCS_DistanceConfig d1{};
+  d1.distance_type = SCS_DIST_EUCLIDEAN;
+  d1.order_p = 2.0;
+  d1.salience_weights = w1;
+  d1.n_weights = 1;
+  SCS_DistanceConfig d2 = d1;
+  d2.salience_weights = w2;
+  d2.n_weights = 2;
+  // 3 was threshold loss, which was removed; it must not run as quadratic.
+  for (int bad : {99, -1, 3, INT_MIN, INT_MAX}) {
+    SCOPED_TRACE(bad);
+    SCS_LossConfig lc = make_linear(1.0);
+    lc.loss_type = static_cast<SCS_LossType>(bad);
+    char err[256] = {};
+    double out = 123.0;
+    double pts[2];
+    int n = 0;
+    SCS_LevelSet2d ls{};
+    double xy[64];
+    const char* setting = "loss_cfg->loss_type";
+
+    EXPECT_EQ(scs_distance_to_utility(2.0, &lc, &out, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_distance_to_utility", setting, bad);
+    EXPECT_EQ(out, 123.0);
+    EXPECT_EQ(scs_normalize_utility(-1.0, 2.0, &lc, &out, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_normalize_utility", setting, bad);
+    EXPECT_EQ(scs_level_set_1d(0.0, 1.0, -1.0, &lc, pts, &n, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_level_set_1d", setting, bad);
+    EXPECT_EQ(scs_ic_interval_1d(0.0, 1.0, &lc, &d1, pts, &n, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_ic_interval_1d", setting, bad);
+    EXPECT_EQ(scs_level_set_2d(0.0, 0.0, -1.0, &lc, &d2, &ls, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_level_set_2d", setting, bad);
+    // The compound function reports the step that refused the value.
+    EXPECT_EQ(scs_level_set_polygon_2d(0.0, 0.0, -1.0, &lc, &d2, 8, xy, 32, &n,
+                                       err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_level_set_2d", setting, bad);
+    EXPECT_EQ(scs_ic_polygon_2d(0.0, 0.0, 1.0, 0.0, &lc, &d2, 8, xy, 32, &n,
+                                err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_ic_polygon_2d", setting, bad);
+  }
+}
+
+TEST(CApi_Options, UnknownDistanceTypeIsRefusedEverywhere) {
+  double w1[1] = {1.0};
+  double w2[2] = {1.0, 1.0};
+  double a[6] = {0.0, 0.0, 1.0, 0.0, 0.0, 1.0};
+  const SCS_LossConfig lc = make_linear(1.0);
+  const char* setting = "dist_cfg->distance_type";
+  for (int bad : f13_bad) {
+    SCOPED_TRACE(bad);
+    SCS_DistanceConfig d1{};
+    d1.distance_type = static_cast<SCS_DistanceType>(bad);
+    d1.order_p = 2.0;
+    d1.salience_weights = w1;
+    d1.n_weights = 1;
+    SCS_DistanceConfig d2 = d1;
+    d2.salience_weights = w2;
+    d2.n_weights = 2;
+    char err[256] = {};
+    double out = 0.0;
+    double pts[2];
+    int n = 0;
+    int iout[8];
+    SCS_LevelSet2d ls{};
+    double xy[64];
+
+    EXPECT_EQ(scs_calculate_distance(a, a + 2, 2, &d2, &out, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_calculate_distance", setting, bad);
+    EXPECT_EQ(scs_ic_interval_1d(0.0, 1.0, &lc, &d1, pts, &n, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_ic_interval_1d", setting, bad);
+    // Before F13 these two ran as Euclidean distance.
+    EXPECT_EQ(scs_level_set_2d(0.0, 0.0, -1.0, &lc, &d2, &ls, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_level_set_2d", setting, bad);
+    EXPECT_EQ(scs_ic_polygon_2d(0.0, 0.0, 1.0, 0.0, &lc, &d2, 8, xy, 32, &n,
+                                err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_ic_polygon_2d", setting, bad);
+    // Functions that use the shared 2D distance settings.
+    int pref = 0;
+    EXPECT_EQ(
+        scs_majority_prefers_2d(0, 0, 1, 1, a, 3, &d2, -1, &pref, err, 256),
+        SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_majority_prefers_2d", setting, bad);
+    EXPECT_EQ(scs_winset_2d(0, 0, a, 3, &d2, -1, 16, err, 256), nullptr);
+    f13_expect_message(err, "scs_winset_2d", setting, bad);
+    EXPECT_EQ(scs_copeland_scores_2d(a, 3, a, 3, &d2, -1, iout, 8, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_copeland_scores_2d", setting, bad);
+    EXPECT_EQ(scs_profile_build_spatial(a, 3, a, 3, &d2, err, 256), nullptr);
+    f13_expect_message(err, "scs_profile_build_spatial", setting, bad);
+    EXPECT_EQ(
+        scs_approval_scores_spatial(a, 3, a, 3, 1.0, &d2, iout, 8, err, 256),
+        SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_approval_scores_spatial", setting, bad);
+  }
+}
+
+TEST(CApi_Options, UnknownLevelSetTypeAndSamplerKindAreRefused) {
+  for (int bad : f13_bad) {
+    SCOPED_TRACE(bad);
+    char err[256] = {};
+    SCS_LevelSet2d ls{};
+    ls.type = static_cast<SCS_LevelSetType>(bad);
+    ls.param0 = 1.0;
+    int n = 0;
+    EXPECT_EQ(scs_level_set_to_polygon(&ls, 8, nullptr, 0, &n, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_level_set_to_polygon", "level_set->type", bad);
+
+    SCS_StreamManager* mgr = scs_stream_manager_create(7, err, 256);
+    ASSERT_NE(mgr, nullptr) << err;
+    SCS_VoterSamplerConfig cfg{static_cast<SCS_VoterSamplerKind>(bad), -1.0,
+                               1.0};
+    double out[4];
+    EXPECT_EQ(scs_draw_voters(2, 2, &cfg, mgr, "s", out, 4, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_draw_voters", "config->kind", bad);
+    scs_stream_manager_destroy(mgr);
+  }
+}
+
+TEST(CApi_Options, UnknownTieBreakIsRefusedWhetherOrNotThereIsATie) {
+  char err[256] = {};
+  // tied: two voters with opposite rankings. clear: both rank 0 first.
+  const double tied_u[6] = {3.0, 2.0, 1.0, 1.0, 2.0, 3.0};
+  const double clear_u[6] = {3.0, 2.0, 1.0, 3.0, 2.0, 1.0};
+  SCS_Profile* profiles[2] = {
+    scs_profile_from_utility_matrix(tied_u, 2, 3, err, 256),
+    scs_profile_from_utility_matrix(clear_u, 2, 3, err, 256)};
+  ASSERT_NE(profiles[0], nullptr) << err;
+  ASSERT_NE(profiles[1], nullptr) << err;
+  const double w[3] = {2.0, 1.0, 0.0};
+  const double scores[3] = {1.0, 1.0, 0.0};
+  const SCS_PairwiseResult mat[9] = {0, 1, 1, -1, 0, 1, -1, -1, 0};
+  for (int bad : f13_bad) {
+    SCOPED_TRACE(bad);
+    const SCS_TieBreak tb = static_cast<SCS_TieBreak>(bad);
+    for (SCS_Profile* p : profiles) {
+      int win = -9;
+      int rank[3] = {-9, -9, -9};
+      EXPECT_EQ(
+          scs_plurality_one_winner(p, tb, nullptr, nullptr, &win, err, 256),
+          SCS_ERROR_INVALID_ARGUMENT);
+      f13_expect_message(err, "scs_plurality_one_winner", "tie_break", bad);
+      EXPECT_EQ(scs_borda_one_winner(p, tb, nullptr, nullptr, &win, err, 256),
+                SCS_ERROR_INVALID_ARGUMENT);
+      f13_expect_message(err, "scs_borda_one_winner", "tie_break", bad);
+      EXPECT_EQ(scs_borda_ranking(p, tb, nullptr, nullptr, rank, 3, err, 256),
+                SCS_ERROR_INVALID_ARGUMENT);
+      f13_expect_message(err, "scs_borda_ranking", "tie_break", bad);
+      EXPECT_EQ(
+          scs_antiplurality_one_winner(p, tb, nullptr, nullptr, &win, err, 256),
+          SCS_ERROR_INVALID_ARGUMENT);
+      f13_expect_message(err, "scs_antiplurality_one_winner", "tie_break", bad);
+      EXPECT_EQ(scs_scoring_rule_one_winner(p, w, 3, tb, nullptr, nullptr, &win,
+                                            err, 256),
+                SCS_ERROR_INVALID_ARGUMENT);
+      f13_expect_message(err, "scs_scoring_rule_one_winner", "tie_break", bad);
+      EXPECT_EQ(win, -9);
+      EXPECT_EQ(rank[0], -9);
+    }
+    int rank[3];
+    EXPECT_EQ(
+        scs_rank_by_scores(scores, 3, tb, nullptr, nullptr, rank, 3, err, 256),
+        SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_rank_by_scores", "tie_break", bad);
+    EXPECT_EQ(scs_pairwise_ranking_from_matrix(mat, 3, tb, nullptr, nullptr,
+                                               rank, 3, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    f13_expect_message(err, "scs_pairwise_ranking_from_matrix", "tie_break",
+                       bad);
+  }
+  // Both real values still work.
+  int win = -9;
+  EXPECT_EQ(scs_plurality_one_winner(profiles[0], SCS_TIEBREAK_SMALLEST_INDEX,
+                                     nullptr, nullptr, &win, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_EQ(win, 0);
+  scs_profile_destroy(profiles[0]);
+  scs_profile_destroy(profiles[1]);
+}
+
+TEST(CApi_Options, UnknownCompetitionOptionsAreRefused) {
+  double pos[4] = {0.0, 0.1, 1.9, 1.9};
+  double voters[8] = {0.0, 0.0, 1.0, 1.0, 2.0, 0.0, 0.5, 1.5};
+  double w2[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc{};
+  dc.distance_type = SCS_DIST_EUCLIDEAN;
+  dc.order_p = 2.0;
+  dc.salience_weights = w2;
+  dc.n_weights = 2;
+  const int stickers[2] = {SCS_COMPETITION_STRATEGY_STICKER,
+                           SCS_COMPETITION_STRATEGY_STICKER};
+  auto good = [] {
+    SCS_CompetitionEngineConfig cfg{};
+    cfg.seat_count = 1;
+    cfg.seat_rule = SCS_COMPETITION_SEAT_RULE_PLURALITY_TOP_K;
+    cfg.step_config.kind = SCS_COMPETITION_STEP_FIXED;
+    cfg.step_config.fixed_step_size = 0.1;
+    cfg.step_config.max_step_size = 1.0;
+    cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX;
+    cfg.objective_kind = SCS_COMPETITION_OBJECTIVE_VOTE_SHARE;
+    cfg.max_rounds = 2;
+    cfg.termination.position_epsilon = 1e-8;
+    cfg.termination.signature_resolution = 1e-6;
+    cfg.termination.objective_epsilon = 1e-8;
+    return cfg;
+  };
+  char err[256] = {};
+  // The settings are valid as they stand.
+  {
+    SCS_CompetitionEngineConfig cfg = good();
+    SCS_CompetitionTrace* t = scs_competition_run(
+        pos, nullptr, stickers, 2, voters, 4, 2, &dc, &cfg, nullptr, err, 256);
+    ASSERT_NE(t, nullptr) << err;
+    scs_competition_trace_destroy(t);
+  }
+  struct Field {
+    const char* setting;
+    std::function<void(SCS_CompetitionEngineConfig&, int)> set;
+  };
+  const Field fields[] = {
+    {"engine_cfg->seat_rule",
+     [](SCS_CompetitionEngineConfig& c, int v) {
+       c.seat_rule = static_cast<SCS_CompetitionSeatRule>(v);
+     }},
+    {"engine_cfg->step_config.kind",
+     [](SCS_CompetitionEngineConfig& c, int v) {
+       c.step_config.kind = static_cast<SCS_CompetitionStepPolicyKind>(v);
+     }},
+    {"engine_cfg->boundary_policy",
+     [](SCS_CompetitionEngineConfig& c, int v) {
+       c.boundary_policy = static_cast<SCS_CompetitionBoundaryPolicy>(v);
+     }},
+    {"engine_cfg->objective_kind",
+     [](SCS_CompetitionEngineConfig& c, int v) {
+       c.objective_kind = static_cast<SCS_CompetitionObjectiveKind>(v);
+     }},
+  };
+  for (const Field& f : fields) {
+    for (int bad : f13_bad) {
+      SCOPED_TRACE(std::string(f.setting) + " = " + std::to_string(bad));
+      SCS_CompetitionEngineConfig cfg = good();
+      f.set(cfg, bad);
+      EXPECT_EQ(scs_competition_run(pos, nullptr, stickers, 2, voters, 4, 2,
+                                    &dc, &cfg, nullptr, err, 256),
+                nullptr);
+      f13_expect_message(err, "scs_competition_run", f.setting, bad);
+      EXPECT_EQ(
+          scs_competition_run_experiment(pos, nullptr, stickers, 2, voters, 4,
+                                         2, &dc, &cfg, 7, 2, 0, err, 256),
+          nullptr);
+      f13_expect_message(err, "scs_competition_run_experiment", f.setting, bad);
+    }
+  }
+  for (int bad : f13_bad) {
+    SCOPED_TRACE(bad);
+    SCS_CompetitionEngineConfig cfg = good();
+    const int kinds[2] = {SCS_COMPETITION_STRATEGY_STICKER, bad};
+    EXPECT_EQ(scs_competition_run(pos, nullptr, kinds, 2, voters, 4, 2, &dc,
+                                  &cfg, nullptr, err, 256),
+              nullptr);
+    f13_expect_message(err, "scs_competition_run", "strategy_kinds[1]", bad);
+    SCS_DistanceConfig bad_dc = dc;
+    bad_dc.distance_type = static_cast<SCS_DistanceType>(bad);
+    EXPECT_EQ(scs_competition_run(pos, nullptr, stickers, 2, voters, 4, 2,
+                                  &bad_dc, &cfg, nullptr, err, 256),
+              nullptr);
+    f13_expect_message(err, "scs_competition_run", "dist_cfg->distance_type",
+                       bad);
+  }
+}
+
+// The sizes of the public structures. The Python binding declares the same
+// structures by hand (python/src/socialchoicelab/_loader.py) and its test
+// python/tests/test_struct_sizes.py checks the same numbers, so a change to
+// one side that is not made on the other fails one of the two tests.
+TEST(CApi_Options, OptionTypesAre32BitAndStructSizesAreFixed) {
+  EXPECT_EQ(sizeof(SCS_LossType), 4u);
+  EXPECT_EQ(sizeof(SCS_DistanceType), 4u);
+  EXPECT_EQ(sizeof(SCS_LevelSetType), 4u);
+  EXPECT_EQ(sizeof(SCS_CompetitionStrategyKind), 4u);
+  EXPECT_EQ(sizeof(SCS_CompetitionSeatRule), 4u);
+  EXPECT_EQ(sizeof(SCS_CompetitionStepPolicyKind), 4u);
+  EXPECT_EQ(sizeof(SCS_CompetitionBoundaryPolicy), 4u);
+  EXPECT_EQ(sizeof(SCS_CompetitionObjectiveKind), 4u);
+  EXPECT_EQ(sizeof(SCS_CompetitionTerminationReason), 4u);
+  EXPECT_EQ(sizeof(SCS_VoterSamplerKind), 4u);
+  EXPECT_EQ(sizeof(SCS_TieBreak), 4u);
+  EXPECT_EQ(sizeof(SCS_PairwiseResult), 4u);
+  EXPECT_EQ(sizeof(SCS_LossConfig), 32u);
+  EXPECT_EQ(sizeof(SCS_DistanceConfig), 32u);
+  EXPECT_EQ(sizeof(SCS_LevelSet2d), 120u);
+  EXPECT_EQ(sizeof(SCS_Yolk2d), 24u);
+  EXPECT_EQ(sizeof(SCS_VoronoiCellsHeap), 32u);
+  EXPECT_EQ(sizeof(SCS_CompetitionStepConfig), 48u);
+  EXPECT_EQ(sizeof(SCS_CompetitionTerminationConfig), 48u);
+  EXPECT_EQ(sizeof(SCS_CompetitionEngineConfig), 120u);
+  EXPECT_EQ(sizeof(SCS_VoterSamplerConfig), 24u);
 }

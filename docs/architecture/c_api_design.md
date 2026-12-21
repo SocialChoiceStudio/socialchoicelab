@@ -153,6 +153,25 @@ typedef int32_t SCS_TieBreak;
 #define SCS_TIEBREAK_SMALLEST_INDEX ((int32_t)1)
 ```
 
+Every option type follows this rule (fix package F13): `SCS_LossType`,
+`SCS_DistanceType`, `SCS_LevelSetType`, `SCS_CompetitionStrategyKind`,
+`SCS_CompetitionSeatRule`, `SCS_CompetitionStepPolicyKind`,
+`SCS_CompetitionBoundaryPolicy`, `SCS_CompetitionObjectiveKind`,
+`SCS_CompetitionTerminationReason` and `SCS_VoterSamplerKind` are `int32_t`
+with one `#define` per value. The header has no C enum.
+
+A function that receives a value that names no option returns
+`SCS_ERROR_INVALID_ARGUMENT` (or `NULL` from a function that returns a handle)
+with one message form: `<function>: <setting> is <value>, but it must be
+<allowed values>.`, for example `scs_distance_to_utility: loss_cfg->loss_type
+is 99, but it must be 0 (linear), 1 (quadratic) or 2 (gaussian).` No mapping
+replaces an unknown value by a default. The sizes of the public structures are
+fixed numbers checked in two places: `CApi_Options.
+OptionTypesAre32BitAndStructSizesAreFixed` in `tests/unit/test_c_api.cpp`
+against the header, and `python/tests/test_struct_sizes.py` against the Python
+declarations. A structure that changes must be changed in the header, in
+`python/src/socialchoicelab/_loader.py` and in both tests.
+
 Named stable constants should also be provided for sentinel/default values used
 across the expanded surface:
 

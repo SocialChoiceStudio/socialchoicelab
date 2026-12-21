@@ -808,3 +808,35 @@ def test_no_alternatives_is_an_error(call):
 def test_no_voters_is_an_error(call):
     with pytest.raises(scl.SCSError, match=r"n_voters must be from 1 to \d+, but got 0"):
         call()
+
+
+# Fix package F13: an option that names no value is an error, never a default
+# (review findings S03a-002, S03c-003).
+def test_unknown_loss_type_name_is_an_error():
+    lc = scl.make_loss_config(loss_type="linear")
+    lc.loss_type = "bogus"
+    with pytest.raises(ValueError, match="loss_type"):
+        scl.distance_to_utility(2.0, lc)
+
+
+def test_unknown_distance_type_name_is_an_error():
+    dc = scl.make_dist_config(distance_type="euclidean", salience_weights=[1.0, 1.0])
+    dc.distance_type = "bogus"
+    with pytest.raises(ValueError, match="distance_type"):
+        scl.level_set_2d(0.0, 0.0, -1.0, scl.make_loss_config(loss_type="linear"), dc)
+
+
+def test_unknown_option_number_is_refused_by_the_library():
+    """A raw number that names no option, sent straight to the C API."""
+    from socialchoicelab._loader import _ffi, _lib
+
+    lc = _ffi.new("SCS_LossConfig *")
+    lc.loss_type = 99
+    lc.sensitivity = 1.0
+    out = _ffi.new("double *")
+    err = _ffi.new("char[]", 256)
+    assert _lib.scs_distance_to_utility(2.0, lc, out, err, 256) == 1
+    assert _ffi.string(err).decode() == (
+        "scs_distance_to_utility: loss_cfg->loss_type is 99, but it must be "
+        "0 (linear), 1 (quadratic) or 2 (gaussian)."
+    )

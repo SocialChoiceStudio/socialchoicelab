@@ -535,3 +535,29 @@ test_that("no voters is an error", {
   expect_error(winset_2d(c(0, 0), none), msg)
   expect_error(majority_prefers_2d(c(0, 0), c(1, 1), none), msg)
 })
+
+# Fix package F13: an option number that names no option is an error, never a
+# default (review findings S03a-002, S03c-003). The settings lists hold the
+# option as a whole number, so a list edited by hand can carry any number.
+
+test_that("a loss settings list with an unknown loss number is an error", {
+  skip_without_lib()
+  lc <- make_loss_config(loss_type = "linear")
+  lc$loss_type <- 99L
+  expect_error(distance_to_utility(2, lc),
+               "loss_cfg->loss_type is 99, but it must be 0 \\(linear\\), 1 \\(quadratic\\) or 2 \\(gaussian\\)")
+  lc$loss_type <- 3L  # was threshold loss, which was removed
+  expect_error(distance_to_utility(2, lc), "loss_cfg->loss_type is 3, but it must be")
+  expect_error(level_set_2d(0, 0, -1, lc), "loss_cfg->loss_type is 3")
+})
+
+test_that("a distance settings list with an unknown distance number is an error", {
+  skip_without_lib()
+  dc <- make_dist_config()
+  dc$distance_type <- 77L
+  lc <- make_loss_config(loss_type = "linear")
+  expect_error(level_set_2d(0, 0, -1, lc, dc),
+               "dist_cfg->distance_type is 77, but it must be 0 \\(euclidean\\)")
+  expect_error(ic_polygon_2d(0, 0, 1, 0, lc, dc, 8L), "dist_cfg->distance_type is 77")
+  expect_error(calculate_distance(c(0, 0), c(1, 1), dc), "dist_cfg->distance_type is 77")
+})
