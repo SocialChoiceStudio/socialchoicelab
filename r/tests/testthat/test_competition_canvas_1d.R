@@ -250,3 +250,27 @@ test_that("1D winset lo <= hi when non-empty", {
 # ---------------------------------------------------------------------------
 # Note: the C engine only supports 1D and 2D, so a 3D guard test cannot be
 # written without a mock — omitted intentionally.
+
+# Fix package F14: a voter position that is not a finite number is an error
+# in the 1D winset (review findings S03a-006, S05b-009). Before F14 a NaN
+# voter was ignored and the winset was drawn without it.
+
+test_that("compute_winset with a non-finite 1D voter is an error", {
+  skip_without_lib()
+  trace <- .trace_1d()
+  for (bad in list(c(NaN, 0.1, 1.8), c(-0.5, NA, 1.8), c(-0.5, 0.1, Inf))) {
+    expect_error(
+      animate_competition_canvas(trace, voters = bad, compute_winset = TRUE),
+      "voter_x: non-finite value"
+    )
+  }
+  expect_error(
+    .Call("r_scs_winset_interval_1d", c(0, 2, 3), NaN,
+          PACKAGE = "socialchoicelab"),
+    "seat_x must be a finite number"
+  )
+  # Finite voters still give the interval.
+  iv <- .Call("r_scs_winset_interval_1d", c(0, 2, 3), 1,
+              PACKAGE = "socialchoicelab")
+  expect_equal(iv, c(1, 3))
+})

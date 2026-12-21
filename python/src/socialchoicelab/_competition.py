@@ -673,7 +673,6 @@ def competition_run_experiment(
     engine_config: CompetitionEngineConfig | None = None,
     master_seed: int = 1,
     num_runs: int = 10,
-    retain_traces: bool = False,
 ) -> CompetitionExperiment:
     if dist_config is None:
         dist_config = DistanceConfig(salience_weights=[1.0])
@@ -711,7 +710,6 @@ def competition_run_experiment(
         engine_cfg,
         int(master_seed),
         int(num_runs),
-        int(bool(retain_traces)),
         err,
         _ERR,
     )

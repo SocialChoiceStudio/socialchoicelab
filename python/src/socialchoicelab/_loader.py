@@ -770,7 +770,7 @@ _DECLARATIONS = """
         const int* strategy_kinds, int n_competitors, const double* voter_ideals,
         int n_voters, int n_dims, const SCS_DistanceConfig* dist_cfg,
         const SCS_CompetitionEngineConfig* engine_cfg, uint64_t master_seed,
-        int num_runs, int retain_traces, char* err_buf, int err_buf_len);
+        int num_runs, char* err_buf, int err_buf_len);
 
     void scs_competition_experiment_destroy(
         SCS_CompetitionExperiment* experiment);

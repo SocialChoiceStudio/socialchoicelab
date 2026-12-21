@@ -5,6 +5,7 @@ import re
 import warnings
 
 import numpy as np
+import pytest
 
 import socialchoicelab as scl
 import socialchoicelab.plots as sclp
@@ -278,3 +279,26 @@ def test_1d_winset_lo_le_hi_when_non_empty(tmp_path):
 # ---------------------------------------------------------------------------
 # Note: the C engine only supports 1D and 2D, so a 3D guard test cannot be
 # written without a mock — omitted intentionally.
+
+
+# Fix package F14: a voter position that is not a finite number is an error
+# in the 1D winset (review finding S03a-006). Before F14 a NaN voter was
+# ignored and the winset was drawn without it.
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_1d_compute_winset_with_a_non_finite_voter_is_an_error(bad):
+    voters = np.array([[bad], [0.1], [1.8]])
+    with _trace_1d() as trace:
+        with pytest.raises(scl.SCSError, match="voter_x: non-finite value at index 0"):
+            sclp.animate_competition_canvas(trace, voters=voters, compute_winset=True)
+
+
+def test_winset_interval_1d_refuses_a_non_finite_seat():
+    from socialchoicelab._loader import _ffi, _lib
+
+    lo, hi = _ffi.new("double *"), _ffi.new("double *")
+    err = _ffi.new("char[]", 256)
+    voters = _ffi.new("double[]", [0.0, 2.0, 3.0])
+    assert _lib.scs_winset_interval_1d(voters, 3, float("nan"), lo, hi, err, 256) == 1
+    assert "seat_x must be a finite number" in _ffi.string(err).decode()
+    assert _lib.scs_winset_interval_1d(voters, 3, 1.0, lo, hi, err, 256) == 0
+    assert (lo[0], hi[0]) == (1.0, 3.0)

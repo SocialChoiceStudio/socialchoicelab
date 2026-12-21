@@ -375,8 +375,6 @@ competition_run <- function(competitor_positions,
 #' @param dist_config,engine_config See \code{\link{competition_run}}.
 #' @param master_seed Numeric scalar used to derive per-run seeds.
 #' @param num_runs Integer number of replications.
-#' @param retain_traces Logical. Whether to retain full per-run traces inside
-#'   the C++ experiment result.
 #' @return A \code{\link{CompetitionExperiment}} object.
 #' @export
 competition_run_experiment <- function(
@@ -387,8 +385,7 @@ competition_run_experiment <- function(
     dist_config = make_dist_config(n_dims = 1L),
     engine_config = make_competition_engine_config(),
     master_seed = 1,
-    num_runs = 10L,
-    retain_traces = FALSE) {
+    num_runs = 10L) {
   strategy_ints <- vapply(strategy_kinds, function(kind) {
     switch(kind,
       sticker = 0L,
@@ -415,7 +412,6 @@ competition_run_experiment <- function(
     engine_config,
     as.double(master_seed),
     as.integer(num_runs),
-    as.logical(retain_traces),
     PACKAGE = "socialchoicelab"
   ))
 }

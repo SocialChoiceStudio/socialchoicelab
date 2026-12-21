@@ -12,8 +12,7 @@ competition_run_experiment(
   dist_config = make_dist_config(n_dims = 1L),
   engine_config = make_competition_engine_config(),
   master_seed = 1,
-  num_runs = 10L,
-  retain_traces = FALSE
+  num_runs = 10L
 )
 }
 \arguments{
@@ -24,9 +23,6 @@ competition_run_experiment(
 \item{master_seed}{Numeric scalar used to derive per-run seeds.}
 
 \item{num_runs}{Integer number of replications.}
-
-\item{retain_traces}{Logical. Whether to retain full per-run traces inside
-the C++ experiment result.}
 }
 \value{
 A \code{\link{CompetitionExperiment}} object.

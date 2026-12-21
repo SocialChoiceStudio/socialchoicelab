@@ -257,3 +257,41 @@ def test_infinite_step_size_is_an_error_also_with_reflect_boundary():
 def test_top_k_seat_count_above_number_of_competitors_is_an_error():
     with pytest.raises(Exception, match="seat_count = 3 and 2 active competitor"):
         _f07_run(seat_count=3)
+
+
+# Fix package F14 (review findings S03c-001, S03c-009).
+def _f14_experiment(pos=None, voters=None, headings=None, max_rounds=2):
+    return scl.competition_run_experiment(
+        [[0.0, 0.1], [1.9, 1.9]] if pos is None else pos,
+        ["sticker", "sticker"],
+        [[0.0, 0.0], [1.0, 1.0], [2.0, 0.0], [0.5, 1.5]] if voters is None else voters,
+        competitor_headings=headings,
+        dist_config=scl.DistanceConfig(salience_weights=[1.0, 1.0]),
+        engine_config=scl.CompetitionEngineConfig(max_rounds=max_rounds),
+        num_runs=2,
+    )
+
+
+def test_competition_run_experiment_names_the_input_that_is_not_finite():
+    nan, inf = float("nan"), float("inf")
+    with pytest.raises(scl.SCSError, match="competitor_positions: non-finite value at index 0"):
+        _f14_experiment(pos=[[nan, 0.1], [1.9, 1.9]])
+    # Before F14 a run with 0 rounds returned the NaN as a result.
+    with pytest.raises(scl.SCSError, match="competitor_positions: non-finite value at index 0"):
+        _f14_experiment(pos=[[nan, 0.1], [1.9, 1.9]], max_rounds=0)
+    with pytest.raises(scl.SCSError, match="voter_ideals: non-finite value at index 3"):
+        _f14_experiment(voters=[[0.0, 0.0], [1.0, inf], [2.0, 0.0], [0.5, 1.5]])
+    with pytest.raises(scl.SCSError, match="competitor_headings: non-finite value at index 2"):
+        _f14_experiment(headings=[[1.0, 0.0], [nan, 1.0]])
+    _f14_experiment()
+
+
+def test_competition_run_experiment_no_longer_takes_retain_traces():
+    with pytest.raises(TypeError, match="retain_traces"):
+        scl.competition_run_experiment(
+            [[0.0], [2.0]],
+            ["sticker", "sticker"],
+            [[-0.5], [0.1], [1.8]],
+            num_runs=2,
+            retain_traces=True,
+        )

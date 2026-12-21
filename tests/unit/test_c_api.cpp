@@ -1324,7 +1324,7 @@ TEST(CApi_Competition, RunExperimentAndExportSummary) {
   char err[256] = {};
   SCS_CompetitionExperiment* experiment = scs_competition_run_experiment(
       competitor_positions, nullptr, strategies, 2, voters, 3, 1, &dc, &cfg,
-      2026u, 3, 0, err, 256);
+      2026u, 3, err, 256);
   ASSERT_NE(experiment, nullptr) << err;
 
   int num_runs = 0, n_competitors = 0, n_dims = 0;
@@ -5328,7 +5328,7 @@ TEST(CApi_Counts, CompetitionRefusesBadCountsAndProducts) {
     err[0] = '\0';
     EXPECT_EQ(scs_competition_run_experiment(
                   f12_xy, nullptr, kinds, b.n_competitors, f12_xy, b.n_voters,
-                  b.n_dims, &dc, &cfg, 7, b.num_runs, 0, err, 256),
+                  b.n_dims, &dc, &cfg, 7, b.num_runs, err, 256),
               nullptr);
     EXPECT_NE(std::string(err).find(b.needle), std::string::npos) << err;
   }
@@ -5336,7 +5336,7 @@ TEST(CApi_Counts, CompetitionRefusesBadCountsAndProducts) {
     err[0] = '\0';
     EXPECT_EQ(
         scs_competition_run_experiment(f12_xy, nullptr, kinds, 2, f12_xy, 3, 2,
-                                       &dc, &cfg, 7, runs, 0, err, 256),
+                                       &dc, &cfg, 7, runs, err, 256),
         nullptr);
     EXPECT_NE(std::string(err).find("num_runs must be from 1"),
               std::string::npos)
@@ -5346,7 +5346,7 @@ TEST(CApi_Counts, CompetitionRefusesBadCountsAndProducts) {
   err[0] = '\0';
   EXPECT_EQ(
       scs_competition_run_experiment(f12_xy, nullptr, kinds, 2, f12_xy, 3, 2,
-                                     &dc, &cfg, 7, 1073741824, 0, err, 256),
+                                     &dc, &cfg, 7, 1073741824, err, 256),
       nullptr);
   EXPECT_NE(std::string(err).find("num_runs * n_competitors * n_dims"),
             std::string::npos)
@@ -5639,7 +5639,7 @@ TEST(CApi_Options, UnknownCompetitionOptionsAreRefused) {
       f13_expect_message(err, "scs_competition_run", f.setting, bad);
       EXPECT_EQ(
           scs_competition_run_experiment(pos, nullptr, stickers, 2, voters, 4,
-                                         2, &dc, &cfg, 7, 2, 0, err, 256),
+                                         2, &dc, &cfg, 7, 2, err, 256),
           nullptr);
       f13_expect_message(err, "scs_competition_run_experiment", f.setting, bad);
     }
@@ -5688,4 +5688,508 @@ TEST(CApi_Options, OptionTypesAre32BitAndStructSizesAreFixed) {
   EXPECT_EQ(sizeof(SCS_CompetitionTerminationConfig), 48u);
   EXPECT_EQ(sizeof(SCS_CompetitionEngineConfig), 120u);
   EXPECT_EQ(sizeof(SCS_VoterSamplerConfig), 24u);
+}
+
+// ---------------------------------------------------------------------------
+// F14: competition entry points and the 1D winset check their inputs
+// (review findings S03a-006, S03c-001, S03c-002, S03c-005, S03c-009,
+// S04e-004, S04e-005, S04f-013)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const double f14_nan = std::numeric_limits<double>::quiet_NaN();
+const double f14_inf = std::numeric_limits<double>::infinity();
+const double f14_bad[] = {f14_nan, f14_inf, -f14_inf};
+
+SCS_DistanceConfig f14_dist() {
+  static double weights[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc{};
+  dc.distance_type = SCS_DIST_EUCLIDEAN;
+  dc.order_p = 2.0;
+  dc.salience_weights = weights;
+  dc.n_weights = 2;
+  return dc;
+}
+
+// Valid settings in which every step and stopping value is in use, so that
+// each one is checked: random-uniform steps, and all three stopping rules on.
+SCS_CompetitionEngineConfig f14_engine() {
+  SCS_CompetitionEngineConfig cfg{};
+  cfg.seat_count = 1;
+  cfg.seat_rule = SCS_COMPETITION_SEAT_RULE_PLURALITY_TOP_K;
+  cfg.step_config.kind = SCS_COMPETITION_STEP_RANDOM_UNIFORM;
+  cfg.step_config.fixed_step_size = 0.1;
+  cfg.step_config.min_step_size = 0.05;
+  cfg.step_config.max_step_size = 0.2;
+  cfg.step_config.proportionality_constant = 1.0;
+  cfg.step_config.jitter = 0.0;
+  cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_REFLECT;
+  cfg.objective_kind = SCS_COMPETITION_OBJECTIVE_VOTE_SHARE;
+  cfg.max_rounds = 3;
+  cfg.termination.stop_on_convergence = 1;
+  cfg.termination.position_epsilon = 1e-8;
+  cfg.termination.stop_on_cycle = 1;
+  cfg.termination.cycle_memory = 4;
+  cfg.termination.signature_resolution = 1e-6;
+  cfg.termination.stop_on_no_improvement = 1;
+  cfg.termination.no_improvement_window = 2;
+  cfg.termination.objective_epsilon = 1e-8;
+  return cfg;
+}
+
+struct F14Inputs {
+  double pos[4] = {0.0, 0.1, 1.9, 1.9};
+  double head[4] = {1.0, 0.0, 0.0, 1.0};
+  double voters[8] = {0.0, 0.0, 1.0, 1.0, 2.0, 0.0, 0.5, 1.5};
+  int kinds[2] = {SCS_COMPETITION_STRATEGY_HUNTER,
+                  SCS_COMPETITION_STRATEGY_STICKER};
+  SCS_CompetitionEngineConfig cfg = f14_engine();
+};
+
+// Runs the single run and the experiment with the same inputs. Both must be
+// refused, and both messages must contain `needle`.
+void f14_expect_both_refused(const F14Inputs& in, const char* needle) {
+  SCS_DistanceConfig dc = f14_dist();
+  char err[512] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(11, err, 512);
+  ASSERT_NE(mgr, nullptr) << err;
+  err[0] = '\0';
+  SCS_CompetitionTrace* t =
+      scs_competition_run(in.pos, in.head, in.kinds, 2, in.voters, 4, 2, &dc,
+                          &in.cfg, mgr, err, 512);
+  EXPECT_EQ(t, nullptr);
+  EXPECT_NE(std::string(err).find(needle), std::string::npos) << err;
+  if (t) scs_competition_trace_destroy(t);
+  char err2[512] = {};
+  SCS_CompetitionExperiment* e =
+      scs_competition_run_experiment(in.pos, in.head, in.kinds, 2, in.voters, 4,
+                                     2, &dc, &in.cfg, 11, 2, err2, 512);
+  EXPECT_EQ(e, nullptr);
+  EXPECT_NE(std::string(err2).find(needle), std::string::npos) << err2;
+  if (e) scs_competition_experiment_destroy(e);
+  scs_stream_manager_destroy(mgr);
+}
+
+}  // namespace
+
+TEST(CApi_CompetitionInputs, TheBaseInputsAreValid) {
+  // If this fails, the tests below would pass for the wrong reason.
+  F14Inputs in;
+  SCS_DistanceConfig dc = f14_dist();
+  char err[512] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(11, err, 512);
+  ASSERT_NE(mgr, nullptr) << err;
+  SCS_CompetitionTrace* t =
+      scs_competition_run(in.pos, in.head, in.kinds, 2, in.voters, 4, 2, &dc,
+                          &in.cfg, mgr, err, 512);
+  ASSERT_NE(t, nullptr) << err;
+  scs_competition_trace_destroy(t);
+  SCS_CompetitionExperiment* e =
+      scs_competition_run_experiment(in.pos, in.head, in.kinds, 2, in.voters, 4,
+                                     2, &dc, &in.cfg, 11, 2, err, 512);
+  ASSERT_NE(e, nullptr) << err;
+  scs_competition_experiment_destroy(e);
+  scs_stream_manager_destroy(mgr);
+}
+
+TEST(CApi_CompetitionInputs, NonFinitePositionsHeadingsAndVotersAreRefused) {
+  for (double bad : f14_bad) {
+    SCOPED_TRACE(bad);
+    for (int i = 0; i < 4; ++i) {
+      F14Inputs in;
+      in.pos[i] = bad;
+      f14_expect_both_refused(in, ("competitor_positions: non-finite value at "
+                                   "index " +
+                                   std::to_string(i))
+                                      .c_str());
+      F14Inputs in2;
+      in2.head[i] = bad;
+      f14_expect_both_refused(in2, ("competitor_headings: non-finite value at "
+                                    "index " +
+                                    std::to_string(i))
+                                       .c_str());
+    }
+    for (int i = 0; i < 8; ++i) {
+      F14Inputs in;
+      in.voters[i] = bad;
+      f14_expect_both_refused(
+          in, ("voter_ideals: non-finite value at index " + std::to_string(i))
+                  .c_str());
+    }
+  }
+}
+
+TEST(CApi_CompetitionInputs, NonFiniteInputIsRefusedEvenWithZeroRounds) {
+  // Before F14 the experiment returned a handle that held the NaN.
+  F14Inputs in;
+  in.cfg.max_rounds = 0;
+  in.pos[0] = f14_nan;
+  f14_expect_both_refused(in, "competitor_positions");
+}
+
+TEST(CApi_CompetitionInputs, NonFiniteStepAndStoppingValuesAreRefused) {
+  struct Field {
+    const char* name;
+    std::function<void(SCS_CompetitionEngineConfig&, double)> set;
+  };
+  const Field fields[] = {
+    {"min_step_size", [](SCS_CompetitionEngineConfig& c,
+                         double v) { c.step_config.min_step_size = v; }},
+    {"max_step_size", [](SCS_CompetitionEngineConfig& c,
+                         double v) { c.step_config.max_step_size = v; }},
+    {"position_epsilon", [](SCS_CompetitionEngineConfig& c,
+                            double v) { c.termination.position_epsilon = v; }},
+    {"signature_resolution",
+     [](SCS_CompetitionEngineConfig& c, double v) {
+       c.termination.signature_resolution = v;
+     }},
+    {"objective_epsilon",
+     [](SCS_CompetitionEngineConfig& c, double v) {
+       c.termination.objective_epsilon = v;
+     }},
+  };
+  for (const Field& f : fields) {
+    for (double bad : f14_bad) {
+      SCOPED_TRACE(std::string(f.name) + " = " + std::to_string(bad));
+      F14Inputs in;
+      f.set(in.cfg, bad);
+      f14_expect_both_refused(in, f.name);
+    }
+  }
+  // The values that only one step rule uses, under that rule. The core
+  // checks the step values the selected rule uses (fix package F07); a value
+  // the rule does not use is never read.
+  for (double bad : f14_bad) {
+    SCOPED_TRACE(bad);
+    F14Inputs fixed;
+    fixed.cfg.step_config.kind = SCS_COMPETITION_STEP_FIXED;
+    fixed.cfg.step_config.fixed_step_size = bad;
+    f14_expect_both_refused(fixed, "fixed_step_size");
+    F14Inputs jit;
+    jit.cfg.step_config.kind = SCS_COMPETITION_STEP_FIXED;
+    jit.cfg.step_config.jitter = bad;
+    f14_expect_both_refused(jit, "jitter");
+    F14Inputs prop;
+    prop.cfg.step_config.kind = SCS_COMPETITION_STEP_SHARE_DELTA_PROPORTIONAL;
+    prop.cfg.step_config.proportionality_constant = bad;
+    f14_expect_both_refused(prop, "proportionality_constant");
+  }
+}
+
+TEST(CApi_CompetitionInputs, InfiniteStepWithReflectIsAnErrorNotAHang) {
+  // Review finding S03c-002: this ran forever before F07 fixed the core. A
+  // regression would hang this test, which the test runner's timeout reports.
+  for (double step : {f14_inf, 1e300}) {
+    SCOPED_TRACE(step);
+    F14Inputs in;
+    in.cfg.step_config.kind = SCS_COMPETITION_STEP_FIXED;
+    in.cfg.step_config.fixed_step_size = step;
+    in.cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_REFLECT;
+    SCS_DistanceConfig dc = f14_dist();
+    char err[512] = {};
+    SCS_StreamManager* mgr = scs_stream_manager_create(11, err, 512);
+    ASSERT_NE(mgr, nullptr) << err;
+    SCS_CompetitionTrace* t =
+        scs_competition_run(in.pos, in.head, in.kinds, 2, in.voters, 4, 2, &dc,
+                            &in.cfg, mgr, err, 512);
+    if (std::isinf(step)) {
+      EXPECT_EQ(t, nullptr);
+      EXPECT_NE(std::string(err).find("fixed_step_size"), std::string::npos)
+          << err;
+    }
+    // A huge finite step is allowed; the run must simply end.
+    if (t) scs_competition_trace_destroy(t);
+    scs_stream_manager_destroy(mgr);
+  }
+}
+
+TEST(CApi_CompetitionInputs, EveryTraceAccessorChecksItsBuffer) {
+  // Review finding S03c-005: strategy_kinds wrote through a null buffer and
+  // gave INVALID_ARGUMENT for a short one. All accessors must agree: a null
+  // buffer is INVALID_ARGUMENT, a short buffer is BUFFER_TOO_SMALL.
+  F14Inputs in;
+  SCS_DistanceConfig dc = f14_dist();
+  char err[512] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(11, err, 512);
+  ASSERT_NE(mgr, nullptr) << err;
+  SCS_CompetitionTrace* t =
+      scs_competition_run(in.pos, in.head, in.kinds, 2, in.voters, 4, 2, &dc,
+                          &in.cfg, mgr, err, 512);
+  ASSERT_NE(t, nullptr) << err;
+
+  struct Accessor {
+    const char* name;
+    int full_len;
+    std::function<int(void* buf, int len, char* e)> call;
+  };
+  const Accessor accessors[] = {
+    {"round_positions", 4,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_round_positions(
+           t, 0, static_cast<double*>(b), n, e, 512);
+     }},
+    {"final_positions", 4,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_final_positions(t, static_cast<double*>(b),
+                                                    n, e, 512);
+     }},
+    {"round_vote_shares", 2,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_round_vote_shares(
+           t, 0, static_cast<double*>(b), n, e, 512);
+     }},
+    {"round_seat_shares", 2,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_round_seat_shares(
+           t, 0, static_cast<double*>(b), n, e, 512);
+     }},
+    {"round_vote_totals", 2,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_round_vote_totals(
+           t, 0, static_cast<int*>(b), n, e, 512);
+     }},
+    {"round_seat_totals", 2,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_round_seat_totals(
+           t, 0, static_cast<int*>(b), n, e, 512);
+     }},
+    {"final_vote_shares", 2,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_final_vote_shares(
+           t, static_cast<double*>(b), n, e, 512);
+     }},
+    {"final_seat_shares", 2,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_final_seat_shares(
+           t, static_cast<double*>(b), n, e, 512);
+     }},
+    {"strategy_kinds", 2,
+     [t](void* b, int n, char* e) {
+       return scs_competition_trace_strategy_kinds(t, static_cast<int*>(b), n,
+                                                   e, 512);
+     }},
+  };
+  for (const Accessor& a : accessors) {
+    SCOPED_TRACE(a.name);
+    double storage[8] = {};
+    EXPECT_EQ(a.call(nullptr, a.full_len, err), SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("null"), std::string::npos) << err;
+    EXPECT_EQ(a.call(storage, a.full_len - 1, err), SCS_ERROR_BUFFER_TOO_SMALL);
+    EXPECT_EQ(a.call(storage, 0, err), SCS_ERROR_BUFFER_TOO_SMALL);
+    EXPECT_EQ(a.call(storage, a.full_len, err), SCS_OK) << err;
+  }
+  int kinds[2] = {-1, -1};
+  ASSERT_EQ(scs_competition_trace_strategy_kinds(t, kinds, 2, err, 512), SCS_OK)
+      << err;
+  EXPECT_EQ(kinds[0], SCS_COMPETITION_STRATEGY_HUNTER);
+  EXPECT_EQ(kinds[1], SCS_COMPETITION_STRATEGY_STICKER);
+  scs_competition_trace_destroy(t);
+  scs_stream_manager_destroy(mgr);
+}
+
+TEST(CApi_CompetitionInputs, EveryStrategyKindKeepsItsNumber) {
+  // The numbers handed out must be the numbers handed in, for all five
+  // kinds; the C++ enum order is not part of the C API.
+  const int all[5] = {
+    SCS_COMPETITION_STRATEGY_STICKER, SCS_COMPETITION_STRATEGY_HUNTER,
+    SCS_COMPETITION_STRATEGY_AGGREGATOR, SCS_COMPETITION_STRATEGY_PREDATOR,
+    SCS_COMPETITION_STRATEGY_HUNTER_STICKER};
+  double pos[10] = {0.0, 0.1, 1.9, 1.9, 0.5, 0.5, 1.0, 0.2, 0.3, 1.2};
+  double voters[8] = {0.0, 0.0, 1.0, 1.0, 2.0, 0.0, 0.5, 1.5};
+  SCS_CompetitionEngineConfig cfg = f14_engine();
+  cfg.max_rounds = 1;
+  SCS_DistanceConfig dc = f14_dist();
+  char err[512] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(11, err, 512);
+  ASSERT_NE(mgr, nullptr) << err;
+  SCS_CompetitionTrace* t = scs_competition_run(pos, nullptr, all, 5, voters, 4,
+                                                2, &dc, &cfg, mgr, err, 512);
+  ASSERT_NE(t, nullptr) << err;
+  int kinds[5] = {-1, -1, -1, -1, -1};
+  ASSERT_EQ(scs_competition_trace_strategy_kinds(t, kinds, 5, err, 512), SCS_OK)
+      << err;
+  for (int i = 0; i < 5; ++i) EXPECT_EQ(kinds[i], all[i]) << i;
+  scs_competition_trace_destroy(t);
+  scs_stream_manager_destroy(mgr);
+}
+
+TEST(CApi_WinsetInterval1d, NonFiniteVotersAndSeatAreRefused) {
+  // Review finding S03a-006: a NaN voter was ignored and a NaN seat came
+  // back as NaN, NaN, which also means "empty winset".
+  for (double bad : f14_bad) {
+    SCOPED_TRACE(bad);
+    for (int i = 0; i < 3; ++i) {
+      double voters[3] = {0.0, 2.0, 3.0};
+      voters[i] = bad;
+      double lo = 7.0, hi = 7.0;
+      char err[256] = {};
+      EXPECT_EQ(scs_winset_interval_1d(voters, 3, 1.0, &lo, &hi, err, 256),
+                SCS_ERROR_INVALID_ARGUMENT);
+      EXPECT_NE(std::string(err).find("voter_x: non-finite value at index " +
+                                      std::to_string(i)),
+                std::string::npos)
+          << err;
+      EXPECT_EQ(lo, 7.0);
+      EXPECT_EQ(hi, 7.0);
+    }
+    const double voters[3] = {0.0, 2.0, 3.0};
+    double lo = 7.0, hi = 7.0;
+    char err[256] = {};
+    EXPECT_EQ(scs_winset_interval_1d(voters, 3, bad, &lo, &hi, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("seat_x must be a finite number"),
+              std::string::npos)
+        << err;
+  }
+  // Finite input is unchanged, and an empty winset is still NaN, NaN.
+  const double voters[3] = {0.0, 2.0, 3.0};
+  double lo = 7.0, hi = 7.0;
+  char err[256] = {};
+  ASSERT_EQ(scs_winset_interval_1d(voters, 3, 1.0, &lo, &hi, err, 256), SCS_OK)
+      << err;
+  EXPECT_DOUBLE_EQ(lo, 1.0);
+  EXPECT_DOUBLE_EQ(hi, 3.0);
+  ASSERT_EQ(scs_winset_interval_1d(voters, 3, 2.0, &lo, &hi, err, 256), SCS_OK)
+      << err;
+  EXPECT_TRUE(std::isnan(lo));
+  EXPECT_TRUE(std::isnan(hi));
+}
+
+// Review finding S04f-013: these checks already worked but no test guarded
+// them. Every coordinate of every listed function is set to NaN, +Inf and
+// -Inf in turn.
+TEST(CApi_NonFiniteInput, EveryCoordinateOfTheMajorityFunctionsIsChecked) {
+  SCS_DistanceConfig dc = f14_dist();
+  using Call =
+      std::function<bool(const double* alts, const double* voters, char* err)>;
+  static int iout[16];
+  static double dout[64];
+  const auto rc_bad = [](int rc) { return rc == SCS_ERROR_INVALID_ARGUMENT; };
+  struct Fn {
+    const char* name;
+    bool uses_alts;
+    Call call;
+  };
+  const Fn fns[] = {
+    {"scs_copeland_scores_2d", true,
+     [&](const double* a, const double* v, char* e) {
+       return rc_bad(
+           scs_copeland_scores_2d(a, 3, v, 3, &dc, -1, iout, 16, e, 256));
+     }},
+    {"scs_copeland_winner_2d", true,
+     [&](const double* a, const double* v, char* e) {
+       int w = 0;
+       return rc_bad(scs_copeland_winner_2d(a, 3, v, 3, &dc, -1, &w, e, 256));
+     }},
+    {"scs_has_condorcet_winner_2d", true,
+     [&](const double* a, const double* v, char* e) {
+       int f = 0;
+       return rc_bad(
+           scs_has_condorcet_winner_2d(a, 3, v, 3, &dc, -1, &f, e, 256));
+     }},
+    {"scs_condorcet_winner_2d", true,
+     [&](const double* a, const double* v, char* e) {
+       int f = 0, w = 0;
+       return rc_bad(
+           scs_condorcet_winner_2d(a, 3, v, 3, &dc, -1, &f, &w, e, 256));
+     }},
+    {"scs_uncovered_set_2d", true,
+     [&](const double* a, const double* v, char* e) {
+       int n = 0;
+       return rc_bad(
+           scs_uncovered_set_2d(a, 3, v, 3, &dc, -1, iout, 16, &n, e, 256));
+     }},
+    {"scs_approval_scores_spatial", true,
+     [&](const double* a, const double* v, char* e) {
+       return rc_bad(
+           scs_approval_scores_spatial(a, 3, v, 3, 1.0, &dc, iout, 16, e, 256));
+     }},
+    {"scs_approval_all_winners_spatial", true,
+     [&](const double* a, const double* v, char* e) {
+       int n = 0;
+       return rc_bad(scs_approval_all_winners_spatial(a, 3, v, 3, 1.0, &dc,
+                                                      iout, 16, &n, e, 256));
+     }},
+    {"scs_profile_build_spatial", true,
+     [&](const double* a, const double* v, char* e) {
+       SCS_Profile* p = scs_profile_build_spatial(a, 3, v, 3, &dc, e, 256);
+       if (p) scs_profile_destroy(p);
+       return p == nullptr;
+     }},
+    {"scs_core_2d", false,
+     [&](const double*, const double* v, char* e) {
+       int f = 0;
+       double x = 0, y = 0;
+       return rc_bad(scs_core_2d(v, 3, &dc, -1, &f, &x, &y, e, 256));
+     }},
+    {"scs_yolk_2d", false,
+     [&](const double*, const double* v, char* e) {
+       SCS_Yolk2d y{};
+       return rc_bad(scs_yolk_2d(v, 3, &dc, -1, &y, e, 256));
+     }},
+    {"scs_uncovered_set_boundary_2d", false,
+     [&](const double*, const double* v, char* e) {
+       int n = 0;
+       return rc_bad(scs_uncovered_set_boundary_2d(v, 3, &dc, 5, -1, dout, 32,
+                                                   &n, e, 256));
+     }},
+  };
+  for (const Fn& fn : fns) {
+    for (double bad : f14_bad) {
+      for (int i = 0; i < 6; ++i) {
+        SCOPED_TRACE(std::string(fn.name) + " value " + std::to_string(bad) +
+                     " at " + std::to_string(i));
+        double alts[6] = {0.0, 0.0, 1.0, 0.0, 0.0, 1.0};
+        double voters[6] = {0.2, 0.1, 0.9, 0.3, 0.4, 0.8};
+        char err[256] = {};
+        voters[i] = bad;
+        EXPECT_TRUE(fn.call(alts, voters, err)) << "accepted; " << err;
+        EXPECT_NE(std::string(err).find("voter_ideals_xy: non-finite value "
+                                        "at index " +
+                                        std::to_string(i)),
+                  std::string::npos)
+            << err;
+        if (!fn.uses_alts) continue;
+        voters[i] = 0.5;
+        alts[i] = bad;
+        err[0] = '\0';
+        EXPECT_TRUE(fn.call(alts, voters, err)) << "accepted; " << err;
+        EXPECT_NE(std::string(err).find("alt_xy: non-finite value at index " +
+                                        std::to_string(i)),
+                  std::string::npos)
+            << err;
+      }
+    }
+  }
+}
+
+TEST(CApi_NonFiniteInput, GeneratorRangesAndSamplerValuesAreChecked) {
+  SCS_DistanceConfig dc = f14_dist();
+  char err[256] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(7, err, 256);
+  ASSERT_NE(mgr, nullptr) << err;
+  const char* names[1] = {"s"};
+  ASSERT_EQ(scs_register_streams(mgr, names, 1, err, 256), SCS_OK) << err;
+  for (double bad : f14_bad) {
+    SCOPED_TRACE(bad);
+    EXPECT_EQ(
+        scs_profile_uniform_spatial(3, 3, 2, bad, 1.0, &dc, mgr, "s", err, 256),
+        nullptr);
+    EXPECT_EQ(scs_profile_uniform_spatial(3, 3, 2, -1.0, bad, &dc, mgr, "s",
+                                          err, 256),
+              nullptr);
+    EXPECT_EQ(scs_profile_gaussian_spatial(3, 3, 2, bad, 1.0, &dc, mgr, "s",
+                                           err, 256),
+              nullptr);
+    EXPECT_EQ(scs_profile_gaussian_spatial(3, 3, 2, 0.0, bad, &dc, mgr, "s",
+                                           err, 256),
+              nullptr);
+    double out[4];
+    SCS_VoterSamplerConfig c1{SCS_VOTER_SAMPLER_UNIFORM, bad, 1.0};
+    EXPECT_NE(scs_draw_voters(2, 2, &c1, mgr, "s", out, 4, err, 256), SCS_OK);
+    SCS_VoterSamplerConfig c2{SCS_VOTER_SAMPLER_GAUSSIAN, 0.0, bad};
+    EXPECT_NE(scs_draw_voters(2, 2, &c2, mgr, "s", out, 4, err, 256), SCS_OK);
+  }
+  scs_stream_manager_destroy(mgr);
 }

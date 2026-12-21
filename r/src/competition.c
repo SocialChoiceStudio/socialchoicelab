@@ -547,8 +547,7 @@ SEXP r_scs_competition_run_experiment(SEXP competitor_positions,
                                       SEXP competitor_headings,
                                       SEXP strategy_kinds, SEXP voter_ideals,
                                       SEXP dist_cfg, SEXP engine_cfg,
-                                      SEXP master_seed_s, SEXP num_runs_s,
-                                      SEXP retain_traces_s) {
+                                      SEXP master_seed_s, SEXP num_runs_s) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     SCS_CompetitionEngineConfig cfg = build_competition_engine_config(engine_cfg);
     const int n_dims = dc.n_weights;
@@ -562,8 +561,8 @@ SEXP r_scs_competition_run_experiment(SEXP competitor_positions,
     SCS_CompetitionExperiment *experiment = scs_competition_run_experiment(
         REAL(competitor_positions), heading_ptr, INTEGER(strategy_kinds),
         n_competitors, REAL(voter_ideals), n_voters, n_dims, &dc, &cfg,
-        (uint64_t)asReal(master_seed_s), asInteger(num_runs_s),
-        asLogical(retain_traces_s), err, SCS_ERR_BUF_SIZE);
+        (uint64_t)asReal(master_seed_s), asInteger(num_runs_s), err,
+        SCS_ERR_BUF_SIZE);
     return wrap_competition_experiment(experiment, err);
 }
 

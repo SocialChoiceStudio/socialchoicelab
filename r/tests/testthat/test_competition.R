@@ -270,3 +270,47 @@ test_that("a top-k seat count above the number of competitors is an error", {
     fixed = TRUE
   )
 })
+
+# Fix package F14 (review findings S03c-001, S03c-009).
+
+test_that("competition_run_experiment names the input that is not finite", {
+  skip_without_lib()
+  run <- function(pos = c(0.0, 0.1, 1.9, 1.9),
+                  voters = c(0, 0, 1, 1, 2, 0, 0.5, 1.5),
+                  headings = NULL, max_rounds = 2L) {
+    competition_run_experiment(
+      competitor_positions = pos,
+      strategy_kinds = c("sticker", "sticker"),
+      voter_ideals = voters,
+      competitor_headings = headings,
+      dist_config = make_dist_config(n_dims = 2L),
+      engine_config = make_competition_engine_config(max_rounds = max_rounds),
+      num_runs = 2L
+    )
+  }
+  expect_error(run(pos = c(NaN, 0.1, 1.9, 1.9)),
+               "competitor_positions: non-finite value at index 0")
+  # Before F14 a run with 0 rounds returned the NaN as a result.
+  expect_error(run(pos = c(NaN, 0.1, 1.9, 1.9), max_rounds = 0L),
+               "competitor_positions: non-finite value at index 0")
+  expect_error(run(voters = c(0, 0, 1, Inf, 2, 0, 0.5, 1.5)),
+               "voter_ideals: non-finite value at index 3")
+  expect_error(run(headings = c(1, 0, NaN, 1)),
+               "competitor_headings: non-finite value at index 2")
+  expect_s3_class(run(), "CompetitionExperiment")
+})
+
+test_that("competition_run_experiment no longer takes retain_traces", {
+  skip_without_lib()
+  expect_false("retain_traces" %in% names(formals(competition_run_experiment)))
+  expect_error(
+    competition_run_experiment(
+      competitor_positions = c(0.0, 2.0),
+      strategy_kinds = c("sticker", "sticker"),
+      voter_ideals = c(-0.5, 0.1, 1.8),
+      num_runs = 2L,
+      retain_traces = TRUE
+    ),
+    "unused argument"
+  )
+})

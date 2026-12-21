@@ -316,6 +316,27 @@ bool validate_level_set_2d(const SCS_LevelSet2d& ls, char* err_buf,
   return true;
 }
 
+// Positions, headings and voter ideals of a competition must be finite
+// (review finding S03c-001). Shared by scs_competition_run and
+// scs_competition_run_experiment, so both give the same message for the same
+// bad input. The counts must already have passed check_count and
+// check_count_product.
+bool validate_competition_points(const double* competitor_positions,
+                                 const double* competitor_headings,
+                                 const double* voter_ideals, int n_competitors,
+                                 int n_voters, int n_dims, char* err_buf,
+                                 int err_buf_len) {
+  return validate_finite_doubles(competitor_positions, n_competitors * n_dims,
+                                 "competitor_positions", err_buf,
+                                 err_buf_len) &&
+         (!competitor_headings ||
+          validate_finite_doubles(competitor_headings, n_competitors * n_dims,
+                                  "competitor_headings", err_buf,
+                                  err_buf_len)) &&
+         validate_finite_doubles(voter_ideals, n_voters * n_dims,
+                                 "voter_ideals", err_buf, err_buf_len);
+}
+
 int copy_int_vector(const std::vector<int>& values, int* out, int out_len,
                     char* err_buf, int err_buf_len, const char* label) {
   if (!out) {
@@ -618,6 +639,25 @@ socialchoicelab::competition::CompetitionObjectiveKind to_cpp_objective_kind(
           unknown_option_message(fn, "engine_cfg->objective_kind", kind,
                                  OptionValues::kObjectiveKindValues));
   }
+}
+
+// The C number of a strategy kind, by an explicit mapping: the order of the
+// C++ enum is not part of the C API (review finding S03c-005).
+int to_c_strategy_kind(socialchoicelab::competition::CompetitorStrategyKind k) {
+  using K = socialchoicelab::competition::CompetitorStrategyKind;
+  switch (k) {
+    case K::kSticker:
+      return SCS_COMPETITION_STRATEGY_STICKER;
+    case K::kHunter:
+      return SCS_COMPETITION_STRATEGY_HUNTER;
+    case K::kAggregator:
+      return SCS_COMPETITION_STRATEGY_AGGREGATOR;
+    case K::kPredator:
+      return SCS_COMPETITION_STRATEGY_PREDATOR;
+    case K::kHunterSticker:
+      return SCS_COMPETITION_STRATEGY_HUNTER_STICKER;
+  }
+  throw std::logic_error("to_c_strategy_kind: unknown strategy kind");
 }
 
 SCS_CompetitionTerminationReason to_c_termination_reason(
@@ -1919,6 +1959,21 @@ extern "C" int scs_winset_interval_1d(const double* voter_x, int n_voters,
   if (!voter_x || !out_lo || !out_hi) {
     set_error(err_buf, err_buf_len,
               "scs_winset_interval_1d: null required argument");
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  // NaN in the result means "empty winset", so NaN or Inf in the input must
+  // not get that far (review finding S03a-006). A NaN voter would also break
+  // the ordering std::sort needs.
+  if (!validate_finite_doubles(voter_x, n_voters,
+                               "scs_winset_interval_1d: voter_x", err_buf,
+                               err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!std::isfinite(seat_x)) {
+    std::ostringstream msg;
+    msg << "scs_winset_interval_1d: seat_x must be a finite number, but got "
+        << seat_x << ".";
+    set_error(err_buf, err_buf_len, msg.str().c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   try {
@@ -4599,13 +4654,9 @@ extern "C" SCS_CompetitionTrace* scs_competition_run(
               "scs_competition_run: null pointer argument");
     return nullptr;
   }
-  if (!validate_finite_doubles(competitor_positions, n_competitors * n_dims,
-                               "competitor_positions", err_buf, err_buf_len) ||
-      (competitor_headings &&
-       !validate_finite_doubles(competitor_headings, n_competitors * n_dims,
-                                "competitor_headings", err_buf, err_buf_len)) ||
-      !validate_finite_doubles(voter_ideals, n_voters * n_dims, "voter_ideals",
-                               err_buf, err_buf_len)) {
+  if (!validate_competition_points(competitor_positions, competitor_headings,
+                                   voter_ideals, n_competitors, n_voters,
+                                   n_dims, err_buf, err_buf_len)) {
     return nullptr;
   }
   try {
@@ -4873,17 +4924,23 @@ extern "C" int scs_competition_trace_strategy_kinds(
               "scs_competition_trace_strategy_kinds: trace is null");
     return SCS_ERROR_INVALID_ARGUMENT;
   }
-  const auto& competitors = trace->trace.final_competitors;
-  const int n = static_cast<int>(competitors.size());
-  if (out_len < n) {
+  try {
+    const auto& competitors = trace->trace.final_competitors;
+    std::vector<int> kinds;
+    kinds.reserve(competitors.size());
+    for (const auto& competitor : competitors) {
+      kinds.push_back(to_c_strategy_kind(competitor.strategy_kind));
+    }
+    return copy_int_vector(kinds, out_kinds, out_len, err_buf, err_buf_len,
+                           "scs_competition_trace_strategy_kinds");
+  } catch (const std::bad_alloc&) {
     set_error(err_buf, err_buf_len,
-              "scs_competition_trace_strategy_kinds: out_len too small");
-    return SCS_ERROR_INVALID_ARGUMENT;
+              "scs_competition_trace_strategy_kinds: out of memory");
+    return SCS_ERROR_OUT_OF_MEMORY;
+  } catch (const std::exception& e) {
+    set_error(err_buf, err_buf_len, e.what());
+    return SCS_ERROR_INTERNAL;
   }
-  for (int i = 0; i < n; ++i) {
-    out_kinds[i] = static_cast<int>(competitors[i].strategy_kind);
-  }
-  return SCS_OK;
 }
 
 extern "C" SCS_CompetitionExperiment* scs_competition_run_experiment(
@@ -4891,7 +4948,7 @@ extern "C" SCS_CompetitionExperiment* scs_competition_run_experiment(
     const int* strategy_kinds, int n_competitors, const double* voter_ideals,
     int n_voters, int n_dims, const SCS_DistanceConfig* dist_cfg,
     const SCS_CompetitionEngineConfig* engine_cfg, uint64_t master_seed,
-    int num_runs, int retain_traces, char* err_buf, int err_buf_len) {
+    int num_runs, char* err_buf, int err_buf_len) {
   if (!check_count("scs_competition_run_experiment", "n_competitors",
                    n_competitors, 1, 1, err_buf, err_buf_len)) {
     return nullptr;
@@ -4929,6 +4986,11 @@ extern "C" SCS_CompetitionExperiment* scs_competition_run_experiment(
               "scs_competition_run_experiment: null pointer argument");
     return nullptr;
   }
+  if (!validate_competition_points(competitor_positions, competitor_headings,
+                                   voter_ideals, n_competitors, n_voters,
+                                   n_dims, err_buf, err_buf_len)) {
+    return nullptr;
+  }
   try {
     socialchoicelab::competition::CompetitionEngineConfig cpp_engine_cfg;
     if (!to_cpp_competition_engine_config(
@@ -4964,7 +5026,9 @@ extern "C" SCS_CompetitionExperiment* scs_competition_run_experiment(
     cpp_cfg.voter_ideals = build_points_nd(voter_ideals, n_voters, n_dims);
     cpp_cfg.master_seed = master_seed;
     cpp_cfg.num_runs = num_runs;
-    cpp_cfg.retain_traces = retain_traces != 0;
+    // The per-run traces are not kept: no C API function can read them
+    // (review finding S03c-009).
+    cpp_cfg.retain_traces = false;
     auto result =
         socialchoicelab::competition::run_competition_experiment(cpp_cfg);
     return new SCS_CompetitionExperimentImpl{std::move(result)};

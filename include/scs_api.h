@@ -865,9 +865,13 @@ SCS_API int scs_winset_bbox_2d(const SCS_Winset* ws, int* out_found,
 /**
  * @brief Compute the Euclidean WinSet interval in 1D.
  *
- * @param voter_x      Array of n_voters voter ideal points.
+ * Every voter position and seat_x must be finite; NaN or Inf returns
+ * SCS_ERROR_INVALID_ARGUMENT, so NaN in the outputs only ever means an empty
+ * WinSet.
+ *
+ * @param voter_x      Array of n_voters voter ideal points (finite).
  * @param n_voters     Number of voters (>= 1).
- * @param seat_x       Current seat holder position.
+ * @param seat_x       Current seat holder position (finite).
  * @param[out] out_lo  Lower bound of WinSet interval (NaN if empty).
  * @param[out] out_hi  Upper bound of WinSet interval (NaN if empty).
  * @return SCS_OK or error code.
@@ -2090,16 +2094,38 @@ SCS_API int scs_competition_trace_final_seat_shares(
     const SCS_CompetitionTrace* trace, double* out_shares, int out_len,
     char* err_buf, int err_buf_len);
 
+/**
+ * @brief The strategy kind of each competitor, as SCS_COMPETITION_STRATEGY_*
+ * numbers, in competitor order.
+ *
+ * Like the other trace accessors: a null out_kinds returns
+ * SCS_ERROR_INVALID_ARGUMENT, and an out_len below the number of competitors
+ * returns SCS_ERROR_BUFFER_TOO_SMALL.
+ */
 SCS_API int scs_competition_trace_strategy_kinds(
     const SCS_CompetitionTrace* trace, int* out_kinds, int out_len,
     char* err_buf, int err_buf_len);
 
+/**
+ * @brief Run num_runs replications of one competition and keep a summary of
+ * each run.
+ *
+ * Takes the same inputs as scs_competition_run and checks them the same way:
+ * competitor_positions, competitor_headings (when not NULL) and voter_ideals
+ * must be finite. The round-by-round trace of each run is not kept; use
+ * scs_competition_run for a trace.
+ *
+ * @param master_seed  Seed from which each run's seed is derived.
+ * @param num_runs     Number of replications (>= 1).
+ * @return A handle to free with scs_competition_experiment_destroy, or NULL
+ *         on error.
+ */
 SCS_API SCS_CompetitionExperiment* scs_competition_run_experiment(
     const double* competitor_positions, const double* competitor_headings,
     const int* strategy_kinds, int n_competitors, const double* voter_ideals,
     int n_voters, int n_dims, const SCS_DistanceConfig* dist_cfg,
     const SCS_CompetitionEngineConfig* engine_cfg, uint64_t master_seed,
-    int num_runs, int retain_traces, char* err_buf, int err_buf_len);
+    int num_runs, char* err_buf, int err_buf_len);
 
 SCS_API void scs_competition_experiment_destroy(
     SCS_CompetitionExperiment* experiment);
