@@ -29,7 +29,9 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 
 **F08 upload:** the work differed from the description the owner approved in two ways (the repeated corner is not added in the first place, instead of being removed afterwards; four extra tests). The owner was asked and said "Upload it" on 2026-12-21. The next session reads the GitHub checks for that upload first.
 
-**F09: indifference curves for Gaussian loss, and level sets that report bad settings.** Rated P1, size M, so it is a large package: propose it alone, and show the owner the results before the upload. C++ core, C API, R and Python. No owner decision is needed first (Q19 and Q21 are open but no finding in F09 depends on them). It changes the 1D result from empty to an error for bad settings.
+**Owner decisions on 2026-12-21 (Q19, Q21), not yet carried out:** threshold loss is removed from the C++ core, C API, R and Python, because no voting source for it was found. The ε rule is on the roadmap (`docs/status/ROADMAP.md`) as a future feature and is not part of this review. The Gaussian formula has a source: Poole and Rosenthal (1985), equation (2); the code matches it. The removal needs its own approved proposal and should come before F09, because F09 rewrites the same files and then has no threshold case. A first F09 proposal was shown to the owner on 2026-12-21 and was not approved; propose it again after the removal.
+
+**F09: indifference curves for Gaussian loss, and level sets that report bad settings.** Rated P1, size M, so it is a large package: propose it alone, and show the owner the results before the upload. C++ core, C API, R and Python. Q19 and Q21 were decided on 2026-12-21 (see above). It changes the 1D result from empty to an error for bad settings.
 
 **Start of the next session:** start it in the main folder `socialchoicelab/`. Check that the folder matches GitHub and read the GitHub checks for the last upload.
 

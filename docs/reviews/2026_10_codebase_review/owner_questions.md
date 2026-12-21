@@ -1128,6 +1128,15 @@ Options: (a) keep returning the zone edge and document it; (b) return the circle
 the point; (c) return an error saying the point is inside the zone.
 
 **Answer:**
+**Decision (2026-12-21): threshold loss is removed, so this case no longer exists.**
+
+- No voting source was found for threshold loss (see Q21), so none of options (a) to (c)
+  could follow a published rule. The owner decided to remove the loss type from the C++
+  core, the C API, R and Python.
+- The published way to model "small differences do not matter to the voter" is the ε
+  rule (Bräuninger 2007; Tovey 2010; Feld and Grofman 1991). It goes on the roadmap as
+  a future feature and is not part of this review. See `docs/status/ROADMAP.md`.
+- Status: decided, not yet carried out. The removal needs its own approved proposal.
 
 ### Q20. Random numbers in a range: can the top value come out?
 `uniform_real(min, max)` is meant to give values from min up to, but not including, max.
@@ -1144,7 +1153,8 @@ paper is in `REFERENCE_INDEX.md`.
 What is the source for each formula? (The reviewer will add the papers to the index.)
 
 **Answer:**
-**Gaussian half answered (2026-12-21). Threshold half still open.**
+**Gaussian half answered (2026-12-21). Threshold half closed by decision (2026-12-21):
+threshold loss is removed; see Q19.**
 
 - **Gaussian: the source is Poole and Rosenthal (1985),** "A spatial model for
   legislative roll call analysis", American Journal of Political Science, equation (2),
@@ -1193,9 +1203,12 @@ What is the source for each formula? (The reviewer will add the papers to the in
   indifference": Kamlet et al. (1985), Chapman (1967, 1968), Wittman (1983), Budge and
   Farlie (1977, ch. 6). None is in `references/`.
 
-**Related question from the owner (2026-12-21), not decided:** Is this threshold an idea
+**Related question from the owner (2026-12-21):** Is this threshold an idea
 that could be used with almost any distance metric, and so be offered as an optional
 setting to turn on, whatever utility or loss the agents use?
+
+**Decision (2026-12-21):** the ε rule goes on the roadmap as a future optional setting.
+It is not part of this review. The design points below are left for that future work.
 
 Notes toward an answer (agent's reading, not a decision):
 - For the ε rule, yes when ε is in distance units, as in Bräuninger, Tovey, Feld and
