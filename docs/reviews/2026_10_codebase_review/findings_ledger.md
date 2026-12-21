@@ -11,8 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 428, merged 24, decided 13, question 15, wontfix 11, fixed 72.
-- Fix packages finished (updated 2026-12-21): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21), F09 (726514d), F10 (f1ec6a8). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 423, merged 24, decided 13, question 15, wontfix 11, fixed 77.
+- Fix packages finished (updated 2026-12-21): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21), F09 (726514d), F10 (f1ec6a8), F11 (5199573). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -193,7 +193,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02d-018 | P3 | P3 | fixed |  | F07 |  |  | `seat_count` is not checked against the number of active competitors up front | `stage_02d_competition.md:423` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S03a-001 | P1 | P2 | open |  | F37 |  | confirmed severity changed | Winset factories leak the handle when the core throws | `stage_03a_helpers_geometry.md:103` |  |
 | S03a-002 | P1 | P1 | open |  | F13 |  | confirmed | Unknown loss and distance enum values are silently replaced | `stage_03a_helpers_geometry.md:110` |  |
-| S03a-003 | P1 | P1 | open |  | F11 |  | confirmed | `scs_level_set_to_polygon` does not validate a caller-supplied polygon | `stage_03a_helpers_geometry.md:117` |  |
+| S03a-003 | P1 | P1 | fixed |  | F11 |  | confirmed | `scs_level_set_to_polygon` does not validate a caller-supplied polygon | `stage_03a_helpers_geometry.md:117` | Fixed in 5199573, 2026-12-21. A polygon must have exactly 4 finite vertices; the centre must be finite; a radius or semi-axis must be finite and not negative (0 is allowed, because `scs_level_set_2d` returns 0 at utility level 0); a superellipse exponent must be from 1 to 100 (`scs_level_set_2d` returns a polygon from 100 upward). |
 | S03a-004 | P1 | P1 | open |  | F12 |  | confirmed | `scs_pairwise_matrix_2d` buffer check is bypassed when `n_alts * n_alts` overflows | `stage_03a_helpers_geometry.md:124` |  |
 | S03a-005 | P1 | P1 | open |  | F12 |  | confirmed | `scs_convex_hull_2d` computes `n_points * 2` before checking `n_points` (another SCP-003 instance) | `stage_03a_helpers_geometry.md:131` |  |
 | S03a-006 | P1 | P1 | open |  | F14 |  | confirmed | `scs_winset_interval_1d` does not reject NaN or Inf | `stage_03a_helpers_geometry.md:138` |  |
@@ -201,7 +201,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S03a-008 | P2 | P2 | open |  | F37 |  |  | `scs_winset_2d_export_boundary` reports every input error as internal | `stage_03a_helpers_geometry.md:158` |  |
 | S03a-009 | P2 | P2 | open |  | F12 |  |  | Remaining `n * 2` length computations can overflow (SCP-003 pattern) | `stage_03a_helpers_geometry.md:165` |  |
 | S03a-010 | P2 | P2 | open |  | F37 |  |  | Allocations before `try` can let `std::bad_alloc` cross the C boundary | `stage_03a_helpers_geometry.md:172` |  |
-| S03a-011 | P2 | P2 | open |  | F11 |  |  | A POLYGON level set reports centre (0, 0), contrary to the header | `stage_03a_helpers_geometry.md:179` |  |
+| S03a-011 | P2 | P2 | fixed |  | F11 |  |  | A POLYGON level set reports centre (0, 0), contrary to the header | `stage_03a_helpers_geometry.md:179` | Fixed in 5199573, 2026-12-21. Owner decision: the real centre. A POLYGON level set reports the ideal point, as the other three types do. |
 | S03a-012 | P3 | P3 | merged | S02b-020 | F66 |  |  | Any negative `k` is accepted as simple majority | `stage_03a_helpers_geometry.md:186` | C API view of resolve_k treating any negative k as simple majority (first bullet of S02b-020). |
 | S03a-013 | P3 | P3 | open |  | F37 |  |  | `SCS_ERROR_OUT_OF_MEMORY` is never returned for a C++ allocation failure in this slice | `stage_03a_helpers_geometry.md:193` |  |
 | S03a-014 | P3 | P3 | open |  | F68 |  |  | Many error messages do not meet the end-user rule | `stage_03a_helpers_geometry.md:200` |  |
@@ -331,7 +331,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04e-002 | P1 | P2 | open |  | F37 |  | confirmed severity changed | No test exercises the failing-factory leak path (S03a-001) | `stage_04e_c_api_tests_i.md:35` |  |
 | S04e-003 | P1 | P2 | open |  | F13 |  | confirmed severity changed | No test passes an unknown enum value (S03a-002, S03c-003, S03h-002) | `stage_04e_c_api_tests_i.md:42` |  |
 | S04e-004 | P1 | P2 | open |  | F14 |  | confirmed severity changed | No test covers non-finite or hostile values in the competition and 1D-winset entry points (S03c-001, S03c-002, S03a-006) | `stage_04e_c_api_tests_i.md:49` |  |
-| S04e-005 | P1 | P2 | open |  | F11 |  | confirmed severity changed | `scs_level_set_to_polygon` and `scs_competition_trace_strategy_kinds` have no test for the inputs that break them (S03a-003, S03c-005) | `stage_04e_c_api_tests_i.md:56` | Strategy-kinds half belongs to S03c-005 (F14); tested there. |
+| S04e-005 | P1 | P2 | fixed |  | F11 |  | confirmed severity changed | `scs_level_set_to_polygon` and `scs_competition_trace_strategy_kinds` have no test for the inputs that break them (S03a-003, S03c-005) | `stage_04e_c_api_tests_i.md:56` | Level set half fixed in 5199573, 2026-12-21 (C API, R and Python tests). Strategy-kinds half belongs to S03c-005 (F14); tested there. |
 | S04e-006 | P1 | P2 | decided |  | F49 |  | decided | The weighted-majority tests use threshold 0.5 as "simple" and cannot catch S03h-001 (Q6) | `stage_04e_c_api_tests_i.md:63` | Stage 10: Q6 Implies lists the tests; ignored return codes are new. |
 | S04e-007 | P2 | P2 | open |  | F81 |  |  | Convex-hull tests check vertex counts, not vertices | `stage_04e_c_api_tests_i.md:70` |  |
 | S04e-008 | P2 | P2 | fixed |  | F08 |  |  | Voronoi tests check sizes, not geometry; coincident sites (Q7) untested and would fail today | `stage_04e_c_api_tests_i.md:76` | Coincident-site test goes in F52 (Q7, Q24). Fixed in f803d66, 2026-12-21. |
@@ -396,7 +396,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S05b-002 | P0 | P0 | fixed |  | F02 |  | confirmed | `competition_run` divides by the number of weights, which can be zero | `stage_05b_r_c_glue.md:62` | Fixed in ce03072 (PR #13), 2026-12-19. |
 | S05b-003 | P0 | P0 | fixed |  | F02 |  | confirmed | Lengths that the C API infers from another argument are never checked, so short vectors are read past the end | `stage_05b_r_c_glue.md:69` | Fixed in ce03072 (PR #13), 2026-12-19. |
 | S05b-004 | P0 | P0 | fixed |  | F02 |  | confirmed | `competition_run` reads competitor positions and headings of unchecked length, and crashes on empty headings | `stage_05b_r_c_glue.md:81` | Fixed in ce03072 (PR #13), 2026-12-19. |
-| S05b-005 | P1 | P1 | open |  | F11 |  | confirmed | `level_set_to_polygon` passes a hand-built level set to the C API unchecked, and reads past short vertex data | `stage_05b_r_c_glue.md:88` |  |
+| S05b-005 | P1 | P1 | fixed |  | F11 |  | confirmed | `level_set_to_polygon` passes a hand-built level set to the C API unchecked, and reads past short vertex data | `stage_05b_r_c_glue.md:88` | Fixed in 5199573, 2026-12-21. The R wrapper checks the list by name with `.check_level_set`; the glue refuses a list that is not 7 elements of the expected kinds. No class tag: the content is checked, so R and Python stay the same. |
 | S05b-006 | P1 | P1 | open |  | F15 |  | confirmed | Seeds and 64-bit numbers are converted with an undefined C cast, so bad seeds are silently turned into other seeds; Python rejects them | `stage_05b_r_c_glue.md:99` |  |
 | S05b-007 | P1 | P1 | merged | S05a-007 | F15 |  | confirmed | `uniform_choice` returns an `int` and wraps to negative numbers for n above 2^31 | `stage_05b_r_c_glue.md:116` | uniform_choice part of S05a-007, which also covers uniform_int and skip. |
 | S05b-008 | P2 | P2 | open |  | F16 |  |  | NA and non-whole numbers become `INT_MIN`, true, or a truncated value without notice | `stage_05b_r_c_glue.md:123` |  |
@@ -418,7 +418,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S05c-006 | P2 | P1 | merged | S05d-003 | F17 |  |  | Array shape is not checked; wrong-width matrices, transposed matrices and odd lengths are read as coordinate pairs | `stage_05c_python_infra.md:77` | Same flatten-and-halve helper in _types.py; adds _functions and _geometry callers. Takes P1. |
 | S05c-007 | P2 | P2 | open |  | F15 |  |  | Seeds: floats, strings and bools are accepted and truncated; invalid seeds raise raw Python errors | `stage_05c_python_infra.md:84` |  |
 | S05c-008 | P2 | P2 | open |  | F15 |  |  | `StreamManager(master_seed, "voters")` registers the one-letter names "v", "o", "t", ... | `stage_05c_python_infra.md:91` |  |
-| S05c-009 | P2 | P2 | open |  | F11 |  |  | `level_set_to_polygon` with a hand-built dict: missing keys become 0, and shapes the C API should reject are accepted | `stage_05c_python_infra.md:98` |  |
+| S05c-009 | P2 | P2 | fixed |  | F11 |  |  | `level_set_to_polygon` with a hand-built dict: missing keys become 0, and shapes the C API should reject are accepted | `stage_05c_python_infra.md:98` | Fixed in 5199573, 2026-12-21. Same checks and sentences as R, raised as `ValueError`. A missing key is an error; a radius of 0 is allowed (see S03a-003). |
 | S05c-010 | P2 | P2 | open |  | F38 |  |  | C-validated errors are not `ValueError`, while binding-validated errors are | `stage_05c_python_infra.md:105` |  |
 | S05c-011 | P2 | P2 | open |  | F67 |  |  | `copy.copy(StreamManager)` shares the C pointer; the original's destruction leaves the copy dangling | `stage_05c_python_infra.md:112` |  |
 | S05c-012 | P3 | P3 | open |  | F67 |  |  | StreamManager lifecycle: a failed constructor prints `AttributeError` from `__del__`, and use after close gives an unhelpful message | `stage_05c_python_infra.md:119` |  |
