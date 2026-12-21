@@ -11,8 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 449, merged 24, decided 13, question 15, wontfix 11, fixed 51.
-- Fix packages finished (updated 2026-12-20): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 444, merged 24, decided 13, question 15, wontfix 11, fixed 56.
+- Fix packages finished (updated 2026-12-21): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -143,7 +143,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02b-001 | P0 | none | fixed |  | - |  | fixed | Equal non-unit salience weights make every preferred-to polygon the wrong size | `stage_02b_geometry.md:109` | Stage 10: fixed in 01f5aba (PR #1). |
 | S02b-002 | P0 | P0 | fixed |  | F04 |  | confirmed | `yolk_2d` never moves from the voter centroid | `stage_02b_geometry.md:138` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-003 | P0 | none | fixed |  | - |  | fixed | Zero salience weight aborts the process in `winset_2d` | `stage_02b_geometry.md:174` | Stage 10: fixed in 01f5aba (PR #1). |
-| S02b-004 | P1 | P1 | open |  | F08 |  | confirmed | Voronoi cells are dropped when a bisector passes through an existing vertex | `stage_02b_geometry.md:196` |  |
+| S02b-004 | P1 | P1 | fixed |  | F08 |  | confirmed | Voronoi cells are dropped when a bisector passes through an existing vertex | `stage_02b_geometry.md:196` | Fixed in f803d66, 2026-12-21. |
 | S02b-005 | P1 | P1 | fixed |  | F04 |  | confirmed | Yolk line family uses only one edge of each median band (even n, k-majority) | `stage_02b_geometry.md:220` | Moved from F42 to F04 after Q22 was answered (both band edges; simple majority only). Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-006 | P1 | P1 | open |  | F49 |  | confirmed | `weighted_majority_prefers` lets exactly half the weight win, in both directions | `stage_02b_geometry.md:246` |  |
 | S02b-007 | P2 | P2 | open |  | F52 | Q24 |  | Voronoi bisector built in double: nearly coincident sites lose their cell | `stage_02b_geometry.md:267` | Q7 shared cell; "same place" waits for Q24. |
@@ -181,7 +181,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02d-006 | P1 | P2 | open |  | F51 |  | confirmed severity changed | Core engine runs without a `StreamManager`; jitter is then silently dropped | `stage_02d_competition.md:209` | Stage 10 P2: Q7 removes user paths; the core should reject a missing manager too. |
 | S02d-007 | P2 | P2 | fixed |  | F07 |  |  | Aggregator takes fixed steps towards the centroid instead of moving to it, so it overshoots and never settles | `stage_02d_competition.md:229` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S02d-008 | P2 | P2 | open |  | F32 | Q34 |  | "Final vote/seat shares" do not belong to the "final positions" | `stage_02d_competition.md:247` | Core cause of S07b-001; option (a) fixes it in the core. |
-| S02d-009 | P2 | P2 | fixed |  | F07 |  |  | Each trace round stores the full profile, copies of every voter point, and unread fields | `stage_02d_competition.md:264` | Fixed in d0a9986 (PR #18), 2026-12-20. |
+| S02d-009 | P2 | P2 | fixed |  | F07 |  |  | Each trace round stores the full profile, copies of every voter point, and unread fields | `stage_02d_competition.md:264` | Fixed in d0a9986 (PR #18), 2026-12-20. No new C API test was added for the smaller stored round: the check through the C API relies on the existing test `CApi_Competition.RunTraceAndExportRoundData` in `tests/unit/test_c_api.cpp`, which reads positions, vote shares, vote totals and seat totals from a stored round and the final vote and seat shares. The owner accepted this on 2026-12-21. That test does not call `scs_competition_trace_round_seat_shares`; no C API test does (noted in `stage_03c_rng_competition.md`, coverage summary). |
 | S02d-010 | P2 | P2 | fixed |  | F07 |  |  | Step and termination validation accepts NaN and ±Inf | `stage_02d_competition.md:283` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S02d-011 | P2 | P2 | open |  | F51 |  |  | `build_spatial_profile_nd` duplicates `build_spatial_profile` and has already drifted | `stage_02d_competition.md:301` | Deduplicate in F51, where Q7 rewrites election_feedback tie handling. |
 | S02d-012 | P2 | P2 | question |  | F54 | Q26 |  | Seat ties in competition go to the lowest index | `stage_02d_competition.md:319` | Under Q26 option (c) only a document changes. |
@@ -268,13 +268,13 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04a-017 | P3 | P3 | open |  | F68 |  |  | Error-message content is never asserted (S02a-016) | `stage_04a_core_preference_tests.md:199` |  |
 | S04b-001 | P1 | P3 | open |  | F49 |  | partly | A test asserts that exactly half the weight wins in both directions | `stage_04b_geometry_i_tests.md:31` | Stage 10 PARTLY, P3: test uses explicit 0.5, which Q6 keeps as "at least". |
 | S04b-002 | P1 | P2 | decided |  | F49 |  | confirmed severity changed | No test can catch the weighted-winset errors that Q6 decided against | `stage_04b_geometry_i_tests.md:38` | Q6 Implies lists the 1/1/2.004 near-quota test. |
-| S04b-003 | P1 | P2 | open |  | F08 |  | confirmed severity changed | No Voronoi test could catch S02b-004 (cells dropped when a bisector hits a vertex) | `stage_04b_geometry_i_tests.md:45` |  |
+| S04b-003 | P1 | P2 | fixed |  | F08 |  | confirmed severity changed | No Voronoi test could catch S02b-004 (cells dropped when a bisector hits a vertex) | `stage_04b_geometry_i_tests.md:45` | Fixed in f803d66, 2026-12-21. |
 | S04b-004 | P1 | P2 | decided |  | F50 |  | confirmed severity changed | No test has a core that sampled polygons would miss (Q5 near-Plott cases) | `stage_04b_geometry_i_tests.md:52` | Q5 Implies lists the near-Plott tests. |
 | S04b-005 | P2 | P2 | open |  | F78 |  |  | Winset Boolean-operation tests assert only emptiness; `winset_union` mutants survive | `stage_04b_geometry_i_tests.md:59` |  |
 | S04b-006 | P2 | P2 | open |  | F78 |  |  | Winset tests are qualitative: no area or vertex values, conditional assertions, untested branches | `stage_04b_geometry_i_tests.md:66` |  |
 | S04b-007 | P2 | P2 | open |  | F45 |  |  | Minkowski p ≥ 100 winset branch has no test (Q2) | `stage_04b_geometry_i_tests.md:73` |  |
 | S04b-008 | P2 | P2 | open |  | F64 |  |  | No test for SCP-001 or S02b-010 (extreme magnitudes in `winset_2d`) | `stage_04b_geometry_i_tests.md:80` |  |
-| S04b-009 | P2 | P2 | open |  | F08 |  |  | Voronoi tests use loose bounds, no vertex values, and miss the Q7 and S02b-007 inputs | `stage_04b_geometry_i_tests.md:87` |  |
+| S04b-009 | P2 | P2 | fixed |  | F08 |  |  | Voronoi tests use loose bounds, no vertex values, and miss the Q7 and S02b-007 inputs | `stage_04b_geometry_i_tests.md:87` | Fixed in f803d66, 2026-12-21. Co-located and nearly co-located site tests go in F52 (Q7, Q24, S02b-007). |
 | S04b-010 | P2 | P2 | open |  | F78 |  |  | `test_majority.cpp`: a tautological assertion on the cycle test, and thin edge cases | `stage_04b_geometry_i_tests.md:94` |  |
 | S04b-011 | P2 | P2 | open |  | F78 |  |  | `winset_1d` tests never put the seat left of the median; one assertion is vacuous | `stage_04b_geometry_i_tests.md:104` |  |
 | S04b-012 | P2 | P2 | open |  | F78 |  |  | `core.h`: `core_2d` is tested only with k = -1 and loose tolerances | `stage_04b_geometry_i_tests.md:111` |  |
@@ -334,7 +334,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04e-005 | P1 | P2 | open |  | F11 |  | confirmed severity changed | `scs_level_set_to_polygon` and `scs_competition_trace_strategy_kinds` have no test for the inputs that break them (S03a-003, S03c-005) | `stage_04e_c_api_tests_i.md:56` | Strategy-kinds half belongs to S03c-005 (F14); tested there. |
 | S04e-006 | P1 | P2 | decided |  | F49 |  | decided | The weighted-majority tests use threshold 0.5 as "simple" and cannot catch S03h-001 (Q6) | `stage_04e_c_api_tests_i.md:63` | Stage 10: Q6 Implies lists the tests; ignored return codes are new. |
 | S04e-007 | P2 | P2 | open |  | F81 |  |  | Convex-hull tests check vertex counts, not vertices | `stage_04e_c_api_tests_i.md:70` |  |
-| S04e-008 | P2 | P2 | open |  | F08 |  |  | Voronoi tests check sizes, not geometry; coincident sites (Q7) untested and would fail today | `stage_04e_c_api_tests_i.md:76` | Coincident-site test goes in F52 (Q7, Q24). |
+| S04e-008 | P2 | P2 | fixed |  | F08 |  |  | Voronoi tests check sizes, not geometry; coincident sites (Q7) untested and would fail today | `stage_04e_c_api_tests_i.md:76` | Coincident-site test goes in F52 (Q7, Q24). Fixed in f803d66, 2026-12-21. |
 | S04e-009 | P2 | P2 | open |  | F81 |  |  | Winset query tests cannot detect wrong containment, bounding box or hole flags | `stage_04e_c_api_tests_i.md:82` |  |
 | S04e-010 | P2 | P2 | open |  | F81 |  |  | Boolean, weighted and veto winset tests assert only `is_empty` | `stage_04e_c_api_tests_i.md:88` |  |
 | S04e-011 | P2 | P2 | open |  | F81 |  |  | Distance and loss tests do not pin the metric, the weights or the loss families | `stage_04e_c_api_tests_i.md:94` |  |
@@ -482,7 +482,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S06d-002 | P1 | P1 | open |  | F77 |  | confirmed | No assertion checks a coordinate, index or value in the payload: 15 of 16 injected faults pass in both languages | `stage_06d_competition_canvas_tests.md:40` |  |
 | S06d-003 | P1 | P1 | open |  | F77 |  | confirmed | No test shows that overlays follow the run's metric or weights; the regression test for the 2026-10-10 fix cannot detect its reversal | `stage_06d_competition_canvas_tests.md:71` |  |
 | S06d-004 | P1 | none | decided |  | F58 |  | decided | Q13: the statistics panel computes Euclidean distances in the browser, and no payload field or test exists for it | `stage_06d_competition_canvas_tests.md:78` | Stage 10: wholly Q13 Implies (stats panel, payload fields, tests). |
-| S06d-005 | P1 | P1 | open |  | F08 |  | confirmed | The Voronoi fixture hides S02b-004, and no test covers co-located competitors (Q7) | `stage_06d_competition_canvas_tests.md:85` | Co-located competitor test goes in F52 (Q7, Q24). |
+| S06d-005 | P1 | P1 | fixed |  | F08 |  | confirmed | The Voronoi fixture hides S02b-004, and no test covers co-located competitors (Q7) | `stage_06d_competition_canvas_tests.md:85` | Co-located competitor test goes in F52 (Q7, Q24). Fixed in f803d66, 2026-12-21. |
 | S06d-006 | P1 | P2 | open |  | F50 |  | partly | Empty and near-empty winsets are never tested, and the canvas reproduces the Q5 false-empty cases | `stage_06d_competition_canvas_tests.md:92` |  |
 | S06d-007 | P1 | P1 | open |  | F22 |  | confirmed | A Python-saved file with an empty 1D winset cannot be loaded in R, and no test loads a file written by the other language | `stage_06d_competition_canvas_tests.md:99` |  |
 | S06d-008 | P1 | P1 | open |  | F22 |  | confirmed | An R widget saved with the default size cannot be rendered after `load_competition_canvas()` | `stage_06d_competition_canvas_tests.md:106` |  |

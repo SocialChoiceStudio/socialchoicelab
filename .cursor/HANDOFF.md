@@ -1,7 +1,7 @@
 # Handoff
 
 **Date:** 2026-12-21
-**State:** `main` on GitHub holds F01 to F07 (pull request #18 merged 2026-12-21). F08 has been proposed and is not started. The git process changed on 2026-12-21 (see "How fix work runs" below).
+**State:** F01 to F08 are finished. F08 is saved in the main folder (f803d66 and the record step after it). Check with `git status` whether it has been uploaded: if the folder is ahead of GitHub, the owner has not yet approved the upload (see "Next"). The leftover separate copy and its two branches were removed on 2026-12-21.
 
 ## What is going on
 
@@ -23,18 +23,24 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 | F05 | Hare largest remainder compares remainders exactly, so the documented tie order decides tied last seats; tie rules and source (Pukelsheim 2017) documented | #17 |
 | F06 | Nearby master seeds give unrelated run seeds; every multi-run experiment gives different numbers once | #17 |
 | F07 | Competition engine: the Aggregator moves to its supporters' average in one move, as published (Q64), and stays put with no supporters; the Reflect boundary no longer hangs; no false cycles; a run where nobody moves reports "converged"; bad step, stopping and seat values are rejected at the start; stored rounds keep per-competitor results only | #18 |
+| F08 | Voronoi regions: every site gets its region when a dividing line passes exactly through a corner of the box or of an earlier cut; tests check exact corners and that the regions add up to the box | none (f803d66, straight to `main`) |
 
 ## Next
 
-**F08: Voronoi cells are not dropped when a dividing line hits a corner.** Rated P1, size S, risk low, no owner decision needed, so it is a small package. A proposal was shown to the owner on 2026-12-21 and not yet approved in the owner's own words; show it again. In the same upload, add a note to S02d-009 in the ledger: the stored-round check through the C API relies on the existing C API test that reads votes, seats and shares from a stored round (name the test); the owner accepted this on 2026-12-21.
+**Before anything else: the F08 upload.** The owner said "go ahead and do F08" on 2026-12-21 after a description of the fix. The work differs from that description in two ways (the repeated corner is not added in the first place, instead of being removed afterwards; four extra tests: one site, three sites on a line, five irregular sites, a site outside the box). The owner was asked before the upload. If `git status` shows the folder ahead of GitHub, ask the owner again and upload on their yes; then read the GitHub checks.
 
-**Start of the next session:** start it in the main folder `socialchoicelab/`. Bring the folder up to date with GitHub (`git pull --ff-only`). Remove the leftover separate copy `.claude/worktrees/f07-competition-engine` and its two local branches (`fix/f07-competition-engine`, `fix/f08-voronoi-corner`); both are fully on GitHub's `main`. Then read the GitHub checks for the last upload.
+**F09: indifference curves for Gaussian loss, and level sets that report bad settings.** Rated P1, size M, so it is a large package: propose it alone, and show the owner the results before the upload. C++ core, C API, R and Python. No owner decision is needed first (Q19 and Q21 are open but no finding in F09 depends on them). It changes the 1D result from empty to an error for bad settings.
+
+**Start of the next session:** start it in the main folder `socialchoicelab/`. Check that the folder matches GitHub and read the GitHub checks for the last upload.
+
+**Note on S02d-009 (F07):** added to the ledger on 2026-12-21. The C API test it names (`CApi_Competition.RunTraceAndExportRoundData`) reads vote shares, vote totals and seat totals from a stored round, and seat shares for the final result only. No C API test calls `scs_competition_trace_round_seat_shares`; the review already lists this among functions no test calls (`stage_03c_rng_competition.md`, coverage summary; S06b-009 in F83 for R and Python).
 
 **How fix work runs (owner's decision, 2026-12-21).** See `.cursor/rules/Fix-Session-Workflow.mdc`. One folder, on `main`: propose, the owner approves, change the files, record, upload. No separate copies, no branches, no pull requests, no merges. Agents had added those steps on 2026-12-19 and 2026-12-20 against the owner's intent; no agent may add steps to the process unless the owner asks. The same file says how to report a difference from the proposal and how to write a note (what changed, why, the consequence, whether it matters).
 
 **Published definitions are followed (owner, 2026-12-20).** "Laver & Sergenti is the reference, not the target" is about their NetLogo or R code as an implementation, which the project does not have to copy. It is not about the definitions of algorithms or other logic. Where a fix touches a rule the cited literature defines, read the sources in `references/` first and propose the published rule; a departure is the owner's decision. Recorded under Q64 in `owner_questions.md`.
 
 **Flags for the website:**
+- From F08: none. The website does not use Voronoi regions.
 - From F07: Aggregator paths change in every run with an Aggregator; a run where nobody moves under the cycle stop reports "converged"; long runs use less memory. No website code change is expected (it already requires a positive `signature_resolution` and a seat count of at least 1). The website has not been edited.
 - From F05 and F06: Hare seat totals can change where remainders tie exactly, and experiment results change once for the same master seed. The website has not been edited for either.
 
