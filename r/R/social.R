@@ -126,7 +126,8 @@ pareto_set <- function(profile) {
 #' Test whether a single alternative is Pareto-efficient
 #'
 #' @param profile A \code{\link{Profile}} object.
-#' @param alt Integer (1-based). The alternative to test.
+#' @param alt Integer (1-based). The alternative to test. A value outside
+#'   1 to the number of alternatives is an error.
 #' @return Logical scalar.
 #' @examples
 #' \dontrun{
@@ -137,10 +138,7 @@ pareto_set <- function(profile) {
 is_pareto_efficient <- function(profile, alt) {
   alt <- as.integer(alt)
   d   <- profile$dims()
-  if (alt < 1L || alt > d$n_alts) {
-    stop("is_pareto_efficient: alt ", alt, " is out of range [1, ",
-         d$n_alts, "].")
-  }
+  .check_alt_index(alt, d$n_alts, "is_pareto_efficient")
   .Call("r_scs_is_pareto_efficient", .prof_ptr(profile), alt - 1L,
       PACKAGE = "socialchoicelab")
 }
@@ -189,7 +187,8 @@ condorcet_winner_profile <- function(profile) {
 #' consistent) or the given alternative IS the Condorcet winner.
 #'
 #' @param profile A \code{\link{Profile}} object.
-#' @param alt Integer (1-based). The alternative to test.
+#' @param alt Integer (1-based). The alternative to test. A value outside
+#'   1 to the number of alternatives is an error.
 #' @return Logical scalar.
 #' @examples
 #' \dontrun{
@@ -200,10 +199,7 @@ condorcet_winner_profile <- function(profile) {
 is_condorcet_consistent <- function(profile, alt) {
   alt <- as.integer(alt)
   d   <- profile$dims()
-  if (alt < 1L || alt > d$n_alts) {
-    stop("is_condorcet_consistent: alt ", alt, " is out of range [1, ",
-         d$n_alts, "].")
-  }
+  .check_alt_index(alt, d$n_alts, "is_condorcet_consistent")
   .Call("r_scs_is_condorcet_consistent", .prof_ptr(profile), alt - 1L,
       PACKAGE = "socialchoicelab")
 }
@@ -215,7 +211,8 @@ is_condorcet_consistent <- function(profile, alt) {
 #' for every candidate when no Condorcet winner exists.
 #'
 #' @param profile A \code{\link{Profile}} object.
-#' @param alt Integer (1-based). The alternative to test.
+#' @param alt Integer (1-based). The alternative to test. A value outside
+#'   1 to the number of alternatives is an error.
 #' @return Logical scalar.
 #' @examples
 #' \dontrun{
@@ -226,10 +223,7 @@ is_condorcet_consistent <- function(profile, alt) {
 is_majority_consistent <- function(profile, alt) {
   alt <- as.integer(alt)
   d   <- profile$dims()
-  if (alt < 1L || alt > d$n_alts) {
-    stop("is_majority_consistent: alt ", alt, " is out of range [1, ",
-         d$n_alts, "].")
-  }
+  .check_alt_index(alt, d$n_alts, "is_majority_consistent")
   .Call("r_scs_is_majority_consistent", .prof_ptr(profile), alt - 1L,
       PACKAGE = "socialchoicelab")
 }

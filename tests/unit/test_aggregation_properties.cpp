@@ -12,6 +12,7 @@
 #include <socialchoicelab/aggregation/social_ranking.h>
 
 #include <algorithm>
+#include <stdexcept>
 #include <vector>
 
 using socialchoicelab::aggregation::borda_scores;
@@ -214,6 +215,38 @@ TEST(CondorcetConsistency, IsMajorityConsistent_FalseForAll_Cycle) {
   EXPECT_FALSE(is_majority_consistent(p, 0));
   EXPECT_FALSE(is_majority_consistent(p, 1));
   EXPECT_FALSE(is_majority_consistent(p, 2));
+}
+
+// An index that names no alternative is refused, with or without a Condorcet
+// winner in the profile (review findings S02c-004, S04d-006).
+TEST(CondorcetConsistency, IsCondorcetConsistent_OutOfRange_Throws) {
+  for (const auto& p : {make_condorcet_profile(), make_cycle_profile()}) {
+    EXPECT_THROW((void)is_condorcet_consistent(p, -1), std::invalid_argument);
+    EXPECT_THROW((void)is_condorcet_consistent(p, p.n_alts),
+                 std::invalid_argument);
+    EXPECT_THROW((void)is_condorcet_consistent(p, 99), std::invalid_argument);
+  }
+}
+
+TEST(CondorcetConsistency, IsMajorityConsistent_OutOfRange_Throws) {
+  for (const auto& p : {make_condorcet_profile(), make_cycle_profile()}) {
+    EXPECT_THROW((void)is_majority_consistent(p, -1), std::invalid_argument);
+    EXPECT_THROW((void)is_majority_consistent(p, p.n_alts),
+                 std::invalid_argument);
+    EXPECT_THROW((void)is_majority_consistent(p, 99), std::invalid_argument);
+  }
+}
+
+TEST(CondorcetConsistency, OutOfRange_MessageNamesTheValueAndTheRange) {
+  const auto p = make_condorcet_profile();
+  try {
+    (void)is_majority_consistent(p, 99);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    EXPECT_STREQ(e.what(),
+                 "is_majority_consistent: winner=99 is out of range [0, 3). "
+                 "Enter a value between 0 and 2.");
+  }
 }
 
 TEST(CondorcetConsistency, MajorityConsistency_ImpliesCondorcetConsistency) {

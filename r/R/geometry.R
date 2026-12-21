@@ -149,8 +149,12 @@ core_2d <- function(voter_ideals,
 #' An alternative is uncovered if no other alternative beats it both directly
 #' (by majority) and transitively (Miller 1980 covering relation).
 #'
+#' Two alternatives at the same point are both uncovered or both covered, and
+#' each is reported under its own index.
+#'
 #' @inheritParams copeland_scores_2d
-#' @return Integer vector of 1-based alternative indices in the uncovered set.
+#' @return Integer vector of 1-based alternative indices in the uncovered set,
+#'   in increasing order.
 #' @examples
 #' \dontrun{
 #' voters <- c(-1, -1, 1, -1, 1, 1)

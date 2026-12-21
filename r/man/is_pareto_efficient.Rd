@@ -9,7 +9,8 @@ is_pareto_efficient(profile, alt)
 \arguments{
 \item{profile}{A \code{\link{Profile}} object.}
 
-\item{alt}{Integer (1-based). The alternative to test.}
+\item{alt}{Integer (1-based). The alternative to test. A value outside
+1 to the number of alternatives is an error.}
 }
 \value{
 Logical scalar.

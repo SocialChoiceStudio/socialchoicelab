@@ -352,6 +352,20 @@ make_competition_engine_config <- function(
   invisible(NULL)
 }
 
+# The 1-based index of one alternative in a profile with `n_alts` alternatives.
+# The message text is the same in the Python binding (`_check_alt_index`),
+# apart from the argument name and the numbering (review finding S02c-004).
+.check_alt_index <- function(alt, n_alts, fn) {
+  if (alt < 1L || alt > n_alts) {
+    stop(
+      fn, ": alt is ", alt, ", but the profile has ",
+      n_alts, " alternatives. Enter a whole number from 1 to ", n_alts, ".",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 # One TRUE or FALSE.
 .check_flag <- function(x, arg, fn) {
   if (!is.logical(x) || length(x) != 1L || is.na(x)) {

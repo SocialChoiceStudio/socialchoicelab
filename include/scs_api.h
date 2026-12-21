@@ -1079,10 +1079,14 @@ SCS_API int scs_core_2d(const double* voter_ideals_xy, int n_voters,
  * An alternative is uncovered if no other alternative beats it both directly
  * and transitively (Miller 1980 covering relation).
  *
+ * Two alternatives at the same point are both uncovered or both covered, and
+ * each is reported under its own index.
+ *
  * **Size-query mode:** pass out_indices = NULL or out_capacity = 0 to retrieve
  * *out_n (number of uncovered alternatives) without writing indices.
  *
- * @param[out] out_indices  0-based indices of uncovered alternatives.
+ * @param[out] out_indices  0-based indices of uncovered alternatives, in
+ *                          increasing order.
  * @param out_capacity      Length of out_indices.
  * @param[out] out_n        Number of uncovered alternatives (required/written).
  * @return SCS_OK, SCS_ERROR_BUFFER_TOO_SMALL, or other error code.
@@ -1850,7 +1854,8 @@ SCS_API int scs_condorcet_winner_profile(const SCS_Profile* p, int* out_found,
  *
  * @param alt_idx   0-based index of the alternative to test.
  * @param[out] out  Set to 1 if Condorcet-consistent, 0 otherwise.
- * @return SCS_OK or error code.
+ * @return SCS_OK; SCS_ERROR_INVALID_ARGUMENT if alt_idx is not in
+ *         [0, n_alts) or a pointer is null; or another error code.
  */
 SCS_API int scs_is_selected_by_condorcet_consistent_rules(const SCS_Profile* p,
                                                           int alt_idx, int* out,
@@ -1867,7 +1872,8 @@ SCS_API int scs_is_selected_by_condorcet_consistent_rules(const SCS_Profile* p,
  *
  * @param alt_idx   0-based index of the alternative to test.
  * @param[out] out  Set to 1 if majority-consistent, 0 otherwise.
- * @return SCS_OK or error code.
+ * @return SCS_OK; SCS_ERROR_INVALID_ARGUMENT if alt_idx is not in
+ *         [0, n_alts) or a pointer is null; or another error code.
  */
 SCS_API int scs_is_selected_by_majority_consistent_rules(const SCS_Profile* p,
                                                          int alt_idx, int* out,

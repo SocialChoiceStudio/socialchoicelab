@@ -98,6 +98,28 @@ test_that("uncovered_set_2d indices are a subset of alternatives", {
   expect_true(all(uc %in% 1:3))
 })
 
+# Review finding S03b-003: each alternative keeps its own index.
+test_that("uncovered_set_2d reports two alternatives at one point separately", {
+  skip_without_lib()
+  voters <- c(1, 1, 1, 1.1, 1.1, 1)
+  expect_identical(uncovered_set_2d(c(1, 1, 1, 1, 3, 3), voters), c(1L, 2L))
+  # The same two alternatives covered by alternative 1: neither is reported.
+  expect_identical(uncovered_set_2d(c(1, 1, 3, 3, 3, 3), voters), 1L)
+})
+
+test_that("uncovered_set_2d reports a winner that is not first by its index", {
+  skip_without_lib()
+  voters <- c(1, 1, 1, 1.1, 1.1, 1)
+  expect_identical(uncovered_set_2d(c(3, 3, 5, 5, 1, 1), voters), 3L)
+})
+
+test_that("uncovered_set_2d reports every alternative of a cycle with a repeat", {
+  skip_without_lib()
+  alts   <- c(0, 1, 1, 0, -1, 0, 1, 0)
+  voters <- c(0.3, 1, 1, -2, -1, 0.3)
+  expect_identical(uncovered_set_2d(alts, voters), 1:4)
+})
+
 # ---------------------------------------------------------------------------
 # uncovered_set_boundary_2d
 # ---------------------------------------------------------------------------

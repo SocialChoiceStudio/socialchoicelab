@@ -277,6 +277,29 @@ def test_uncovered_set_2d_nonempty():
     assert all(0 <= idx < _N_ALTS for idx in uc)
 
 
+# Review finding S03b-003: each alternative keeps its own index.
+_DUP_VOTERS = [1.0, 1.0, 1.0, 1.1, 1.1, 1.0]
+
+
+def test_uncovered_set_2d_reports_two_alternatives_at_one_point_separately():
+    uc = scl.uncovered_set_2d([1, 1, 1, 1, 3, 3], _DUP_VOTERS)
+    assert uc.tolist() == [0, 1]
+    # The same two alternatives covered by alternative 0: neither is reported.
+    uc = scl.uncovered_set_2d([1, 1, 3, 3, 3, 3], _DUP_VOTERS)
+    assert uc.tolist() == [0]
+
+
+def test_uncovered_set_2d_reports_a_winner_that_is_not_first_by_its_index():
+    uc = scl.uncovered_set_2d([3, 3, 5, 5, 1, 1], _DUP_VOTERS)
+    assert uc.tolist() == [2]
+
+
+def test_uncovered_set_2d_reports_every_alternative_of_a_cycle_with_a_repeat():
+    alts = [0, 1, 1, 0, -1, 0, 1, 0]
+    voters = [0.3, 1, 1, -2, -1, 0.3]
+    assert scl.uncovered_set_2d(alts, voters).tolist() == [0, 1, 2, 3]
+
+
 def test_uncovered_set_boundary_2d_shape():
     pts = scl.uncovered_set_boundary_2d(_VOTERS_XY)
     assert isinstance(pts, np.ndarray)
@@ -464,6 +487,36 @@ def test_condorcet_majority_consistent_agreement(ic_profile):
     if w is not None:
         assert scl.is_condorcet_consistent(ic_profile, w)
         assert scl.is_majority_consistent(ic_profile, w)
+
+
+def _cycle_profile():
+    """Voter 0 A>B>C, voter 1 B>C>A, voter 2 C>A>B: no Condorcet winner."""
+    return scl.profile_from_utility_matrix([3, 2, 1, 1, 3, 2, 2, 1, 3], n_voters=3, n_alts=3)
+
+
+# Review finding S02c-004: an alternative that does not exist is an error, with
+# the same sentence as in R apart from the argument name and numbering.
+@pytest.mark.parametrize(
+    "fn_name", ["is_pareto_efficient", "is_condorcet_consistent", "is_majority_consistent"]
+)
+@pytest.mark.parametrize("bad", [-1, 3, 99])
+def test_predicates_reject_an_alternative_that_does_not_exist(spatial_profile, fn_name, bad):
+    fn = getattr(scl, fn_name)
+    for prof in (spatial_profile, _cycle_profile()):
+        with pytest.raises(ValueError) as excinfo:
+            fn(prof, bad)
+        assert str(excinfo.value) == (
+            f"{fn_name}: alt_idx is {bad}, but the profile has 3 alternatives. "
+            "Enter a whole number from 0 to 2."
+        )
+
+
+def test_the_two_predicates_differ_when_there_is_no_condorcet_winner():
+    prof = _cycle_profile()
+    assert scl.condorcet_winner_profile(prof) is None
+    for alt in range(3):
+        assert scl.is_condorcet_consistent(prof, alt) is True
+        assert scl.is_majority_consistent(prof, alt) is False
 
 
 # ---------------------------------------------------------------------------

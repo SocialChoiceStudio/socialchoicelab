@@ -2126,9 +2126,12 @@ namespace {
 using C4Point2d = socialchoicelab::core::types::Point2d;
 using C4Polygon2E = socialchoicelab::geometry::Polygon2E;
 
-// Find the 0-based index of p in alts using exact equality.
-// Safe because C4 functions return subsets of the input alternatives — no
-// arithmetic is applied to the coordinates before the comparison.
+// Find the 0-based index of the first alternative in alts at point p, using
+// exact equality. No arithmetic is applied to the coordinates before the
+// comparison, so rounding cannot make the lookup miss. The lookup cannot tell
+// two alternatives at the same point apart, so it is used only where that
+// cannot matter: a Condorcet winner beats every other alternative, so no other
+// alternative is at its point. (scs_heart_2d also uses it.)
 int find_alt_index(const std::vector<C4Point2d>& alts, const C4Point2d& p) {
   for (int i = 0; i < static_cast<int>(alts.size()); ++i) {
     if (alts[i].x() == p.x() && alts[i].y() == p.y()) return i;
@@ -2413,7 +2416,10 @@ extern "C" int scs_uncovered_set_2d(const double* alt_xy, int n_alts,
   try {
     auto alts = build_voters(alt_xy, n_alts);
     auto voters = build_voters(voter_ideals_xy, n_voters);
-    auto unc = socialchoicelab::geometry::uncovered_set(alts, voters, cfg, k);
+    // Indices come from the core, not from a lookup by coordinates, so two
+    // alternatives at the same point each keep their own index.
+    const auto unc =
+        socialchoicelab::geometry::uncovered_set_indices(alts, voters, cfg, k);
     const int n = static_cast<int>(unc.size());
     *out_n = n;
     if (!out_indices || out_capacity == 0) return SCS_OK;  // size-query
@@ -2426,8 +2432,7 @@ extern "C" int scs_uncovered_set_2d(const double* alt_xy, int n_alts,
       return SCS_ERROR_BUFFER_TOO_SMALL;
     }
     for (int i = 0; i < n; ++i) {
-      int idx = find_alt_index(alts, unc[static_cast<size_t>(i)]);
-      out_indices[i] = (idx >= 0) ? idx : -1;
+      out_indices[i] = unc[static_cast<size_t>(i)];
     }
     return SCS_OK;
   } catch (const std::invalid_argument& e) {

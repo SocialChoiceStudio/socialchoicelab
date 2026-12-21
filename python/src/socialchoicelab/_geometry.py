@@ -258,6 +258,9 @@ def uncovered_set_2d(
     An alternative is uncovered if no other alternative beats it both
     directly and transitively (Miller 1980 covering relation).
 
+    Two alternatives at the same point are both uncovered or both covered,
+    and each is reported under its own index.
+
     Parameters
     ----------
     alt_xy:
@@ -272,7 +275,7 @@ def uncovered_set_2d(
     Returns
     -------
     numpy.ndarray of shape ``(n_uncovered,)`` and dtype ``int32``.
-        0-based indices of uncovered alternatives.
+        0-based indices of uncovered alternatives, in increasing order.
     """
     cfg, ka = _dist2(dist_config)
     alt_buf, alt_arr = _c_double_array(alt_xy)

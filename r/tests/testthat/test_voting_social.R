@@ -180,8 +180,13 @@ test_that("is_pareto_efficient returns logical", {
 
 test_that("is_pareto_efficient errors on out-of-range alt", {
   skip_without_lib()
-  expect_error(is_pareto_efficient(.prof(), 0L), "out of range")
-  expect_error(is_pareto_efficient(.prof(), 4L), "out of range")
+  expect_error(
+    is_pareto_efficient(.prof(), 0L),
+    "is_pareto_efficient: alt is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
+    fixed = TRUE
+  )
+  expect_error(is_pareto_efficient(.prof(), 4L), "alt is 4, but the profile has 3",
+               fixed = TRUE)
 })
 
 test_that("pareto_set and is_pareto_efficient agree", {
@@ -224,10 +229,52 @@ test_that("has/condorcet_winner_profile agree", {
   }
 })
 
+# A cycle: voter 1 A>B>C, voter 2 B>C>A, voter 3 C>A>B. No Condorcet winner.
+.cycle_prof <- function() {
+  profile_from_utility_matrix(c(3, 2, 1, 1, 3, 2, 2, 1, 3),
+                              n_voters = 3L, n_alts = 3L)
+}
+
+# Review finding S02c-004: an alternative that does not exist is an error, with
+# the same sentence as in Python apart from the argument name and numbering.
 test_that("is_condorcet_consistent errors on out-of-range alt", {
   skip_without_lib()
-  expect_error(is_condorcet_consistent(.prof(), 0L), "out of range")
-  expect_error(is_condorcet_consistent(.prof(), 4L), "out of range")
+  for (prof in list(.prof(), .cycle_prof())) {
+    expect_error(
+      is_condorcet_consistent(prof, 0L),
+      "is_condorcet_consistent: alt is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
+      fixed = TRUE
+    )
+    expect_error(is_condorcet_consistent(prof, 4L),
+                 "alt is 4, but the profile has 3", fixed = TRUE)
+    expect_error(is_condorcet_consistent(prof, 100L),
+                 "alt is 100, but the profile has 3", fixed = TRUE)
+  }
+})
+
+test_that("is_majority_consistent errors on out-of-range alt", {
+  skip_without_lib()
+  for (prof in list(.prof(), .cycle_prof())) {
+    expect_error(
+      is_majority_consistent(prof, 0L),
+      "is_majority_consistent: alt is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
+      fixed = TRUE
+    )
+    expect_error(is_majority_consistent(prof, 4L),
+                 "alt is 4, but the profile has 3", fixed = TRUE)
+    expect_error(is_majority_consistent(prof, 100L),
+                 "alt is 100, but the profile has 3", fixed = TRUE)
+  }
+})
+
+test_that("the two predicates differ when there is no Condorcet winner", {
+  skip_without_lib()
+  prof <- .cycle_prof()
+  expect_true(is.na(condorcet_winner_profile(prof)))
+  for (i in 1:3) {
+    expect_true(is_condorcet_consistent(prof, i))
+    expect_false(is_majority_consistent(prof, i))
+  }
 })
 
 test_that("is_majority_consistent implies is_condorcet_consistent", {

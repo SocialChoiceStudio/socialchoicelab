@@ -186,7 +186,7 @@ class TestErrorPaths:
 
     def test_is_pareto_efficient_out_of_range_raises(self):
         prof = _make_profile()
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError, match="alt_idx is 99"):
             scl.is_pareto_efficient(prof, 99)
 
     def test_make_dist_config_unknown_type_raises(self):

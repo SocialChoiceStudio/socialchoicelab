@@ -54,6 +54,7 @@ using socialchoicelab::geometry::DistConfig;
 using socialchoicelab::geometry::Polygon2E;
 using socialchoicelab::geometry::uncovered_set;
 using socialchoicelab::geometry::uncovered_set_boundary_2d;
+using socialchoicelab::geometry::uncovered_set_indices;
 using socialchoicelab::geometry::Yolk2d;
 using socialchoicelab::geometry::yolk_2d;
 
@@ -271,6 +272,67 @@ TEST(UncoveredSet, AlwaysNonEmpty_ForNonEmptyAlternatives) {
   auto us_winner = uncovered_set(winner_alts(), winner_voters());
   EXPECT_FALSE(us_cycle.empty()) << "Uncovered set must be non-empty";
   EXPECT_FALSE(us_winner.empty()) << "Uncovered set must be non-empty";
+}
+
+// ---------------------------------------------------------------------------
+// Indices: each alternative keeps its own index (review finding S03b-003)
+// ---------------------------------------------------------------------------
+
+TEST(UncoveredSetIndices, EmptyAlternatives_ReturnsEmpty) {
+  std::vector<Point2d> alts;
+  EXPECT_TRUE(uncovered_set_indices(alts, cycle_voters()).empty());
+}
+
+TEST(UncoveredSetIndices, WinnerInLastPlace_ReportsItsIndex) {
+  // The Condorcet winner of winner_alts() moved from index 0 to index 2.
+  std::vector<Point2d> alts = {Point2d(1.0, 0.0), Point2d(0.0, 1.0),
+                               Point2d(0.1, 0.1)};
+  EXPECT_EQ(uncovered_set_indices(alts, winner_voters()),
+            (std::vector<int>{2}));
+}
+
+TEST(UncoveredSetIndices, TwoUncoveredAlternativesAtOnePoint) {
+  // Alternatives 0 and 1 are at the same point, close to every voter, and
+  // both beat alternative 2. Neither beats the other, so both are uncovered.
+  std::vector<Point2d> alts = {Point2d(1.0, 1.0), Point2d(1.0, 1.0),
+                               Point2d(3.0, 3.0)};
+  std::vector<Point2d> voters = {Point2d(1.0, 1.0), Point2d(1.0, 1.1),
+                                 Point2d(1.1, 1.0)};
+  EXPECT_EQ(uncovered_set_indices(alts, voters), (std::vector<int>{0, 1}));
+
+  const auto points = uncovered_set(alts, voters);
+  ASSERT_EQ(points.size(), 2u);
+  EXPECT_EQ(points[0].x(), 1.0);
+  EXPECT_EQ(points[1].x(), 1.0);
+}
+
+TEST(UncoveredSetIndices, TwoCoveredAlternativesAtOnePoint) {
+  // Alternatives 1 and 2 are at the same point and alternative 0 covers both.
+  std::vector<Point2d> alts = {Point2d(1.0, 1.0), Point2d(3.0, 3.0),
+                               Point2d(3.0, 3.0)};
+  std::vector<Point2d> voters = {Point2d(1.0, 1.0), Point2d(1.0, 1.1),
+                                 Point2d(1.1, 1.0)};
+  EXPECT_EQ(uncovered_set_indices(alts, voters), (std::vector<int>{0}));
+}
+
+TEST(UncoveredSetIndices, CycleWithARepeatedAlternative_AllUncovered) {
+  // The Condorcet cycle of cycle_alts() with alternative 1 repeated at
+  // index 3: nothing is covered, and indices 1 and 3 are both reported.
+  auto alts = cycle_alts();
+  alts.push_back(alts[1]);
+  EXPECT_EQ(uncovered_set_indices(alts, cycle_voters()),
+            (std::vector<int>{0, 1, 2, 3}));
+}
+
+TEST(UncoveredSetIndices, PointsMatchIndices) {
+  const auto alts = cycle_alts();
+  const auto idx = uncovered_set_indices(alts, cycle_voters());
+  const auto pts = uncovered_set(alts, cycle_voters());
+  ASSERT_EQ(idx.size(), pts.size());
+  for (std::size_t i = 0; i < idx.size(); ++i) {
+    EXPECT_EQ(pts[i].x(), alts[static_cast<std::size_t>(idx[i])].x());
+    EXPECT_EQ(pts[i].y(), alts[static_cast<std::size_t>(idx[i])].y());
+  }
 }
 
 // ===========================================================================

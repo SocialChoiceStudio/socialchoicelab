@@ -2514,6 +2514,53 @@ TEST(CApi_UncoveredSet, BufferTooSmall) {
   EXPECT_EQ(out_n, 1);
 }
 
+// Each alternative keeps its own index (review findings S03b-003, S04f-003).
+
+TEST(CApi_UncoveredSet, WinnerInLastPlace_ReportsItsIndex) {
+  // kC4Alts with the Condorcet winner (1,0) moved from index 0 to index 2.
+  const double alts[] = {0.0, 0.0, 3.0, 0.0, 1.0, 0.0};
+  SCS_DistanceConfig dc = make_euc2d();
+  int indices[3] = {-1, -1, -1};
+  int out_n = -1;
+  char err[256] = {};
+  int rc = scs_uncovered_set_2d(alts, 3, kC4Voters, 3, &dc, SCS_MAJORITY_SIMPLE,
+                                indices, 3, &out_n, err, 256);
+  ASSERT_EQ(rc, SCS_OK) << err;
+  ASSERT_EQ(out_n, 1);
+  EXPECT_EQ(indices[0], 2);
+}
+
+TEST(CApi_UncoveredSet, TwoUncoveredAlternativesAtOnePoint) {
+  const double alts[] = {1.0, 1.0, 1.0, 1.0, 3.0, 3.0};
+  const double voters[] = {1.0, 1.0, 1.0, 1.1, 1.1, 1.0};
+  SCS_DistanceConfig dc = make_euc2d();
+  int indices[3] = {-1, -1, -1};
+  int out_n = -1;
+  char err[256] = {};
+  int rc = scs_uncovered_set_2d(alts, 3, voters, 3, &dc, SCS_MAJORITY_SIMPLE,
+                                indices, 3, &out_n, err, 256);
+  ASSERT_EQ(rc, SCS_OK) << err;
+  ASSERT_EQ(out_n, 2);
+  EXPECT_EQ(indices[0], 0);
+  EXPECT_EQ(indices[1], 1);
+}
+
+TEST(CApi_UncoveredSet, CycleWithARepeatedAlternative_AllUncovered) {
+  // A Condorcet cycle over alternatives 0, 1, 2; alternative 3 repeats
+  // alternative 1. Nothing is covered, so all four indices are reported.
+  const double alts[] = {0.0, 1.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0};
+  const double voters[] = {0.3, 1.0, 1.0, -2.0, -1.0, 0.3};
+  SCS_DistanceConfig dc = make_euc2d();
+  int indices[4] = {-1, -1, -1, -1};
+  int out_n = -1;
+  char err[256] = {};
+  int rc = scs_uncovered_set_2d(alts, 4, voters, 3, &dc, SCS_MAJORITY_SIMPLE,
+                                indices, 4, &out_n, err, 256);
+  ASSERT_EQ(rc, SCS_OK) << err;
+  ASSERT_EQ(out_n, 4);
+  for (int i = 0; i < 4; ++i) EXPECT_EQ(indices[i], i);
+}
+
 // ==========================================================================
 // C4 — Uncovered set boundary (continuous)
 // ==========================================================================
@@ -3625,6 +3672,72 @@ TEST(CApi_CondorcetProfile, MajorityConsistent_OnlyCWPasses) {
             SCS_OK)
       << err;
   EXPECT_EQ(out, 0);  // B does not beat A by majority
+
+  scs_profile_destroy(p);
+}
+
+// An index that names no alternative is an error for both predicates (review
+// findings S03b-006, S04f-004).
+TEST(CApi_CondorcetProfile, Predicates_OutOfRangeIndex_ReturnsError) {
+  char err[256] = {};
+  SCS_Profile* p = make_three_voter_profile(err, 256);
+  ASSERT_NE(p, nullptr) << err;
+
+  for (int bad : {-1, 3, 999}) {
+    int out = -7;
+    err[0] = '\0';
+    EXPECT_EQ(
+        scs_is_selected_by_condorcet_consistent_rules(p, bad, &out, err, 256),
+        SCS_ERROR_INVALID_ARGUMENT)
+        << "alt_idx = " << bad;
+    EXPECT_EQ(out, -7) << "out must be untouched on error";
+    EXPECT_NE(std::string(err).find("out of range [0, 3)"), std::string::npos)
+        << err;
+
+    out = -7;
+    err[0] = '\0';
+    EXPECT_EQ(
+        scs_is_selected_by_majority_consistent_rules(p, bad, &out, err, 256),
+        SCS_ERROR_INVALID_ARGUMENT)
+        << "alt_idx = " << bad;
+    EXPECT_EQ(out, -7) << "out must be untouched on error";
+    EXPECT_NE(std::string(err).find("out of range [0, 3)"), std::string::npos)
+        << err;
+  }
+  // The last valid index is accepted.
+  int out = -7;
+  EXPECT_EQ(scs_is_selected_by_condorcet_consistent_rules(p, 2, &out, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_EQ(out, 0);
+
+  scs_profile_destroy(p);
+}
+
+// With no Condorcet winner the two predicates give opposite answers, so a
+// test on this profile tells them apart; a profile with a winner cannot.
+TEST(CApi_CondorcetProfile, Predicates_DifferOnACycle) {
+  char err[256] = {};
+  // V0: A>B>C, V1: B>C>A, V2: C>A>B.
+  double u_cycle[] = {3, 2, 1, 1, 3, 2, 2, 1, 3};
+  SCS_Profile* p = scs_profile_from_utility_matrix(u_cycle, 3, 3, err, 256);
+  ASSERT_NE(p, nullptr) << err;
+
+  for (int alt = 0; alt < 3; ++alt) {
+    int out = -1;
+    ASSERT_EQ(
+        scs_is_selected_by_condorcet_consistent_rules(p, alt, &out, err, 256),
+        SCS_OK)
+        << err;
+    EXPECT_EQ(out, 1) << "no Condorcet winner: every alternative passes";
+
+    out = -1;
+    ASSERT_EQ(
+        scs_is_selected_by_majority_consistent_rules(p, alt, &out, err, 256),
+        SCS_OK)
+        << err;
+    EXPECT_EQ(out, 0) << "no alternative beats every other by majority";
+  }
 
   scs_profile_destroy(p);
 }

@@ -22,11 +22,16 @@ coordinates (length = 2 * n_alts).}
 \item{k}{Majority threshold: \code{"simple"} or a positive integer.}
 }
 \value{
-Integer vector of 1-based alternative indices in the uncovered set.
+Integer vector of 1-based alternative indices in the uncovered set,
+in increasing order.
 }
 \description{
 An alternative is uncovered if no other alternative beats it both directly
 (by majority) and transitively (Miller 1980 covering relation).
+}
+\details{
+Two alternatives at the same point are both uncovered or both covered, and
+each is reported under its own index.
 }
 \examples{
 \dontrun{

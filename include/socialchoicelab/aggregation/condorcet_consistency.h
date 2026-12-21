@@ -28,6 +28,8 @@
 #include <socialchoicelab/aggregation/profile.h>
 
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace socialchoicelab::aggregation {
@@ -52,6 +54,20 @@ inline int pairwise_count(const Profile& profile, int a, int b) {
 /// True iff strict majority of voters prefer a to b.
 inline bool majority_prefers_ordinal(const Profile& profile, int a, int b) {
   return pairwise_count(profile, a, b) > profile.n_voters / 2;
+}
+
+/// Throw unless winner is the index of an alternative in the profile.
+/// pairwise_count() treats an index that is in no ranking as ranked ahead of
+/// everything, so an unchecked bad index would be answered, not refused.
+inline void require_alternative_index(const Profile& profile, int winner,
+                                      const char* fn) {
+  if (winner < 0 || winner >= profile.n_alts) {
+    throw std::invalid_argument(
+        std::string(fn) + ": winner=" + std::to_string(winner) +
+        " is out of range [0, " + std::to_string(profile.n_alts) +
+        "). Enter a value between 0 and " + std::to_string(profile.n_alts - 1) +
+        ".");
+  }
 }
 
 }  // namespace detail
@@ -111,9 +127,11 @@ inline bool majority_prefers_ordinal(const Profile& profile, int a, int b) {
  * @param profile  Well-formed preference profile.
  * @param winner   Index of the candidate to test (0-based).
  * @return         true iff winner is Condorcet consistent.
+ * @throws std::invalid_argument if winner is out of [0, n_alts).
  */
 [[nodiscard]] inline bool is_condorcet_consistent(const Profile& profile,
                                                   int winner) {
+  detail::require_alternative_index(profile, winner, "is_condorcet_consistent");
   const auto cw = condorcet_winner_profile(profile);
   if (!cw.has_value()) return true;  // no CW: vacuously consistent
   return *cw == winner;
@@ -131,9 +149,11 @@ inline bool majority_prefers_ordinal(const Profile& profile, int a, int b) {
  * @param winner   Index of the candidate to test (0-based).
  * @return         true iff winner beats every other alternative by strict
  *                 majority.
+ * @throws std::invalid_argument if winner is out of [0, n_alts).
  */
 [[nodiscard]] inline bool is_majority_consistent(const Profile& profile,
                                                  int winner) {
+  detail::require_alternative_index(profile, winner, "is_majority_consistent");
   for (int b = 0; b < profile.n_alts; ++b) {
     if (b == winner) continue;
     if (!detail::majority_prefers_ordinal(profile, winner, b)) return false;

@@ -29,6 +29,22 @@ def _prof_ptr(profile):
     return profile._handle()
 
 
+def _check_alt_index(profile, alt_idx, fn: str) -> int:
+    """Return ``alt_idx`` as an int, or raise if the profile has no such alternative.
+
+    The message text is the same in the R binding (``.check_alt_index``),
+    apart from the argument name and the numbering (review finding S02c-004).
+    """
+    idx = int(alt_idx)
+    n_alts = profile.dims()[1]
+    if idx < 0 or idx >= n_alts:
+        raise ValueError(
+            f"{fn}: alt_idx is {idx}, but the profile has {n_alts} alternatives. "
+            f"Enter a whole number from 0 to {n_alts - 1}."
+        )
+    return idx
+
+
 # ---------------------------------------------------------------------------
 # Rankings
 # ---------------------------------------------------------------------------
@@ -168,10 +184,16 @@ def is_pareto_efficient(profile, alt_idx: int) -> bool:
     Returns
     -------
     bool
+
+    Raises
+    ------
+    ValueError
+        If ``alt_idx`` is not the index of an alternative in the profile.
     """
     out = _ffi.new("int *")
     err = new_err_buf()
-    _check(_lib.scs_is_pareto_efficient(_prof_ptr(profile), int(alt_idx), out, err, _ERR), err)
+    idx = _check_alt_index(profile, alt_idx, "is_pareto_efficient")
+    _check(_lib.scs_is_pareto_efficient(_prof_ptr(profile), idx, out, err, _ERR), err)
     return bool(out[0])
 
 
@@ -239,12 +261,18 @@ def is_condorcet_consistent(profile, alt_idx: int) -> bool:
     Returns
     -------
     bool
+
+    Raises
+    ------
+    ValueError
+        If ``alt_idx`` is not the index of an alternative in the profile.
     """
+    idx = _check_alt_index(profile, alt_idx, "is_condorcet_consistent")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(
         _lib.scs_is_selected_by_condorcet_consistent_rules(
-            _prof_ptr(profile), int(alt_idx), out, err, _ERR
+            _prof_ptr(profile), idx, out, err, _ERR
         ),
         err,
     )
@@ -268,12 +296,18 @@ def is_majority_consistent(profile, alt_idx: int) -> bool:
     Returns
     -------
     bool
+
+    Raises
+    ------
+    ValueError
+        If ``alt_idx`` is not the index of an alternative in the profile.
     """
+    idx = _check_alt_index(profile, alt_idx, "is_majority_consistent")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(
         _lib.scs_is_selected_by_majority_consistent_rules(
-            _prof_ptr(profile), int(alt_idx), out, err, _ERR
+            _prof_ptr(profile), idx, out, err, _ERR
         ),
         err,
     )

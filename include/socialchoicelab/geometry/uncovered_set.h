@@ -7,6 +7,8 @@
 //
 // Implements:
 //   covers(x, y, alternatives, voter_ideals, cfg, k)              → bool  [D1]
+//   uncovered_set_indices(alternatives, voter_ideals, cfg, k)
+//                                                         → vector<int> [D2]
 //   uncovered_set(alternatives, voter_ideals, cfg, k)             → vector [D2]
 //   uncovered_set_boundary_2d(voter_ideals, cfg, resolution, k)  → Polygon2E
 //   [D3]
@@ -98,10 +100,10 @@ namespace socialchoicelab::geometry {
 // ===========================================================================
 
 /**
- * @brief Returns the subset of alternatives not k-covered by any other.
+ * @brief Returns the indices of the alternatives not k-covered by any other.
  *
- * An alternative a is in the uncovered set iff no other alternative b satisfies
- * covers(b, a, alternatives, voter_ideals, cfg, k).
+ * Alternative i is in the uncovered set iff no other alternative j satisfies
+ * covers(alternatives[j], alternatives[i], alternatives, voter_ideals, cfg, k).
  *
  * Properties guaranteed by the theory:
  *   - The uncovered set is always non-empty (the covering relation has no
@@ -112,23 +114,29 @@ namespace socialchoicelab::geometry {
  *   - Increasing k (supermajority) weakens the majority condition, reducing
  *     coverings and weakly expanding the uncovered set.
  *
+ * Alternatives at the same point: no voter strictly prefers one to the other,
+ * so neither covers the other, and any third alternative that covers one
+ * covers both. They are therefore both in the uncovered set or both out of
+ * it, and each is reported under its own index.
+ *
  * Time complexity: O(m² · n) where m = |alternatives|, n = |voter_ideals|.
  *
  * @param alternatives  Finite set of alternatives.
  * @param voter_ideals  Voter ideal points.
  * @param cfg           Distance configuration.
  * @param k             Majority threshold; -1 = ⌊n/2⌋+1 (simple majority).
- * @return              Subset of @p alternatives not covered by any other.
+ * @return              0-based indices into @p alternatives, in increasing
+ *                      order, of the alternatives not covered by any other.
  * @throws std::invalid_argument if voter_ideals is empty or k ∉ [1, n].
  */
-[[nodiscard]] inline std::vector<core::types::Point2d> uncovered_set(
+[[nodiscard]] inline std::vector<int> uncovered_set_indices(
     const std::vector<core::types::Point2d>& alternatives,
     const std::vector<core::types::Point2d>& voter_ideals,
     const DistConfig& cfg = {}, int k = -1) {
   if (alternatives.empty()) return {};
 
   const int m = static_cast<int>(alternatives.size());
-  std::vector<core::types::Point2d> result;
+  std::vector<int> result;
   result.reserve(static_cast<std::size_t>(m));
 
   for (int i = 0; i < m; ++i) {
@@ -141,9 +149,36 @@ namespace socialchoicelab::geometry {
         is_covered = true;
       }
     }
-    if (!is_covered) {
-      result.push_back(alternatives[static_cast<std::size_t>(i)]);
-    }
+    if (!is_covered) result.push_back(i);
+  }
+  return result;
+}
+
+/**
+ * @brief Returns the subset of alternatives not k-covered by any other.
+ *
+ * The points of uncovered_set_indices(), in the same order. Use
+ * uncovered_set_indices() when the caller needs to know which alternative
+ * each point is: two alternatives at the same point cannot be told apart by
+ * their coordinates.
+ *
+ * @param alternatives  Finite set of alternatives.
+ * @param voter_ideals  Voter ideal points.
+ * @param cfg           Distance configuration.
+ * @param k             Majority threshold; -1 = ⌊n/2⌋+1 (simple majority).
+ * @return              Subset of @p alternatives not covered by any other.
+ * @throws std::invalid_argument if voter_ideals is empty or k ∉ [1, n].
+ */
+[[nodiscard]] inline std::vector<core::types::Point2d> uncovered_set(
+    const std::vector<core::types::Point2d>& alternatives,
+    const std::vector<core::types::Point2d>& voter_ideals,
+    const DistConfig& cfg = {}, int k = -1) {
+  const auto indices =
+      uncovered_set_indices(alternatives, voter_ideals, cfg, k);
+  std::vector<core::types::Point2d> result;
+  result.reserve(indices.size());
+  for (int i : indices) {
+    result.push_back(alternatives[static_cast<std::size_t>(i)]);
   }
   return result;
 }
