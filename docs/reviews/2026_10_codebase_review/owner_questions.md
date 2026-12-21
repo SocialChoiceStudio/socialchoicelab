@@ -1164,14 +1164,51 @@ What is the source for each formula? (The reviewer will add the papers to the in
   Conevska and Mutlu (2025) for the formula; the extracted text of that paper has no
   such formula (its equations were not checked as page images). Conevska and Mutlu
   name the Gaussian as an example of a reverse S-shaped loss and point to NOMINATE.
-- **Threshold: no source found.** In the extracted text, none of Conevska and Mutlu (2025), Singh (2013),
-  Tiemann, Poole and Rosenthal (1985), Carroll et al. (2013) or Tovey (2010) defines a
-  loss that is 0 within distance τ of the ideal and linear beyond it. The owner does
-  not know where the formula came from (2026-12-21). The published threshold rule that
-  was found is a different thing: in Tovey (2010), Mathematical Social Sciences 60,
-  section 3, a voter prefers a new point to the status quo only if it is closer to
-  their ideal by more than ε. That rule depends on which point is the status quo, so it
-  cannot be written as a loss function. See also Q19.
+- **Threshold: no voting source found.** No paper read so far uses a loss that is 0
+  within distance τ of the ideal and linear beyond it as a voter's loss. Read for this:
+  Conevska and Mutlu (2025), Singh (2013), Tiemann, Poole and Rosenthal (1985), Carroll
+  et al. (2013), Tovey (2010), Bräuninger (2007), Feld and Grofman (1991, first five
+  pages and one appendix page, read as page images), Salant and Goodstein (1990), Laver
+  and Sergenti (2012), Laver (2005), and Fowler and Laver (2008). The formula is also not in the legacy code
+  or in any project document; it was already in the first saved version (2026-03-04).
+  The owner does not know where it came from (2026-12-21).
+- **The formula matches one from machine learning (found 2026-12-21).** Threshold loss,
+  α · max(0, |d| − τ), is the same formula as Vapnik's "ε-insensitive loss" from support
+  vector regression: errors below a set amount cost nothing, larger errors cost
+  linearly. Checked by web search only, in Schölkopf, Smola, Williamson and Bartlett,
+  "New Support Vector Algorithms", which credits Vapnik; Vapnik (1995) was not read and
+  none of these is in `references/`. That the project's threshold loss came from this
+  formula is a guess; the only evidence is that the formulas are identical.
+- **The published threshold in the voting literature is a different rule (the ε
+  rule).** A voter prefers a new point to the status quo only if it is closer to their
+  ideal by more than ε. Sources: Bräuninger (2007), Journal of Theoretical Politics
+  19(2), section 3 (fullest definition: strict and weak preference, ε-winset, ε-core);
+  Tovey (2010), Mathematical Social Sciences 60, section 3; Feld and Grofman (1991),
+  Journal of Theoretical Politics 3(2), "benefit of the doubt"; Laver (2005), "switching
+  threshold" for voters choosing a party. Salant and Goodstein (1990) use the same idea
+  with the threshold in money.
+  The ε rule compares two options and is not transitive, so it cannot be written as a
+  loss function. See also Q19.
+- **Lead not followed:** Feld and Grofman (1991, p. 118) cite earlier work on "zones of
+  indifference": Kamlet et al. (1985), Chapman (1967, 1968), Wittman (1983), Budge and
+  Farlie (1977, ch. 6). None is in `references/`.
+
+**Related question from the owner (2026-12-21), not decided:** Is this threshold an idea
+that could be used with almost any distance metric, and so be offered as an optional
+setting to turn on, whatever utility or loss the agents use?
+
+Notes toward an answer (agent's reading, not a decision):
+- For the ε rule, yes when ε is in distance units, as in Bräuninger, Tovey, Feld and
+  Grofman, and Laver. The rule compares two distances, so it does not depend on the
+  loss type, and any distance metric gives the two distances. The papers define it for
+  Euclidean distance; using it with other metrics or with salience weights would be the
+  project's extension.
+- If the threshold is in utility units instead (Salant and Goodstein; the voting cost c
+  in Conevska and Mutlu), the result depends on the loss type. That is a design choice
+  to make before building it.
+- It can apply only where two options are compared (winset, pairwise majority, a voter
+  choosing between a current party and another). It does not give a ranking, so it has
+  no direct meaning for Borda-style rankings or for a single indifference curve.
 - **Not done:** none of these papers has an entry in `REFERENCE_INDEX.md` yet.
 
 ### Q22. Yolk with an even number of voters, or a supermajority
