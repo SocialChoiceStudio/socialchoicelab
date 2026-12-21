@@ -15,6 +15,7 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "scs_api.h"  // NOLINT(build/include_subdir)
@@ -1738,6 +1739,140 @@ TEST(CApi_Voronoi2d, HeapMatchesTwoStepExport) {
     EXPECT_EQ(heap.cell_start[j], cs[static_cast<size_t>(j)]) << "j=" << j;
   }
   scs_voronoi_cells_heap_destroy(&heap);
+}
+
+// Cells from the two-step export, one vector of (x, y) pairs per site.
+static std::vector<std::vector<std::pair<double, double>>> voronoi_cells_via_c(
+    const std::vector<double>& sites, double min_x, double min_y, double max_x,
+    double max_y) {
+  char err[256] = {};
+  const int n_sites = static_cast<int>(sites.size() / 2);
+  int total_pairs = 0, n_cells = 0;
+  EXPECT_EQ(
+      scs_voronoi_cells_2d_size(sites.data(), n_sites, min_x, min_y, max_x,
+                                max_y, &total_pairs, &n_cells, err, 256),
+      SCS_OK)
+      << err;
+  std::vector<double> xy(static_cast<std::size_t>(2 * total_pairs), 0.0);
+  std::vector<int> cell_start(static_cast<std::size_t>(n_cells + 1), -1);
+  int out_xy_n = 0;
+  EXPECT_EQ(scs_voronoi_cells_2d(sites.data(), n_sites, min_x, min_y, max_x,
+                                 max_y, xy.data(), total_pairs, &out_xy_n,
+                                 cell_start.data(), n_cells + 1, err, 256),
+            SCS_OK)
+      << err;
+  std::vector<std::vector<std::pair<double, double>>> cells(
+      static_cast<std::size_t>(n_cells));
+  for (int c = 0; c < n_cells; ++c) {
+    for (int k = cell_start[static_cast<std::size_t>(c)];
+         k < cell_start[static_cast<std::size_t>(c) + 1]; ++k) {
+      cells[static_cast<std::size_t>(c)].emplace_back(
+          xy[static_cast<std::size_t>(2 * k)],
+          xy[static_cast<std::size_t>(2 * k + 1)]);
+    }
+  }
+  return cells;
+}
+
+// The cell has exactly the expected vertices (any order, any start).
+static void expect_voronoi_vertex_set(
+    const std::vector<std::pair<double, double>>& cell,
+    const std::vector<std::pair<double, double>>& expected, int cell_idx) {
+  ASSERT_EQ(cell.size(), expected.size()) << "cell " << cell_idx;
+  for (const auto& e : expected) {
+    int hits = 0;
+    for (const auto& p : cell) {
+      if (std::abs(p.first - e.first) <= 1e-12 &&
+          std::abs(p.second - e.second) <= 1e-12) {
+        ++hits;
+      }
+    }
+    EXPECT_EQ(hits, 1) << "cell " << cell_idx << ": vertex (" << e.first << ", "
+                       << e.second << ") should appear exactly once";
+  }
+}
+
+static double voronoi_cell_area(
+    const std::vector<std::pair<double, double>>& cell) {
+  double twice = 0.0;
+  for (std::size_t i = 0; i < cell.size(); ++i) {
+    const auto& a = cell[i];
+    const auto& b = cell[(i + 1) % cell.size()];
+    twice += a.first * b.second - b.first * a.second;
+  }
+  return twice / 2.0;
+}
+
+TEST(CApi_Voronoi2d, TwoSitesVertexValues) {
+  // Sites (0,0) and (2,0): two rectangles split at x = 1.
+  auto cells = voronoi_cells_via_c({0.0, 0.0, 2.0, 0.0}, -0.5, -0.5, 2.5, 0.5);
+  ASSERT_EQ(cells.size(), 2u);
+  expect_voronoi_vertex_set(
+      cells[0], {{-0.5, -0.5}, {1.0, -0.5}, {1.0, 0.5}, {-0.5, 0.5}}, 0);
+  expect_voronoi_vertex_set(
+      cells[1], {{1.0, -0.5}, {2.5, -0.5}, {2.5, 0.5}, {1.0, 0.5}}, 1);
+}
+
+TEST(CApi_Voronoi2d, DividingLineThroughTwoBoxCorners) {
+  // Sites (0,0) and (1,1) in [-1,2]^2: the dividing line x + y = 1 passes
+  // through two box corners. Both cells were empty before the fix of
+  // review finding S02b-004.
+  auto cells = voronoi_cells_via_c({0.0, 0.0, 1.0, 1.0}, -1.0, -1.0, 2.0, 2.0);
+  ASSERT_EQ(cells.size(), 2u);
+  expect_voronoi_vertex_set(cells[0], {{-1.0, -1.0}, {2.0, -1.0}, {-1.0, 2.0}},
+                            0);
+  expect_voronoi_vertex_set(cells[1], {{2.0, -1.0}, {2.0, 2.0}, {-1.0, 2.0}},
+                            1);
+}
+
+TEST(CApi_Voronoi2d, ThreeSitesEveryCellPresent) {
+  // Sites (0,0), (2,0), (0,2) in [-1,3]^2: the line y = x passes through the
+  // corner (1,1) made by the other two lines and through two box corners.
+  // Only site 0 got a cell before the fix of review finding S02b-004.
+  const std::vector<double> sites = {0.0, 0.0, 2.0, 0.0, 0.0, 2.0};
+  auto cells = voronoi_cells_via_c(sites, -1.0, -1.0, 3.0, 3.0);
+  ASSERT_EQ(cells.size(), 3u);
+  expect_voronoi_vertex_set(
+      cells[0], {{-1.0, -1.0}, {1.0, -1.0}, {1.0, 1.0}, {-1.0, 1.0}}, 0);
+  expect_voronoi_vertex_set(
+      cells[1], {{1.0, -1.0}, {3.0, -1.0}, {3.0, 3.0}, {1.0, 1.0}}, 1);
+  expect_voronoi_vertex_set(
+      cells[2], {{-1.0, 1.0}, {1.0, 1.0}, {3.0, 3.0}, {-1.0, 3.0}}, 2);
+  double total = 0.0;
+  for (const auto& cell : cells) total += voronoi_cell_area(cell);
+  EXPECT_NEAR(total, 16.0, 1e-12);
+
+  // The heap export gives the same three cells.
+  char err[256] = {};
+  SCS_VoronoiCellsHeap heap{};
+  ASSERT_EQ(scs_voronoi_cells_2d_heap(sites.data(), 3, -1.0, -1.0, 3.0, 3.0,
+                                      &heap, err, 256),
+            SCS_OK)
+      << err;
+  ASSERT_EQ(heap.cell_start_len, 4);
+  EXPECT_EQ(heap.n_xy_pairs, 12);
+  for (int c = 0; c < 3; ++c) {
+    EXPECT_EQ(heap.cell_start[c + 1] - heap.cell_start[c], 4) << "cell " << c;
+  }
+  scs_voronoi_cells_heap_destroy(&heap);
+}
+
+TEST(CApi_Voronoi2d, SitesOnTheBoxCorners) {
+  // One site on each corner of [0,2]^2: four unit squares.
+  auto cells = voronoi_cells_via_c({0.0, 0.0, 2.0, 0.0, 2.0, 2.0, 0.0, 2.0},
+                                   0.0, 0.0, 2.0, 2.0);
+  ASSERT_EQ(cells.size(), 4u);
+  expect_voronoi_vertex_set(
+      cells[0], {{0.0, 0.0}, {1.0, 0.0}, {1.0, 1.0}, {0.0, 1.0}}, 0);
+  expect_voronoi_vertex_set(
+      cells[1], {{1.0, 0.0}, {2.0, 0.0}, {2.0, 1.0}, {1.0, 1.0}}, 1);
+  expect_voronoi_vertex_set(
+      cells[2], {{1.0, 1.0}, {2.0, 1.0}, {2.0, 2.0}, {1.0, 2.0}}, 2);
+  expect_voronoi_vertex_set(
+      cells[3], {{0.0, 1.0}, {1.0, 1.0}, {1.0, 2.0}, {0.0, 2.0}}, 3);
+  double total = 0.0;
+  for (const auto& cell : cells) total += voronoi_cell_area(cell);
+  EXPECT_NEAR(total, 4.0, 1e-12);
 }
 
 TEST(CApi_Voronoi2d, InvalidNSites) {

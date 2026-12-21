@@ -85,6 +85,12 @@ using EK = socialchoicelab::core::EpecKernel;
 
 /// Clip polygon P by the half-plane containing point keep_side_pt (the side
 /// of line L where keep_side_pt lies). Returns the intersection polygon.
+///
+/// A vertex that lies exactly on L is kept, and is added once. A crossing
+/// point is computed only for an edge whose two ends are strictly on opposite
+/// sides of L. When one end of an edge is on L, that end is itself the
+/// crossing point; adding it again would give the polygon a repeated vertex,
+/// which is_simple() rejects (review finding S02b-004).
 [[nodiscard]] inline Polygon2E clip_polygon_by_halfplane(
     const Polygon2E& P, const Line2E& L, const Point2E& keep_side_pt) {
   const auto side = L.oriented_side(keep_side_pt);
@@ -95,19 +101,19 @@ using EK = socialchoicelab::core::EpecKernel;
     const Point2E& v_prev = P[i == 0 ? P.size() - 1 : i - 1];
     const auto side_curr = L.oriented_side(v_curr);
     const auto side_prev = L.oriented_side(v_prev);
-    const bool in_curr =
-        (side_curr == side || side_curr == CGAL::ON_ORIENTED_BOUNDARY);
-    const bool in_prev =
-        (side_prev == side || side_prev == CGAL::ON_ORIENTED_BOUNDARY);
+    const bool on_curr = (side_curr == CGAL::ON_ORIENTED_BOUNDARY);
+    const bool on_prev = (side_prev == CGAL::ON_ORIENTED_BOUNDARY);
+    const bool in_curr = (side_curr == side || on_curr);
+    const bool in_prev = (side_prev == side || on_prev);
 
     if (in_curr) {
-      if (!in_prev) {
+      if (!in_prev && !on_curr) {
         auto pt = segment_line_intersection(v_prev, v_curr, L);
         if (pt) out.push_back(*pt);
       }
       out.push_back(v_curr);
     } else {
-      if (in_prev) {
+      if (in_prev && !on_prev) {
         auto pt = segment_line_intersection(v_prev, v_curr, L);
         if (pt) out.push_back(*pt);
       }

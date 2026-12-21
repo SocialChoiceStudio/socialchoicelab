@@ -142,3 +142,74 @@ def test_compute_voronoi_non_euclidean_raises():
                     salience_weights=[2.0, 1.0],
                 ),
             )
+
+
+# --- Every competitor gets a region (review finding S02b-004) ----------------
+#
+# Competitors at (0,0), (2,0), (0,2), with voters placed so the canvas box is a
+# square [lo, hi]^2. The dividing line between competitors 1 and 2 is y = x.
+# It passes through the box corners (lo,lo) and (hi,hi) and through (1,1),
+# where the other two dividing lines (x = 1 and y = 1) meet. Before the fix the
+# regions of competitors 1 and 2 were missing from the payload.
+
+_CORNER_VOTERS = np.array([[0.2, 0.2], [1.5, 0.1], [0.1, 1.5]])
+_CORNER_COMPETITORS = np.array([[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]])
+
+
+def _ring_area(ring):
+    twice = 0.0
+    for i, (ax, ay) in enumerate(ring):
+        bx, by = ring[(i + 1) % len(ring)]
+        twice += ax * by - bx * ay
+    return twice / 2.0
+
+
+def _assert_vertex_set(ring, expected):
+    assert len(ring) == len(expected)
+    for ex, ey in expected:
+        hits = sum(
+            1 for x, y in ring if abs(x - ex) <= 1e-12 and abs(y - ey) <= 1e-12
+        )
+        assert hits == 1, f"vertex ({ex}, {ey}) should appear exactly once in {ring}"
+
+
+def test_voronoi_region_for_every_competitor_when_line_hits_a_corner():
+    trace = scl.competition_run(
+        _CORNER_COMPETITORS,
+        ["sticker", "sticker", "sticker"],
+        _CORNER_VOTERS,
+        dist_config=scl.DistanceConfig(salience_weights=[1.0, 1.0]),
+        engine_config=_WS_ENGINE_CFG,
+    )
+    with trace:
+        n_rounds, n_competitors, _ = trace.dims()
+        html = sclp.animate_competition_canvas(
+            trace, voters=_CORNER_VOTERS, compute_voronoi=True
+        )
+    payload = _extract_payload(html)
+
+    lo, hi = payload["xlim"]
+    # The layout only tests the corner case if the box is a square with
+    # (1,1) inside it.
+    assert payload["ylim"] == [lo, hi]
+    assert lo < 0.0 and hi > 2.0
+
+    expected = {
+        0: [(lo, lo), (1.0, lo), (1.0, 1.0), (lo, 1.0)],
+        1: [(1.0, lo), (hi, lo), (hi, hi), (1.0, 1.0)],
+        2: [(lo, 1.0), (1.0, 1.0), (hi, hi), (lo, hi)],
+    }
+    frame_overlays = payload["overlays_frames"]
+    assert len(frame_overlays) == n_rounds + 1
+    for frame in frame_overlays:
+        entries = frame["candidate_regions"]
+        assert len(entries) == n_competitors == 3
+        assert sorted(e["candidate"] for e in entries) == [0, 1, 2]
+        total_area = 0.0
+        for entry in entries:
+            assert len(entry["polygons"]) == 1
+            ring = entry["polygons"][0]["ring"]
+            _assert_vertex_set(ring, expected[entry["candidate"]])
+            total_area += abs(_ring_area(ring))
+        box_area = (hi - lo) ** 2
+        assert total_area == pytest.approx(box_area, rel=1e-12)
