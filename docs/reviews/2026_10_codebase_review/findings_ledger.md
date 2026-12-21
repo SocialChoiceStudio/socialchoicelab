@@ -11,8 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 444, merged 24, decided 13, question 15, wontfix 11, fixed 56.
-- Fix packages finished (updated 2026-12-21): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 433, merged 24, decided 13, question 15, wontfix 11, fixed 67.
+- Fix packages finished (updated 2026-12-21): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21), F09 (726514d). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -124,22 +124,22 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02a-001 | P0 | none | fixed |  | - |  | fixed | Equal non-unit salience weights give a circle of the wrong radius | `stage_02a_core_rng_preference.md:159` | Stage 10: fixed in 01f5aba (PR #1). |
 | S02a-002 | P1 | P1 | fixed |  | F06 |  | confirmed | `reset_for_run` gives the same run seeds for nearby master seeds | `stage_02a_core_rng_preference.md:180` | Fixed in ade2c61 (PR #17), 2026-12-20. |
 | S02a-003 | P1 | P1 | open |  | F45 |  | confirmed | `level_set_2d` has its own p ≥ 100 → Chebyshev-square branch | `stage_02a_core_rng_preference.md:212` |  |
-| S02a-004 | P1 | P1 | open |  | F09 |  | confirmed | IC through a point round-trips through utility: Gaussian throws (2D) or returns nothing (1D) | `stage_02a_core_rng_preference.md:229` |  |
-| S02a-005 | P1 | P1 | open |  | F09 |  | confirmed | `level_set_1d` swallows invalid-argument errors and returns an empty set | `stage_02a_core_rng_preference.md:252` |  |
+| S02a-004 | P1 | P1 | fixed |  | F09 |  | confirmed | IC through a point round-trips through utility: Gaussian throws (2D) or returns nothing (1D) | `stage_02a_core_rng_preference.md:229` | Fixed in 726514d, 2026-12-21. |
+| S02a-005 | P1 | P1 | fixed |  | F09 |  | confirmed | `level_set_1d` swallows invalid-argument errors and returns an empty set | `stage_02a_core_rng_preference.md:252` | Fixed in 726514d, 2026-12-21. |
 | S02a-006 | P2 | P2 | open |  | F56 |  |  | Unused mutable global `StreamManager` singleton | `stage_02a_core_rng_preference.md:270` |  |
-| S02a-007 | P2 | P2 | open |  | F09 |  |  | Gaussian loss and its inverse lose precision near d = 0 | `stage_02a_core_rng_preference.md:288` |  |
+| S02a-007 | P2 | P2 | fixed |  | F09 |  |  | Gaussian loss and its inverse lose precision near d = 0 | `stage_02a_core_rng_preference.md:288` | Fixed in 726514d, 2026-12-21. |
 | S02a-008 | P2 | P2 | open |  | F46 |  |  | `uniform_real` returns inf when max − min overflows | `stage_02a_core_rng_preference.md:306` |  |
 | S02a-009 | P2 | P2 | open |  | F45 |  |  | Superellipse sampling gives inf at large p; `to_polygon` validates nothing | `stage_02a_core_rng_preference.md:319` | Q2 Implies asks for this check; the result (inf vertices, no validation) is new. |
-| S02a-010 | P2 | P2 | open |  | F09 |  |  | Most `level_set.h` branches have no C++ tests (65% line coverage) | `stage_02a_core_rng_preference.md:341` |  |
+| S02a-010 | P2 | P2 | fixed |  | F09 |  |  | Most `level_set.h` branches have no C++ tests (65% line coverage) | `stage_02a_core_rng_preference.md:341` | Fixed in 726514d, 2026-12-21. The Minkowski p <= 1 and p >= 100 branches and the `to_polygon` argument cases stay with F45 (S02a-003, S02a-009, S04a-003). |
 | S02a-011 | P3 | P3 | open |  | F48 | Q20 |  | `uniform_real` documents [min, max) but can return max | `stage_02a_core_rng_preference.md:361` |  |
 | S02a-012 | P3 | P3 | open |  | F46 |  |  | Unused distributions (`exponential`, `gamma`, `beta`, `discrete_choice`) have edge-case defects; remove rather than port | `stage_02a_core_rng_preference.md:377` |  |
 | S02a-013 | P3 | P3 | open |  | F46 |  |  | `engine()` is public, `draw_count_` is not observable, and `PRNG` is copyable | `stage_02a_core_rng_preference.md:393` |  |
 | S02a-014 | P3 | P3 | open |  | F46 |  |  | `skip(n)` discards raw engine outputs, not draws; the docs don't say so | `stage_02a_core_rng_preference.md:412` |  |
 | S02a-015 | P3 | P3 | open |  | F45 |  |  | The p = 2 fast path is the one unscaled Minkowski path left after Q2 | `stage_02a_core_rng_preference.md:422` |  |
 | S02a-016 | P3 | P3 | open |  | F68 |  |  | Core error messages omit the value entered | `stage_02a_core_rng_preference.md:434` |  |
-| S02a-017 | P3 | P3 | open |  | F09 |  |  | Inaccurate comments in `loss_functions.h` | `stage_02a_core_rng_preference.md:446` |  |
-| S02a-018 | P3 | P3 | open |  | F09 |  |  | `distance_to_utility` / `normalize_utility` take four adjacent defaulted `T` parameters | `stage_02a_core_rng_preference.md:458` |  |
-| S02a-019 | P3 | P3 | open |  | F09 |  |  | `level_set.h` docs and validation order | `stage_02a_core_rng_preference.md:470` |  |
+| S02a-017 | P3 | P3 | fixed |  | F09 |  |  | Inaccurate comments in `loss_functions.h` | `stage_02a_core_rng_preference.md:446` | Fixed in 726514d, 2026-12-21. |
+| S02a-018 | P3 | P3 | fixed |  | F09 |  |  | `distance_to_utility` / `normalize_utility` take four adjacent defaulted `T` parameters | `stage_02a_core_rng_preference.md:458` | Fixed in 726514d, 2026-12-21. |
+| S02a-019 | P3 | P3 | fixed |  | F09 |  |  | `level_set.h` docs and validation order | `stage_02a_core_rng_preference.md:470` | Fixed in 726514d, 2026-12-21. |
 | S02b-001 | P0 | none | fixed |  | - |  | fixed | Equal non-unit salience weights make every preferred-to polygon the wrong size | `stage_02b_geometry.md:109` | Stage 10: fixed in 01f5aba (PR #1). |
 | S02b-002 | P0 | P0 | fixed |  | F04 |  | confirmed | `yolk_2d` never moves from the voter centroid | `stage_02b_geometry.md:138` | Fixed in 9cd0f65 (PR #16), 2026-12-20. |
 | S02b-003 | P0 | none | fixed |  | - |  | fixed | Zero salience weight aborts the process in `winset_2d` | `stage_02b_geometry.md:174` | Stage 10: fixed in 01f5aba (PR #1). |
@@ -252,14 +252,14 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04a-001 | P1 | P1 | decided |  | F45 |  | confirmed | Two distance tests lock in the Chebyshev substitution at p >= 100 (Decision: Q2) | `stage_04a_core_preference_tests.md:38` | Q2 Implies rewrites test_distance_functions.cpp:275-300. |
 | S04a-002 | P1 | P1 | fixed |  | F06 |  | confirmed | No test can catch `reset_for_run` seed collisions (S02a-002) | `stage_04a_core_preference_tests.md:48` | Fixed in ade2c61 (PR #17), 2026-12-20. |
 | S04a-003 | P1 | P1 | open |  | F45 |  | confirmed | The p >= 100 → Chebyshev-square branch of `level_set_2d` has no test (S02a-003; Decision: Q2) | `stage_04a_core_preference_tests.md:55` |  |
-| S04a-004 | P1 | P1 | open |  | F09 |  | confirmed | No test of a level set or IC with Gaussian or Threshold loss (S02a-004, S02a-007, S02a-019) | `stage_04a_core_preference_tests.md:62` |  |
-| S04a-005 | P1 | P1 | open |  | F09 |  | confirmed | No test that `level_set_1d` rejects an invalid loss configuration (S02a-005) | `stage_04a_core_preference_tests.md:69` |  |
+| S04a-004 | P1 | P1 | fixed |  | F09 |  | confirmed | No test of a level set or IC with Gaussian or Threshold loss (S02a-004, S02a-007, S02a-019) | `stage_04a_core_preference_tests.md:62` | Fixed in 726514d, 2026-12-21. The threshold cases no longer apply: threshold loss was removed (Q19, Q21). |
+| S04a-005 | P1 | P1 | fixed |  | F09 |  | confirmed | No test that `level_set_1d` rejects an invalid loss configuration (S02a-005) | `stage_04a_core_preference_tests.md:69` | Fixed in 726514d, 2026-12-21. |
 | S04a-006 | P2 | P2 | decided |  | F45 |  |  | `AccuracyCheck` compares against a reference that copies the library's cutoff policy, at the wrong boundary, with a sub-ulp tolerance (S00-001; Decision: Q2) | `stage_04a_core_preference_tests.md:76` | Q2 Implies rewrites test_distance_speed.cpp:47-80, 162-181. |
 | S04a-007 | P2 | P2 | open |  | F45 |  |  | A correctness test sits in a binary labelled `benchmark`, so CI never runs it | `stage_04a_core_preference_tests.md:87` | Move AccuracyCheck out of the benchmark binary when Q2 rewrites it. |
 | S04a-008 | P2 | P2 | open |  | F46 |  |  | PRNG tests check ranges and averages only; five deliberate bugs survive | `stage_04a_core_preference_tests.md:96` |  |
-| S04a-009 | P2 | P2 | open |  | F09 |  |  | Level-set tests miss 1D weights, polygon orientation and many branches | `stage_04a_core_preference_tests.md:113` |  |
+| S04a-009 | P2 | P2 | fixed |  | F09 |  |  | Level-set tests miss 1D weights, polygon orientation and many branches | `stage_04a_core_preference_tests.md:113` | Fixed in 726514d, 2026-12-21. |
 | S04a-010 | P2 | P2 | open |  | F64 |  |  | No tests for SCP-001 and SCP-002 | `stage_04a_core_preference_tests.md:124` |  |
-| S04a-011 | P2 | P2 | open |  | F09 |  |  | Loss tests: `normalize_utility` has no value test; Gaussian expected values reuse the code's formula | `stage_04a_core_preference_tests.md:133` |  |
+| S04a-011 | P2 | P2 | fixed |  | F09 |  |  | Loss tests: `normalize_utility` has no value test; Gaussian expected values reuse the code's formula | `stage_04a_core_preference_tests.md:133` | Fixed in 726514d, 2026-12-21. |
 | S04a-012 | P2 | P2 | fixed |  | F06 |  |  | StreamManager contracts without tests | `stage_04a_core_preference_tests.md:143` | Fixed in ade2c61 (PR #17), 2026-12-20. The weak `EXPECT_NE` assertions it mentions are S04a-015 (F46). |
 | S04a-013 | P2 | P2 | open |  | F45 |  |  | Distance edge-case gaps, including the tests Q2 asks for (Decision: Q2) | `stage_04a_core_preference_tests.md:156` |  |
 | S04a-014 | P3 | P3 | open |  | F46 |  |  | Tests that exercise code scheduled for removal | `stage_04a_core_preference_tests.md:169` |  |

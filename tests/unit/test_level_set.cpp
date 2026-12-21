@@ -615,6 +615,21 @@ TEST(LevelSet2d, ManhattanAndChebyshevCornersAndOrientation) {
   EXPECT_DOUBLE_EQ(twice_signed_area(box), 32.0);
 }
 
+TEST(LevelSet2d, MinkowskiOrderBelowOneOrNotFiniteThrows) {
+  const LossConfig loss = make_loss(LossFunctionType::LINEAR);
+  for (double p : {0.5, 0.0, -1.0, std::numeric_limits<double>::quiet_NaN(),
+                   std::numeric_limits<double>::infinity()}) {
+    const std::string msg = invalid_argument_message([&] {
+      (void)level_set_2d(Point2d(0.0, 0.0), -1.0, loss,
+                         make_dist(DistanceType::MINKOWSKI, {1.0, 1.0}, p));
+    });
+    EXPECT_NE(
+        msg.find("level_set_2d: Minkowski order_p must be finite and >= 1"),
+        std::string::npos)
+        << "p = " << p << ": " << msg;
+  }
+}
+
 // --- ic_polygon_2d ---
 
 // Review finding S02a-004: with Gaussian loss the curve used to fail for a
