@@ -1144,6 +1144,35 @@ paper is in `REFERENCE_INDEX.md`.
 What is the source for each formula? (The reviewer will add the papers to the index.)
 
 **Answer:**
+**Gaussian half answered (2026-12-21). Threshold half still open.**
+
+- **Gaussian: the source is Poole and Rosenthal (1985),** "A spatial model for
+  legislative roll call analysis", American Journal of Political Science, equation (2),
+  p. 361: utility = β exp(−ω² d² / 2). Carroll, Lewis, Lo, Poole and Rosenthal (2013),
+  American Journal of Political Science 57(4), p. 1012, print the same formula and fix
+  ω = 0.5. Both PDFs are in `references/social_choice/core/`; the formulas were read
+  from the page images.
+- **The code matches it.** The code's loss is α(1 − e^(−βd²)) and utility is the
+  negative of loss, so the code's utility is the published utility minus the constant α.
+  Subtracting a constant changes no preference, no indifference curve and no utility
+  difference between two alternatives. The settings map as: `max_loss` (code's α) is
+  the published β; `steepness` (code's β) is the published ω² / 2. The default
+  steepness of 1 equals ω of about 1.41; Carroll et al.'s ω = 0.5 is a steepness of
+  0.125.
+- **Two comment faults, no change to results:** the code uses the letter β for
+  steepness where the papers use β for the height; and `loss_functions.h` cites
+  Conevska and Mutlu (2025) for the formula; the extracted text of that paper has no
+  such formula (its equations were not checked as page images). Conevska and Mutlu
+  name the Gaussian as an example of a reverse S-shaped loss and point to NOMINATE.
+- **Threshold: no source found.** In the extracted text, none of Conevska and Mutlu (2025), Singh (2013),
+  Tiemann, Poole and Rosenthal (1985), Carroll et al. (2013) or Tovey (2010) defines a
+  loss that is 0 within distance τ of the ideal and linear beyond it. The owner does
+  not know where the formula came from (2026-12-21). The published threshold rule that
+  was found is a different thing: in Tovey (2010), Mathematical Social Sciences 60,
+  section 3, a voter prefers a new point to the status quo only if it is closer to
+  their ideal by more than ε. That rule depends on which point is the status quo, so it
+  cannot be written as a loss function. See also Q19.
+- **Not done:** none of these papers has an entry in `REFERENCE_INDEX.md` yet.
 
 ### Q22. Yolk with an even number of voters, or a supermajority
 For an even number of voters there are two "median lines" per direction, with a band
