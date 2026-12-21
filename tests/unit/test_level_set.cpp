@@ -6,6 +6,7 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "socialchoicelab/core/types.h"
@@ -357,11 +358,11 @@ double twice_signed_area(const Polygon2d& poly) {
   return sum;
 }
 
-const LossFunctionType kAllLossTypes[] = {LossFunctionType::LINEAR,
-                                          LossFunctionType::QUADRATIC,
-                                          LossFunctionType::GAUSSIAN};
-
 }  // namespace
+
+static const LossFunctionType kAllLossTypes[] = {LossFunctionType::LINEAR,
+                                                 LossFunctionType::QUADRATIC,
+                                                 LossFunctionType::GAUSSIAN};
 
 // --- level_set_1d ---
 
