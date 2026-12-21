@@ -5,12 +5,49 @@
 
 #include <socialchoicelab/core/types.h>
 
+#include <cmath>
+#include <locale>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
 namespace socialchoicelab::competition {
 
 using core::types::PointNd;
+
+namespace detail {
+
+// Writes a number for an error message, independent of the global locale.
+[[nodiscard]] inline std::string format_double(double value) {
+  std::ostringstream out;
+  out.imbue(std::locale::classic());
+  out << value;
+  return out.str();
+}
+
+// Throws unless `value` is a finite number that is zero or greater.
+inline void require_finite_non_negative(double value, const char* where,
+                                        const char* name) {
+  if (!std::isfinite(value) || value < 0.0) {
+    throw std::invalid_argument(std::string(where) + ": " + name +
+                                " must be a finite number that is zero or "
+                                "greater. Got " +
+                                format_double(value) + ".");
+  }
+}
+
+// Throws unless `value` is a finite number greater than zero.
+inline void require_finite_positive(double value, const char* where,
+                                    const char* name) {
+  if (!std::isfinite(value) || value <= 0.0) {
+    throw std::invalid_argument(std::string(where) + ": " + name +
+                                " must be a finite number greater than zero. "
+                                "Got " +
+                                format_double(value) + ".");
+  }
+}
+
+}  // namespace detail
 
 enum class CompetitorStrategyKind {
   kSticker,
@@ -114,37 +151,36 @@ inline void validate_bounds(const CompetitionBounds& bounds) {
 }
 
 inline void validate_step_policy(const StepPolicyConfig& config) {
+  const char* where = "validate_step_policy";
   switch (config.kind) {
     case StepPolicyKind::kFixed:
-      if (config.fixed_step_size < 0.0) {
+      detail::require_finite_non_negative(config.fixed_step_size, where,
+                                          "fixed_step_size");
+      if (!std::isfinite(config.jitter) || config.jitter < 0.0 ||
+          config.jitter > 1.0) {
         throw std::invalid_argument(
-            "validate_step_policy: fixed_step_size must be non-negative.");
-      }
-      if (config.jitter < 0.0 || config.jitter > 1.0) {
-        throw std::invalid_argument(
-            "validate_step_policy: jitter must be in [0, 1]. "
+            "validate_step_policy: jitter must be a number from 0 to 1. "
             "Got " +
-            std::to_string(config.jitter) + ".");
+            detail::format_double(config.jitter) + ".");
       }
       return;
     case StepPolicyKind::kRandomUniform:
-      if (config.min_step_size < 0.0 || config.max_step_size < 0.0) {
-        throw std::invalid_argument(
-            "validate_step_policy: random-uniform step sizes must be "
-            "non-negative.");
-      }
+      detail::require_finite_non_negative(config.min_step_size, where,
+                                          "min_step_size");
+      detail::require_finite_non_negative(config.max_step_size, where,
+                                          "max_step_size");
       if (config.min_step_size > config.max_step_size) {
         throw std::invalid_argument(
             "validate_step_policy: min_step_size must be less than or equal "
-            "to max_step_size.");
+            "to max_step_size. Got min_step_size = " +
+            detail::format_double(config.min_step_size) +
+            " and max_step_size = " +
+            detail::format_double(config.max_step_size) + ".");
       }
       return;
     case StepPolicyKind::kShareDeltaProportional:
-      if (config.proportionality_constant < 0.0) {
-        throw std::invalid_argument(
-            "validate_step_policy: proportionality_constant must be "
-            "non-negative.");
-      }
+      detail::require_finite_non_negative(config.proportionality_constant,
+                                          where, "proportionality_constant");
       return;
   }
 }

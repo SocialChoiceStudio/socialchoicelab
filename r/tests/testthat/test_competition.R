@@ -197,3 +197,76 @@ test_that("hunter_sticker seat winner freezes in subsequent rounds", {
     )
   }
 })
+
+# --- Fix package F07 of the October 2026 review -----------------------------
+
+.f07_run <- function(strategies = c("sticker", "sticker"),
+                     competitors = c(0.0, 3.0),
+                     voters = c(0.1, 0.2, 2.9), ...) {
+  competition_run(
+    competitors, strategies, voters,
+    dist_config = make_dist_config(n_dims = 1L),
+    engine_config = make_competition_engine_config(...)
+  )
+}
+
+test_that("an aggregator moves to its supporters' average in one move", {
+  skip_without_lib()
+  # Competitor 1 is supported by the voters at 0.1 and 0.2, whose average is
+  # 0.15. The step size of 1 does not apply to an aggregator. Competitor 2 has
+  # no supporters and stays at 3.
+  trace <- .f07_run(
+    strategies = c("aggregator", "aggregator"),
+    voters = c(0.1, 0.2),
+    max_rounds = 1L,
+    step_config = make_competition_step_config(fixed_step_size = 1.0)
+  )
+  final <- trace$final_positions()
+  expect_equal(unname(drop(final[, 1])), c(0.15, 3), tolerance = 1e-12)
+})
+
+test_that("a run where nobody moves stops as converged under the cycle stop", {
+  skip_without_lib()
+  trace <- .f07_run(
+    max_rounds = 5L,
+    termination = make_competition_termination_config(stop_on_cycle = TRUE)
+  )
+  term <- trace$termination()
+  expect_true(term$terminated_early)
+  expect_identical(term$reason, "converged")
+})
+
+test_that("a signature_resolution of zero or below is an error", {
+  skip_without_lib()
+  for (bad in c(-1, 0)) {
+    expect_error(
+      .f07_run(termination = make_competition_termination_config(
+        stop_on_cycle = TRUE, signature_resolution = bad
+      )),
+      "signature_resolution must be a finite number greater than zero",
+      fixed = TRUE
+    )
+  }
+})
+
+test_that("an infinite step size is an error, also with the reflect boundary", {
+  skip_without_lib()
+  expect_error(
+    .f07_run(
+      strategies = c("sticker", "predator"),
+      boundary_policy = "reflect",
+      step_config = make_competition_step_config(fixed_step_size = Inf)
+    ),
+    "fixed_step_size must be a finite number",
+    fixed = TRUE
+  )
+})
+
+test_that("a top-k seat count above the number of competitors is an error", {
+  skip_without_lib()
+  expect_error(
+    .f07_run(seat_count = 3L),
+    "seat_count = 3 and 2 active competitor",
+    fixed = TRUE
+  )
+})

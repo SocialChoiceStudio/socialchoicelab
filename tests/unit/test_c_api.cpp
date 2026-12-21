@@ -806,6 +806,7 @@ TEST(CApi_Competition, RunTraceAndExportRoundData) {
   cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX;
   cfg.objective_kind = SCS_COMPETITION_OBJECTIVE_VOTE_SHARE;
   cfg.max_rounds = 2;
+  cfg.termination.signature_resolution = 1e-6;
 
   char err[256] = {};
   SCS_CompetitionTrace* trace =
@@ -910,6 +911,7 @@ TEST(CApi_Competition, TraceDistConfigReportsMetricUsedToRunIt) {
   cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX;
   cfg.objective_kind = SCS_COMPETITION_OBJECTIVE_VOTE_SHARE;
   cfg.max_rounds = 1;
+  cfg.termination.signature_resolution = 1e-6;
 
   char err[256] = {};
   SCS_CompetitionTrace* trace =
@@ -969,6 +971,7 @@ TEST(CApi_Competition, RunExperimentAndExportSummary) {
   cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX;
   cfg.objective_kind = SCS_COMPETITION_OBJECTIVE_VOTE_SHARE;
   cfg.max_rounds = 3;
+  cfg.termination.signature_resolution = 1e-6;
   cfg.termination.stop_on_convergence = 1;
   cfg.termination.position_epsilon = 1e-12;
 
@@ -3987,4 +3990,188 @@ TEST(CApi_UnregisteredStream, DrawsGeneratorsAndSampling_NameStreamAndFix) {
   expect_message(err);
 
   scs_stream_manager_destroy(mgr);
+}
+
+// ---------------------------------------------------------------------------
+// Competition: fix package F07 of the October 2026 review
+// ---------------------------------------------------------------------------
+
+namespace {
+
+struct F07Run {
+  SCS_CompetitionTrace* trace = nullptr;
+  std::string error;
+};
+
+// One-dimensional run with two competitors and unit salience weights.
+F07Run f07_run(const double* positions, const double* headings,
+               const int* strategies, const double* voters, int n_voters,
+               const SCS_CompetitionEngineConfig& cfg) {
+  double weights[1] = {1.0};
+  SCS_DistanceConfig dc{};
+  dc.distance_type = SCS_DIST_EUCLIDEAN;
+  dc.order_p = 2.0;
+  dc.salience_weights = weights;
+  dc.n_weights = 1;
+  char err[512] = {};
+  F07Run result;
+  result.trace = scs_competition_run(positions, headings, strategies, 2, voters,
+                                     n_voters, 1, &dc, &cfg, nullptr, err, 512);
+  result.error = err;
+  return result;
+}
+
+SCS_CompetitionEngineConfig f07_config() {
+  SCS_CompetitionEngineConfig cfg{};
+  cfg.seat_count = 1;
+  cfg.seat_rule = SCS_COMPETITION_SEAT_RULE_PLURALITY_TOP_K;
+  cfg.step_config.kind = SCS_COMPETITION_STEP_FIXED;
+  cfg.step_config.fixed_step_size = 1.0;
+  cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_PROJECT_TO_BOX;
+  cfg.objective_kind = SCS_COMPETITION_OBJECTIVE_VOTE_SHARE;
+  cfg.max_rounds = 3;
+  cfg.termination.signature_resolution = 1e-6;
+  return cfg;
+}
+
+const double kF07Stickers[2] = {0.0, 3.0};
+const double kF07Headings[2] = {0.0, 0.0};
+const int kF07Sticker = SCS_COMPETITION_STRATEGY_STICKER;
+const int kF07StickerKinds[2] = {kF07Sticker, kF07Sticker};
+const double kF07Voters[3] = {0.1, 0.2, 2.9};
+
+}  // namespace
+
+// Review finding S03c-006: a bad signature_resolution used to be replaced by
+// 1e-6 without a word. It is now passed through and rejected.
+TEST(CApi_Competition, BadSignatureResolutionIsRejected) {
+  for (const double bad : {-5.0, 0.0, std::numeric_limits<double>::quiet_NaN(),
+                           std::numeric_limits<double>::infinity()}) {
+    auto cfg = f07_config();
+    cfg.termination.stop_on_cycle = 1;
+    cfg.termination.cycle_memory = 4;
+    cfg.termination.signature_resolution = bad;
+    const auto run = f07_run(kF07Stickers, kF07Headings, kF07StickerKinds,
+                             kF07Voters, 3, cfg);
+    EXPECT_EQ(run.trace, nullptr) << "value " << bad;
+    EXPECT_NE(run.error.find("signature_resolution must be a finite number "
+                             "greater than zero"),
+              std::string::npos)
+        << run.error;
+    scs_competition_trace_destroy(run.trace);
+  }
+}
+
+// Review findings S02d-003 and S02d-010: an infinite step with the reflect
+// boundary used to hang, and a NaN step failed a round later with a message
+// about a position.
+TEST(CApi_Competition, NonFiniteStepSizeIsRejected) {
+  const int kinds[2] = {SCS_COMPETITION_STRATEGY_STICKER,
+                        SCS_COMPETITION_STRATEGY_PREDATOR};
+  for (const double bad : {std::numeric_limits<double>::quiet_NaN(),
+                           std::numeric_limits<double>::infinity()}) {
+    auto cfg = f07_config();
+    cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_REFLECT;
+    cfg.step_config.fixed_step_size = bad;
+    const auto run =
+        f07_run(kF07Stickers, kF07Headings, kinds, kF07Voters, 3, cfg);
+    EXPECT_EQ(run.trace, nullptr) << "value " << bad;
+    EXPECT_NE(run.error.find("fixed_step_size must be a finite number"),
+              std::string::npos)
+        << run.error;
+    scs_competition_trace_destroy(run.trace);
+  }
+}
+
+// A huge finite step with the reflect boundary returns at once, inside the
+// box. The C API box is the bounding box of all points widened by 1 on each
+// side, here [-1, 4].
+TEST(CApi_Competition, HugeStepWithReflectBoundaryFinishes) {
+  const int kinds[2] = {SCS_COMPETITION_STRATEGY_STICKER,
+                        SCS_COMPETITION_STRATEGY_PREDATOR};
+  auto cfg = f07_config();
+  cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_REFLECT;
+  cfg.step_config.fixed_step_size = 1e17;
+  const auto run =
+      f07_run(kF07Stickers, kF07Headings, kinds, kF07Voters, 3, cfg);
+  ASSERT_NE(run.trace, nullptr) << run.error;
+  double final_positions[2] = {};
+  char err[256] = {};
+  ASSERT_EQ(scs_competition_trace_final_positions(run.trace, final_positions, 2,
+                                                  err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_GE(final_positions[1], -1.0);
+  EXPECT_LE(final_positions[1], 4.0);
+  scs_competition_trace_destroy(run.trace);
+}
+
+// Review finding S02d-018.
+TEST(CApi_Competition, SeatCountIsCheckedBeforeTheFirstRound) {
+  auto too_many = f07_config();
+  too_many.seat_count = 3;
+  auto run = f07_run(kF07Stickers, kF07Headings, kF07StickerKinds, kF07Voters,
+                     3, too_many);
+  EXPECT_EQ(run.trace, nullptr);
+  EXPECT_NE(run.error.find("seat_count = 3 and 2 active competitor"),
+            std::string::npos)
+      << run.error;
+  scs_competition_trace_destroy(run.trace);
+
+  auto zero = f07_config();
+  zero.seat_count = 0;
+  run = f07_run(kF07Stickers, kF07Headings, kF07StickerKinds, kF07Voters, 3,
+                zero);
+  EXPECT_EQ(run.trace, nullptr);
+  EXPECT_NE(run.error.find("seat_count must be 1 or greater. Got 0."),
+            std::string::npos)
+      << run.error;
+  scs_competition_trace_destroy(run.trace);
+}
+
+// Review findings S02d-001 and S02d-007, through the C API. Competitor 0 is an
+// Aggregator supported by the voters at 0.1 and 0.2; it goes to their mean,
+// 0.15, in one move although the step size is 1. Competitor 1 is an Aggregator
+// with no supporters and keeps its position.
+TEST(CApi_Competition, AggregatorGoesToSupporterMeanAndIdleOneStays) {
+  const double positions[2] = {0.0, 3.0};
+  const int kinds[2] = {SCS_COMPETITION_STRATEGY_AGGREGATOR,
+                        SCS_COMPETITION_STRATEGY_AGGREGATOR};
+  const double voters[2] = {0.1, 0.2};
+  auto cfg = f07_config();
+  cfg.max_rounds = 1;
+  const auto run = f07_run(positions, kF07Headings, kinds, voters, 2, cfg);
+  ASSERT_NE(run.trace, nullptr) << run.error;
+
+  double final_positions[2] = {};
+  char err[256] = {};
+  ASSERT_EQ(scs_competition_trace_final_positions(run.trace, final_positions, 2,
+                                                  err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_DOUBLE_EQ(final_positions[0], (0.1 + 0.2) / 2);
+  EXPECT_DOUBLE_EQ(final_positions[1], 3.0);
+  scs_competition_trace_destroy(run.trace);
+}
+
+// Review finding S02d-013: with only the cycle stop on, a run where nobody
+// moves stops as converged, not as a cycle.
+TEST(CApi_Competition, StationaryRunUnderCycleStopReportsConverged) {
+  auto cfg = f07_config();
+  cfg.termination.stop_on_cycle = 1;
+  cfg.termination.cycle_memory = 4;
+  const auto run =
+      f07_run(kF07Stickers, kF07Headings, kF07StickerKinds, kF07Voters, 3, cfg);
+  ASSERT_NE(run.trace, nullptr) << run.error;
+
+  int terminated_early = 0;
+  SCS_CompetitionTerminationReason reason = SCS_COMPETITION_TERM_MAX_ROUNDS;
+  char err[256] = {};
+  ASSERT_EQ(scs_competition_trace_termination(run.trace, &terminated_early,
+                                              &reason, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_EQ(terminated_early, 1);
+  EXPECT_EQ(reason, SCS_COMPETITION_TERM_CONVERGED);
+  scs_competition_trace_destroy(run.trace);
 }

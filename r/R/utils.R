@@ -132,6 +132,15 @@ make_loss_config <- function(loss_type   = "linear",
 
 #' Create a competition step-policy configuration
 #'
+#' Sets how far a competitor moves each round. It applies to strategies that
+#' move by a step (\code{"hunter"}, \code{"predator"},
+#' \code{"hunter_sticker"}). It does not apply to \code{"aggregator"}, which
+#' moves straight to the average position of its supporters.
+#'
+#' The numbers used by the chosen \code{kind} must be finite and zero or
+#' greater, and \code{jitter} must be from 0 to 1. Other values are an error
+#' when the run starts.
+#'
 #' @param kind Character. One of \code{"fixed"}, \code{"random_uniform"}, or
 #'   \code{"share_delta_proportional"}.
 #' @param fixed_step_size Numeric. Used when \code{kind = "fixed"}.
@@ -178,14 +187,24 @@ make_competition_step_config <- function(kind = "fixed",
 
 #' Create a competition termination configuration
 #'
-#' @param stop_on_convergence Logical.
-#' @param position_epsilon Numeric.
-#' @param stop_on_cycle Logical.
-#' @param cycle_memory Integer.
-#' @param signature_resolution Numeric.
+#' A run that stops because no competitor moved reports the reason
+#' \code{"converged"}. This is so whether the convergence stop or the cycle
+#' stop noticed it. The reason \code{"cycle_detected"} means the competitors
+#' returned to positions they held two or more rounds earlier.
+#'
+#' @param stop_on_convergence Logical. Stop when no competitor moved more than
+#'   \code{position_epsilon} in a round.
+#' @param position_epsilon Numeric. Finite and zero or greater.
+#' @param stop_on_cycle Logical. Stop when the competitors' positions repeat
+#'   positions from one of the last \code{cycle_memory} rounds.
+#' @param cycle_memory Integer. How many past rounds are remembered.
+#' @param signature_resolution Numeric. Positions closer than this count as
+#'   the same position when looking for a repeat. Must be finite and greater
+#'   than zero, even when \code{stop_on_cycle} is \code{FALSE}; any other
+#'   value is an error when the run starts.
 #' @param stop_on_no_improvement Logical.
 #' @param no_improvement_window Integer.
-#' @param objective_epsilon Numeric.
+#' @param objective_epsilon Numeric. Finite and zero or greater.
 #'
 #' Each argument must be a single value of its type; \code{NULL}, \code{NA}
 #' or an empty vector is an error.
@@ -223,7 +242,9 @@ make_competition_termination_config <- function(
 
 #' Create a competition engine configuration
 #'
-#' @param seat_count Integer number of seats.
+#' @param seat_count Integer number of seats, 1 or greater. With
+#'   \code{seat_rule = "plurality_top_k"} it must not exceed the number of
+#'   competitors; a larger value is an error when the run starts.
 #' @param seat_rule Character. One of \code{"plurality_top_k"} or
 #'   \code{"hare_largest_remainder"}.
 #' @param step_config A step config from \code{\link{make_competition_step_config}}.

@@ -36,7 +36,17 @@ struct ElectionFeedback {
   std::vector<double> seat_shares;
   std::vector<std::vector<int>> supporter_indices;
   std::vector<std::vector<PointNd>> supporter_ideal_points;
-  std::vector<int> leader_ranking;
+};
+
+// The per-competitor results of one election. This is all a stored trace
+// round keeps: the full ElectionFeedback (voter rankings, supporter lists and
+// copies of supporters' ideal points) exists only while its round is being
+// computed.
+struct RoundElectionSummary {
+  std::vector<int> vote_totals;
+  std::vector<double> vote_shares;
+  std::vector<int> seats;
+  std::vector<double> seat_shares;
 };
 
 namespace detail {
@@ -109,17 +119,6 @@ namespace detail {
   return shares;
 }
 
-[[nodiscard]] inline std::vector<int> rank_by_totals(
-    const std::vector<int>& totals) {
-  std::vector<int> order(totals.size());
-  std::iota(order.begin(), order.end(), 0);
-  std::sort(order.begin(), order.end(), [&](int a, int b) {
-    if (totals[a] != totals[b]) return totals[a] > totals[b];
-    return a < b;
-  });
-  return order;
-}
-
 }  // namespace detail
 
 [[nodiscard]] inline ElectionFeedback evaluate_election_feedback(
@@ -158,7 +157,6 @@ namespace detail {
     feedback.supporter_indices[supported].push_back(voter);
     feedback.supporter_ideal_points[supported].push_back(voter_ideals[voter]);
   }
-  feedback.leader_ranking = detail::rank_by_totals(feedback.vote_totals);
 
   return feedback;
 }

@@ -1657,6 +1657,25 @@ Sergenti move as an opt-in setting; (c) keep today's rule as the default and add
 Sergenti move as an opt-in setting.
 
 **Answer:**
+**Decision (2026-12-20): option (a). The Aggregator moves to its supporters' average in
+one move, as published.** The step size does not apply to Aggregators. No opt-in setting
+is added.
+
+- **Basis:** the three sources give the same definition. Laver (2005) sets party policy at
+  the mean position, on each dimension, of the ideal points of current supporters. Fowler &
+  Laver (2008, p. 70) restate it. Laver & Sergenti (2012, ch. 3, p. 28) set party policy at
+  the centroid of current supporters' ideal points, and their Ch5 NetLogo model
+  (`aggregate`) assigns the party's coordinates to that mean. In all three, only the Hunter
+  and the Predator make a move of fixed length.
+- **This was not a design choice.** The question was framed as one because of the phrase
+  "Laver & Sergenti is the reference, not the target". The owner clarified on 2026-12-20
+  what that phrase covers: it is about Laver & Sergenti's NetLogo or R code as an
+  implementation, which the project does not have to copy. It is not about the definitions
+  of algorithms or other logic. Those definitions are followed.
+- **Implies:** where a fix touches a rule that the cited literature defines, the published
+  definition is the default, and a departure has to be decided by the owner as a departure.
+- **Done in:** package F07.
+
 
 ### Q65. Does the answer to Q38 cover every function that takes points?
 Q38 asks what the plot functions should do with an n x 2 matrix of voters. The same thing

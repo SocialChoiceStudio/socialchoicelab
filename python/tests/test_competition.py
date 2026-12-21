@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 import socialchoicelab as scl
 
@@ -194,3 +195,65 @@ def test_hunter_sticker_seat_winner_freezes():
             )
 
 
+
+
+# --- Fix package F07 of the October 2026 review -----------------------------
+
+
+def _f07_run(strategies=("sticker", "sticker"), voters=(0.1, 0.2, 2.9), **engine):
+    return scl.competition_run(
+        np.array([[0.0], [3.0]]),
+        list(strategies),
+        np.array([[v] for v in voters]),
+        dist_config=scl.DistanceConfig(salience_weights=[1.0]),
+        engine_config=scl.CompetitionEngineConfig(**engine),
+    )
+
+
+def test_aggregator_moves_to_supporter_average_in_one_move():
+    # Competitor 0 is supported by the voters at 0.1 and 0.2, whose average is
+    # 0.15.  The step size of 1 does not apply to an aggregator.  Competitor 1
+    # has no supporters and stays at 3.
+    with _f07_run(
+        strategies=("aggregator", "aggregator"),
+        voters=(0.1, 0.2),
+        max_rounds=1,
+        step_config=scl.CompetitionStepConfig(fixed_step_size=1.0),
+    ) as trace:
+        assert np.allclose(trace.final_positions()[:, 0], [0.15, 3.0], atol=1e-12)
+
+
+def test_stationary_run_stops_as_converged_under_cycle_stop():
+    with _f07_run(
+        max_rounds=5,
+        termination=scl.CompetitionTerminationConfig(stop_on_cycle=True),
+    ) as trace:
+        term = trace.termination()
+        assert term["terminated_early"] is True
+        assert term["reason"] == "converged"
+
+
+@pytest.mark.parametrize("bad", [-1.0, 0.0])
+def test_signature_resolution_of_zero_or_below_is_an_error(bad):
+    with pytest.raises(
+        Exception, match="signature_resolution must be a finite number greater than zero"
+    ):
+        _f07_run(
+            termination=scl.CompetitionTerminationConfig(
+                stop_on_cycle=True, signature_resolution=bad
+            )
+        )
+
+
+def test_infinite_step_size_is_an_error_also_with_reflect_boundary():
+    with pytest.raises(Exception, match="fixed_step_size must be a finite number"):
+        _f07_run(
+            strategies=("sticker", "predator"),
+            boundary_policy="reflect",
+            step_config=scl.CompetitionStepConfig(fixed_step_size=float("inf")),
+        )
+
+
+def test_top_k_seat_count_above_number_of_competitors_is_an_error():
+    with pytest.raises(Exception, match="seat_count = 3 and 2 active competitor"):
+        _f07_run(seat_count=3)

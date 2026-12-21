@@ -7,6 +7,7 @@
 #include <socialchoicelab/competition/initialization.h>
 #include <socialchoicelab/core/rng/stream_manager.h>
 
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -21,6 +22,12 @@ enum class CompetitionObjectiveKind {
 
 struct StrategyDecision {
   PointNd next_heading;
+  // When set, the competitor moves straight to this point in one move and the
+  // run's step policy is not used for it. The boundary policy still applies.
+  // Used by the Aggregator, which sets its position at the mean of its current
+  // supporters' ideal points (Laver 2005; Fowler & Laver 2008; Laver &
+  // Sergenti 2012, ch. 3).
+  std::optional<PointNd> target_position = std::nullopt;
 };
 
 struct AdaptationContext {
@@ -107,10 +114,16 @@ inline void validate_adaptation_context(const AdaptationContext& context) {
   return best_index;
 }
 
+// Mean of the supporters' ideal points. The list must not be empty: a
+// competitor with no supporters has no mean, and callers decide what it does
+// (the Aggregator keeps its position).
 [[nodiscard]] inline PointNd supporter_mean(
     const std::vector<PointNd>& supporters, int dimension) {
+  if (supporters.empty()) {
+    throw std::invalid_argument(
+        "supporter_mean: the supporter list is empty, so it has no mean.");
+  }
   PointNd mean = PointNd::Zero(dimension);
-  if (supporters.empty()) return mean;
   for (const auto& supporter : supporters) {
     mean += supporter;
   }

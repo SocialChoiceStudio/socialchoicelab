@@ -1227,6 +1227,12 @@ typedef struct SCS_ProfileImpl SCS_Profile;
 typedef struct SCS_CompetitionTraceImpl SCS_CompetitionTrace;
 typedef struct SCS_CompetitionExperimentImpl SCS_CompetitionExperiment;
 
+/**
+ * Competitor strategies. The Aggregator sets its position at the mean of its
+ * current supporters' ideal points in one move (Laver 2005; Fowler & Laver
+ * 2008; Laver & Sergenti 2012, ch. 3); the step configuration does not apply
+ * to it. An Aggregator with no supporters keeps its position.
+ */
 typedef enum {
   SCS_COMPETITION_STRATEGY_STICKER = 0,
   SCS_COMPETITION_STRATEGY_HUNTER = 1,
@@ -1257,6 +1263,14 @@ typedef enum {
   SCS_COMPETITION_OBJECTIVE_SEAT_SHARE = 1
 } SCS_CompetitionObjectiveKind;
 
+/**
+ * Why a run stopped.
+ * CONVERGED: no competitor moved in the last round. Reported by the
+ *   convergence stop, and by the cycle stop when the new state repeats the
+ *   state one round earlier.
+ * CYCLE_DETECTED: the new state repeats a state from two or more rounds
+ *   earlier, within cycle_memory. States are compared by position only.
+ */
 typedef enum {
   SCS_COMPETITION_TERM_MAX_ROUNDS = 0,
   SCS_COMPETITION_TERM_CONVERGED = 1,
@@ -1264,6 +1278,11 @@ typedef enum {
   SCS_COMPETITION_TERM_NO_IMPROVEMENT_WINDOW = 3
 } SCS_CompetitionTerminationReason;
 
+/**
+ * Step sizes for competitors that move by a step (not the Aggregator). The
+ * fields used by the selected kind must be finite and zero or greater; jitter
+ * must be from 0 to 1. Other values are rejected with an error.
+ */
 typedef struct {
   SCS_CompetitionStepPolicyKind kind;
   double fixed_step_size;
@@ -1273,6 +1292,12 @@ typedef struct {
   double jitter;
 } SCS_CompetitionStepConfig;
 
+/**
+ * Stopping rules. position_epsilon and objective_epsilon must be finite and
+ * zero or greater. signature_resolution must be finite and greater than zero
+ * even when stop_on_cycle is 0 (1e-6 is the usual value); it is passed to the
+ * engine unchanged, and any other value is rejected with an error.
+ */
 typedef struct {
   int stop_on_convergence;
   double position_epsilon;
@@ -1284,6 +1309,11 @@ typedef struct {
   double objective_epsilon;
 } SCS_CompetitionTerminationConfig;
 
+/**
+ * seat_count must be 1 or greater. With the plurality top-k seat rule it must
+ * not exceed the number of active competitors. Both are checked before the
+ * first round.
+ */
 typedef struct {
   int seat_count;
   SCS_CompetitionSeatRule seat_rule;

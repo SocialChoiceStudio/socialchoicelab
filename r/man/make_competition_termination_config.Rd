@@ -16,21 +16,26 @@ make_competition_termination_config(
 )
 }
 \arguments{
-\item{stop_on_convergence}{Logical.}
+\item{stop_on_convergence}{Logical. Stop when no competitor moved more than
+\code{position_epsilon} in a round.}
 
-\item{position_epsilon}{Numeric.}
+\item{position_epsilon}{Numeric. Finite and zero or greater.}
 
-\item{stop_on_cycle}{Logical.}
+\item{stop_on_cycle}{Logical. Stop when the competitors' positions repeat
+positions from one of the last \code{cycle_memory} rounds.}
 
-\item{cycle_memory}{Integer.}
+\item{cycle_memory}{Integer. How many past rounds are remembered.}
 
-\item{signature_resolution}{Numeric.}
+\item{signature_resolution}{Numeric. Positions closer than this count as
+the same position when looking for a repeat. Must be finite and greater
+than zero, even when \code{stop_on_cycle} is \code{FALSE}; any other
+value is an error when the run starts.}
 
 \item{stop_on_no_improvement}{Logical.}
 
 \item{no_improvement_window}{Integer.}
 
-\item{objective_epsilon}{Numeric.
+\item{objective_epsilon}{Numeric. Finite and zero or greater.
 
 Each argument must be a single value of its type; \code{NULL}, \code{NA}
 or an empty vector is an error.}
@@ -39,5 +44,8 @@ or an empty vector is an error.}
 Named list accepted by competition wrappers.
 }
 \description{
-Create a competition termination configuration
+A run that stops because no competitor moved reports the reason
+\code{"converged"}. This is so whether the convergence stop or the cycle
+stop noticed it. The reason \code{"cycle_detected"} means the competitors
+returned to positions they held two or more rounds earlier.
 }

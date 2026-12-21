@@ -19,7 +19,8 @@ namespace socialchoicelab::competition {
 struct CompetitionRoundRecord {
   int round_index = 0;
   std::vector<CompetitorState> evaluated_competitors;
-  ElectionFeedback feedback;
+  // Per-competitor votes, seats and shares, indexed by total competitor count.
+  RoundElectionSummary feedback;
 };
 
 struct CompetitionTrace {
@@ -51,6 +52,9 @@ struct CompetitionEngineConfig {
 struct CompetitionRoundStepResult {
   CompetitionRoundRecord record;
   std::vector<CompetitorState> next_competitors;
+  // The full election detail for this round (voter rankings and supporters),
+  // indexed by total competitor count. It is not copied into the trace.
+  ElectionFeedback feedback;
 };
 
 namespace detail {
@@ -122,6 +126,23 @@ inline void validate_engine_inputs(
         "validate_engine_inputs: at least one competitor must be active.");
   }
 
+  const int seat_count = config.election_feedback.seat_count;
+  if (seat_count < 1) {
+    throw std::invalid_argument(
+        "validate_engine_inputs: seat_count must be 1 or greater. Got " +
+        std::to_string(seat_count) + ".");
+  }
+  if (config.election_feedback.seat_rule == SeatRuleKind::kPluralityTopK &&
+      seat_count > static_cast<int>(active.size())) {
+    throw std::invalid_argument(
+        "validate_engine_inputs: with the plurality top-k seat rule, "
+        "seat_count must not exceed the number of active competitors. Got "
+        "seat_count = " +
+        std::to_string(seat_count) + " and " + std::to_string(active.size()) +
+        " active competitor(s). Lower seat_count or use the Hare largest "
+        "remainder rule.");
+  }
+
   const int dimension = competition_dimension(config.bounds);
   if (static_cast<int>(
           config.election_feedback.distance_config.salience_weights.size()) !=
@@ -178,11 +199,6 @@ inline void validate_engine_inputs(
     full.supporter_indices[i] = active_feedback.supporter_indices[k];
     full.supporter_ideal_points[i] = active_feedback.supporter_ideal_points[k];
   }
-
-  // Rebuild the leader ranking over all competitors. Inactive competitors (zero
-  // votes) will sort to the end, which is the correct interpretation: they are
-  // not in contention.
-  full.leader_ranking = rank_by_totals(full.vote_totals);
   return full;
 }
 
@@ -277,8 +293,12 @@ inline void validate_engine_inputs(
   CompetitionRoundStepResult result;
   result.record.round_index = round_index;
   result.record.evaluated_competitors = evaluated_competitors;
-  result.record.feedback = feedback;
+  result.record.feedback.vote_totals = feedback.vote_totals;
+  result.record.feedback.vote_shares = feedback.vote_shares;
+  result.record.feedback.seats = feedback.seats;
+  result.record.feedback.seat_shares = feedback.seat_shares;
   result.next_competitors = std::move(next_competitors);
+  result.feedback = feedback;
   return result;
 }
 
@@ -337,7 +357,11 @@ inline void validate_engine_inputs(
       const std::string signature = state_signature(
           step.next_competitors, config.termination.signature_resolution);
       if (has_cycle_signature(recent_signatures, signature)) {
-        trace.termination_reason = TerminationReason::kCycleDetected;
+        // A repeat of the state one round earlier means nobody moved: that is
+        // a resting state, not a cycle. A repeat of an older state is a cycle.
+        trace.termination_reason = signature == recent_signatures.back()
+                                       ? TerminationReason::kConverged
+                                       : TerminationReason::kCycleDetected;
         trace.terminated_early = true;
         competitors = std::move(step.next_competitors);
         break;

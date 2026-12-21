@@ -55,7 +55,6 @@ TEST(CompetitionElectionFeedback,
 
   EXPECT_EQ(feedback.vote_totals, (std::vector<int>{2, 1, 1}));
   EXPECT_EQ(feedback.seats, (std::vector<int>{1, 1, 0}));
-  EXPECT_EQ(feedback.leader_ranking, (std::vector<int>{0, 1, 2}));
   ASSERT_EQ(feedback.supporter_indices.size(), 3u);
   EXPECT_EQ(feedback.supporter_indices[0], (std::vector<int>{0, 1}));
   EXPECT_EQ(feedback.supporter_indices[1], (std::vector<int>{2}));
@@ -85,7 +84,6 @@ TEST(CompetitionElectionFeedback,
 
   EXPECT_EQ(feedback.vote_totals, (std::vector<int>{2, 2, 2}));
   EXPECT_EQ(feedback.seats, (std::vector<int>{2, 1, 1}));
-  EXPECT_EQ(feedback.leader_ranking, (std::vector<int>{0, 1, 2}));
   EXPECT_EQ(feedback.supporter_indices[2], (std::vector<int>{4, 5}));
 }
 
