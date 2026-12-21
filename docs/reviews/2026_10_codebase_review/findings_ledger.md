@@ -11,8 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 469, merged 24, decided 13, question 15, wontfix 11, fixed 31.
-- Fix packages finished (updated 2026-12-20): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 462, merged 24, decided 13, question 15, wontfix 11, fixed 38.
+- Fix packages finished (updated 2026-12-20): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -122,7 +122,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 |---|---|---|---|---|---|---|---|---|---|---|
 | S00-001 | P2 | P2 | decided |  | F45 |  |  | DistanceSpeedTest.AccuracyCheck fails at Minkowski order 100 | `stage_00_baseline.md:22` | Q2 answer: a test bug; compare with exact Minkowski at 1e-12 relative. |
 | S02a-001 | P0 | none | fixed |  | - |  | fixed | Equal non-unit salience weights give a circle of the wrong radius | `stage_02a_core_rng_preference.md:159` | Stage 10: fixed in 01f5aba (PR #1). |
-| S02a-002 | P1 | P1 | open |  | F06 |  | confirmed | `reset_for_run` gives the same run seeds for nearby master seeds | `stage_02a_core_rng_preference.md:180` |  |
+| S02a-002 | P1 | P1 | fixed |  | F06 |  | confirmed | `reset_for_run` gives the same run seeds for nearby master seeds | `stage_02a_core_rng_preference.md:180` | Fixed in ade2c61 (PR #17), 2026-12-20. |
 | S02a-003 | P1 | P1 | open |  | F45 |  | confirmed | `level_set_2d` has its own p ≥ 100 → Chebyshev-square branch | `stage_02a_core_rng_preference.md:212` |  |
 | S02a-004 | P1 | P1 | open |  | F09 |  | confirmed | IC through a point round-trips through utility: Gaussian throws (2D) or returns nothing (1D) | `stage_02a_core_rng_preference.md:229` |  |
 | S02a-005 | P1 | P1 | open |  | F09 |  | confirmed | `level_set_1d` swallows invalid-argument errors and returns an empty set | `stage_02a_core_rng_preference.md:252` |  |
@@ -160,7 +160,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02b-018 | P3 | P3 | open |  | F86 |  |  | `geometry_design.md` documents API that does not exist | `stage_02b_geometry.md:450` |  |
 | S02b-019 | P3 | P3 | wontfix |  | F40 |  |  | Heart leftovers to be removed (Q1) | `stage_02b_geometry.md:463` | Heart material removed under Q1. |
 | S02b-020 | P3 | P3 | open |  | F66 |  |  | Small API hygiene items in majority/core | `stage_02b_geometry.md:472` | Composite: negative k, pairwise_matrix ignores k, duplicated has_condorcet_winner. |
-| S02c-001 | P1 | P1 | open |  | F05 |  | confirmed | Hare largest remainder: floating-point remainders decide exact ties against the documented tie order | `stage_02c_aggregation.md:160` |  |
+| S02c-001 | P1 | P1 | fixed |  | F05 |  | confirmed | Hare largest remainder: floating-point remainders decide exact ties against the documented tie order | `stage_02c_aggregation.md:160` | Fixed in 3232d08 (PR #17), 2026-12-20. |
 | S02c-002 | P1 | P1 | open |  | F29 | Q27 | confirmed | `pairwise_ranking` is documented as Copeland but computes a different score than the library's Copeland | `stage_02c_aggregation.md:185` |  |
 | S02c-003 | P1 | P2 | open |  | F30 | Q28 | confirmed severity changed | `is_majority_consistent` uses a non-standard definition and states the logical relation backwards | `stage_02c_aggregation.md:216` |  |
 | S02c-004 | P1 | P1 | open |  | F10 |  | confirmed | Condorcet and majority predicates accept out-of-range indices and return `true`; Python passes them through, R rejects them | `stage_02c_aggregation.md:250` |  |
@@ -168,11 +168,11 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02c-006 | P2 | P2 | open |  | F18 |  |  | `rank_by_scores` loops forever on a NaN score | `stage_02c_aggregation.md:297` |  |
 | S02c-007 | P2 | P2 | open |  | F18 |  |  | Profiles with zero alternatives are accepted; downstream functions break their contracts or give internal errors | `stage_02c_aggregation.md:313` |  |
 | S02c-008 | P2 | P2 | open |  | F51 |  |  | Profile-based Condorcet and plurality results disagree with the geometry layer when voters are equidistant, and this is not documented | `stage_02c_aggregation.md:331` | Q7 keeps index ties in profiles; document the difference from the geometry layer. |
-| S02c-009 | P2 | P2 | open |  | F05 |  |  | Seat-allocation tests miss every error branch and every remainder tie | `stage_02c_aggregation.md:353` |  |
+| S02c-009 | P2 | P2 | fixed |  | F05 |  |  | Seat-allocation tests miss every error branch and every remainder tie | `stage_02c_aggregation.md:353` | Fixed in 3232d08 (PR #17), 2026-12-20. |
 | S02c-010 | P3 | P3 | open |  | F44 |  |  | Two more places still call `kRandom` the default | `stage_02c_aggregation.md:372` |  |
 | S02c-011 | P3 | P3 | open |  | F86 |  |  | Design doc claims every alternative in a Condorcet cycle is Pareto-efficient; false for four or more alternatives | `stage_02c_aggregation.md:384` |  |
 | S02c-012 | P3 | P3 | open |  | F86 |  |  | `social_ranking.h` contract text does not match the code | `stage_02c_aggregation.md:400` |  |
-| S02c-013 | P3 | P3 | open |  | F05 |  |  | `seat_allocation.h` has no documentation or citation, and the design doc does not cover it or `voter_sampler.h` | `stage_02c_aggregation.md:414` |  |
+| S02c-013 | P3 | P3 | fixed |  | F05 |  |  | `seat_allocation.h` has no documentation or citation, and the design doc does not cover it or `voter_sampler.h` | `stage_02c_aggregation.md:414` | Fixed in 3232d08 (PR #17), 2026-12-20. Source cited: Pukelsheim (2017), added to `references/REFERENCE_INDEX.md`. |
 | S02d-001 | P1 | P1 | open |  | F07 |  | confirmed | Aggregator with zero supporters moves towards the coordinate origin | `stage_02d_competition.md:114` |  |
 | S02d-002 | P1 | P1 | open |  | F31 | Q32 | confirmed | `share_delta_proportional` step policy never moves anyone | `stage_02d_competition.md:133` |  |
 | S02d-003 | P1 | P1 | open |  | F07 |  | confirmed | `kReflect` boundary policy loops forever for large or infinite steps | `stage_02d_competition.md:153` |  |
@@ -250,7 +250,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S03h-014 | P3 | P3 | open |  | F85 |  |  | Design doc does not match the header | `stage_03h_header_contract.md:172` |  |
 | S03h-015 | P3 | P3 | open |  | F37 |  |  | Heap-export failure state undocumented and uneven | `stage_03h_header_contract.md:187` |  |
 | S04a-001 | P1 | P1 | decided |  | F45 |  | confirmed | Two distance tests lock in the Chebyshev substitution at p >= 100 (Decision: Q2) | `stage_04a_core_preference_tests.md:38` | Q2 Implies rewrites test_distance_functions.cpp:275-300. |
-| S04a-002 | P1 | P1 | open |  | F06 |  | confirmed | No test can catch `reset_for_run` seed collisions (S02a-002) | `stage_04a_core_preference_tests.md:48` |  |
+| S04a-002 | P1 | P1 | fixed |  | F06 |  | confirmed | No test can catch `reset_for_run` seed collisions (S02a-002) | `stage_04a_core_preference_tests.md:48` | Fixed in ade2c61 (PR #17), 2026-12-20. |
 | S04a-003 | P1 | P1 | open |  | F45 |  | confirmed | The p >= 100 → Chebyshev-square branch of `level_set_2d` has no test (S02a-003; Decision: Q2) | `stage_04a_core_preference_tests.md:55` |  |
 | S04a-004 | P1 | P1 | open |  | F09 |  | confirmed | No test of a level set or IC with Gaussian or Threshold loss (S02a-004, S02a-007, S02a-019) | `stage_04a_core_preference_tests.md:62` |  |
 | S04a-005 | P1 | P1 | open |  | F09 |  | confirmed | No test that `level_set_1d` rejects an invalid loss configuration (S02a-005) | `stage_04a_core_preference_tests.md:69` |  |
@@ -260,7 +260,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04a-009 | P2 | P2 | open |  | F09 |  |  | Level-set tests miss 1D weights, polygon orientation and many branches | `stage_04a_core_preference_tests.md:113` |  |
 | S04a-010 | P2 | P2 | open |  | F64 |  |  | No tests for SCP-001 and SCP-002 | `stage_04a_core_preference_tests.md:124` |  |
 | S04a-011 | P2 | P2 | open |  | F09 |  |  | Loss tests: `normalize_utility` has no value test; Gaussian expected values reuse the code's formula | `stage_04a_core_preference_tests.md:133` |  |
-| S04a-012 | P2 | P2 | open |  | F06 |  |  | StreamManager contracts without tests | `stage_04a_core_preference_tests.md:143` |  |
+| S04a-012 | P2 | P2 | fixed |  | F06 |  |  | StreamManager contracts without tests | `stage_04a_core_preference_tests.md:143` | Fixed in ade2c61 (PR #17), 2026-12-20. The weak `EXPECT_NE` assertions it mentions are S04a-015 (F46). |
 | S04a-013 | P2 | P2 | open |  | F45 |  |  | Distance edge-case gaps, including the tests Q2 asks for (Decision: Q2) | `stage_04a_core_preference_tests.md:156` |  |
 | S04a-014 | P3 | P3 | open |  | F46 |  |  | Tests that exercise code scheduled for removal | `stage_04a_core_preference_tests.md:169` |  |
 | S04a-015 | P3 | P3 | open |  | F46 |  |  | Seed-dependent `EXPECT_NE` on small-range draws | `stage_04a_core_preference_tests.md:179` |  |
@@ -304,7 +304,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04d-001 | P1 | P1 | open |  | F51 |  | confirmed | Election-feedback test asserts lowest-index voter tie, seat tie and leader tie, all of which Q7/Q26 change | `stage_04d_aggregation_competition_tests.md:84` | Voter and leader ties change under Q7; the seat-tie expectation waits for Q26 (F54). |
 | S04d-002 | P1 | P1 | open |  | F51 |  | confirmed | Predator test asserts that the first of two jointly largest parties is the target | `stage_04d_aggregation_competition_tests.md:91` | Predator ties among others under Q7; a Predator tied with itself waits for Q29 (F54). |
 | S04d-003 | P1 | P2 | open |  | F30 | Q28 | confirmed severity changed | Four tests encode `is_majority_consistent` as "is the Condorcet winner" (S02c-003); Q28 is open | `stage_04d_aggregation_competition_tests.md:98` |  |
-| S04d-004 | P1 | P1 | open |  | F05 |  | confirmed | Hare tests use binary-exact quotients, so S02c-001 is invisible | `stage_04d_aggregation_competition_tests.md:109` |  |
+| S04d-004 | P1 | P1 | fixed |  | F05 |  | confirmed | Hare tests use binary-exact quotients, so S02c-001 is invisible | `stage_04d_aggregation_competition_tests.md:109` | Fixed in 3232d08 (PR #17), 2026-12-20. |
 | S04d-005 | P1 | P2 | open |  | F29 | Q27 | confirmed severity changed | `pairwise_ranking` is tested only on a profile where it agrees with Copeland (S02c-002) | `stage_04d_aggregation_competition_tests.md:116` |  |
 | S04d-006 | P1 | P1 | open |  | F10 |  | confirmed | No test of out-of-range indices for the Condorcet and majority predicates (S02c-004) | `stage_04d_aggregation_competition_tests.md:123` |  |
 | S04d-007 | P1 | P2 | decided |  | F46 |  | decided | Seeded tests cannot detect draw-order or portability changes (SCP-004, S02d-005, Q4) | `stage_04d_aggregation_competition_tests.md:130` | Stage 10: Q4 Implies lists profile_generators and golden-value tests. |
@@ -318,7 +318,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04d-015 | P2 | P2 | open |  | F80 |  |  | Large parts of the strategy code are never executed or never checked for randomness | `stage_04d_aggregation_competition_tests.md:188` |  |
 | S04d-016 | P2 | P2 | open |  | F80 |  |  | Several assertions are too weak to detect a wrong implementation | `stage_04d_aggregation_competition_tests.md:199` |  |
 | S04d-017 | P2 | P2 | open |  | F07 |  |  | Termination and step/engine validation branches are untested (S02d-010) | `stage_04d_aggregation_competition_tests.md:217` |  |
-| S04d-018 | P2 | P2 | merged | S02c-009 | F05 |  |  | Seat-allocation tests miss every error branch and pin lowest-index ties that Q26 has left open | `stage_04d_aggregation_competition_tests.md:224` | Same seat-allocation test gap; the pinned tie part waits for Q26. |
+| S04d-018 | P2 | P2 | merged | S02c-009 | F05 |  |  | Seat-allocation tests miss every error branch and pin lowest-index ties that Q26 has left open | `stage_04d_aggregation_competition_tests.md:224` | Same seat-allocation test gap; the pinned tie part waits for Q26. Primary S02c-009 fixed: fixed in 3232d08 (PR #17), 2026-12-20. The pinned tie tests are now marked "pending Q26"; the tie rule itself stays in F54. |
 | S04d-019 | P2 | P2 | open |  | F53 |  |  | Registry test and Hunter fixtures depend on `hunter_sticker` and on `previous_round_metrics` (Q8) | `stage_04d_aggregation_competition_tests.md:231` |  |
 | S04d-020 | P2 | P2 | open |  | F44 |  |  | No test of the default tie-break (Q3) | `stage_04d_aggregation_competition_tests.md:238` |  |
 | S04d-021 | P2 | P2 | open |  | F80 |  |  | No engine test asserts a multi-round trajectory with hand-computed values | `stage_04d_aggregation_competition_tests.md:245` |  |
