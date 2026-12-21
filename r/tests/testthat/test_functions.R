@@ -147,6 +147,164 @@ test_that("level_set_to_polygon returns a n×2 numeric matrix", {
   expect_gte(nrow(poly), 3L)
 })
 
+# Fix package F11: level_set_to_polygon checks the list it is given
+# (review findings S05a-010, S05b-005, S03a-003, S03a-011).
+
+f11_polygon <- function() {
+  level_set_2d(3, 4, -1, make_loss_config(loss_type = "linear"),
+               make_dist_config(distance_type = "manhattan", weights = c(1, 1)))
+}
+f11_circle <- function() {
+  level_set_2d(0, 0, -1, make_loss_config(loss_type = "linear"))
+}
+f11_superellipse <- function(p) {
+  ls <- f11_circle()
+  ls$type <- "superellipse"
+  ls$param1 <- 1
+  ls$exponent_p <- p
+  ls
+}
+
+test_that("a polygon level set reports the ideal point as its centre", {
+  skip_without_lib()
+  lc <- make_loss_config(loss_type = "linear")
+  for (dt in c("manhattan", "chebyshev")) {
+    ls <- level_set_2d(3, 4, -1, lc,
+                       make_dist_config(distance_type = dt, weights = c(1, 1)))
+    expect_identical(ls$type, "polygon")
+    expect_identical(ls$center_x, 3)
+    expect_identical(ls$center_y, 4)
+    expect_equal(unname(colMeans(ls$vertices)), c(3, 4), tolerance = 1e-12)
+  }
+})
+
+test_that("level_set_to_polygon needs exactly 4 polygon vertices", {
+  skip_without_lib()
+  ls <- f11_polygon()
+  expect_equal(unname(level_set_to_polygon(ls)), unname(ls$vertices))
+  bad <- ls
+  bad$vertices <- rbind(ls$vertices, c(9, 9), c(8, 8))
+  expect_error(level_set_to_polygon(bad),
+               "must be 4 rows of 2 finite numbers.*6 rows and 2 columns")
+  bad$vertices <- ls$vertices[1:3, ]
+  expect_error(level_set_to_polygon(bad), "3 rows and 2 columns")
+  bad$vertices <- ls$vertices[0, , drop = FALSE]
+  expect_error(level_set_to_polygon(bad), "0 rows and 2 columns")
+  bad$vertices <- c(1, 2, 3, 4)
+  expect_error(level_set_to_polygon(bad), "a numeric vector of length 4")
+  bad$vertices <- ls$vertices
+  bad$vertices[2, 1] <- NaN
+  expect_error(level_set_to_polygon(bad), "a value that is not finite")
+  bad$vertices <- matrix("a", 4, 2)
+  expect_error(level_set_to_polygon(bad), "4 rows of 2 finite numbers")
+  bad$vertices <- NULL
+  expect_error(level_set_to_polygon(bad),
+               "has no \"vertices\" \\(the 4 corner points\\)")
+})
+
+test_that("level_set_to_polygon checks the superellipse exponent", {
+  skip_without_lib()
+  for (p in c(0, -2, 0.999, 100.5, 5000)) {
+    expect_error(level_set_to_polygon(f11_superellipse(p), 8L),
+                 "\"exponent_p\" \\(the exponent\\) of level_set must be from 1 to 100")
+  }
+  for (p in list(NaN, Inf, NA_real_, "2", c(2, 3))) {
+    expect_error(level_set_to_polygon(f11_superellipse(p), 8L),
+                 "\"exponent_p\" \\(the exponent\\) of level_set must be a single finite number")
+  }
+  for (p in c(1, 1.5, 100)) {
+    poly <- level_set_to_polygon(f11_superellipse(p), 8L)
+    expect_identical(dim(poly), c(8L, 2L))
+    expect_true(all(is.finite(poly)))
+  }
+})
+
+test_that("level_set_to_polygon refuses a negative radius or semi-axis", {
+  skip_without_lib()
+  ls <- f11_circle()
+  ls$param0 <- -3
+  expect_error(level_set_to_polygon(ls),
+               "\"param0\" \\(the radius\\) of level_set must not be negative, but got -3")
+  ell <- f11_circle()
+  ell$type <- "ellipse"
+  ell$param1 <- -1
+  expect_error(level_set_to_polygon(ell),
+               "\"param1\" \\(the second semi-axis\\) of level_set must not be negative")
+  ell$param1 <- 1
+  ell$param0 <- -1
+  expect_error(level_set_to_polygon(ell), "\"param0\" \\(the first semi-axis\\)")
+})
+
+test_that("level_set_to_polygon gives an error for a broken list", {
+  skip_without_lib()
+  ls <- f11_circle()
+  bad <- ls
+  bad$param0 <- numeric(0)  # crashed R before F11
+  expect_error(level_set_to_polygon(bad),
+               "must be a single finite number, but got an empty numeric vector")
+  bad$param0 <- NULL
+  expect_error(level_set_to_polygon(bad),
+               "has no \"param0\" \\(the radius\\), which a \"circle\" level set needs. It has: type, center_x")
+  expect_error(level_set_to_polygon(list(type = "circle", radius = 2)),
+               "has no \"center_x\".*It has: type, radius")
+  expect_error(level_set_to_polygon(list("circle", 0, 0, 1, 1, 2)),
+               "level_set has no \"type\". It has: nothing")
+  bad <- ls
+  bad$center_x <- Inf
+  expect_error(level_set_to_polygon(bad), "\"center_x\" \\(the x coordinate of the centre\\)")
+  bad <- ls
+  bad$type <- "square"
+  expect_error(level_set_to_polygon(bad),
+               "has type \"square\", but the type must be \"circle\"")
+  bad$type <- c("circle", "circle")
+  expect_error(level_set_to_polygon(bad), "but the type must be")
+  expect_error(level_set_to_polygon("circle"),
+               "level_set must be the value returned by level_set_2d\\(\\), but got \"circle\"")
+  expect_error(level_set_to_polygon(NULL), "but got NULL")
+  # The C glue refuses a short list from a direct call.
+  expect_error(.Call("r_scs_level_set_to_polygon", list("circle", 0, 0, 1, 1, 2),
+                     8L, PACKAGE = "socialchoicelab"),
+               "list of 7 elements")
+})
+
+test_that("level_set_to_polygon reads a valid list by name and ignores unused elements", {
+  skip_without_lib()
+  ls <- f11_circle()
+  want <- level_set_to_polygon(ls, 8L)
+  expect_identical(level_set_to_polygon(rev(ls), 8L), want)
+  whole <- ls
+  whole$param0 <- 1L
+  whole$center_x <- 0L
+  expect_equal(level_set_to_polygon(whole, 8L), want)
+  extra <- ls
+  extra$param1 <- -9
+  extra$exponent_p <- -2
+  extra$vertices <- c(1, 2, 3)
+  extra$note <- "mine"
+  expect_identical(level_set_to_polygon(extra, 8L), want)
+})
+
+test_that("every level set from level_set_2d still converts, also at utility 0", {
+  skip_without_lib()
+  lc <- make_loss_config(loss_type = "linear")
+  configs <- list(
+    make_dist_config(distance_type = "euclidean", weights = c(1, 1)),
+    make_dist_config(distance_type = "euclidean", weights = c(1, 2)),
+    make_dist_config(distance_type = "minkowski", order_p = 3, weights = c(1, 2)),
+    make_dist_config(distance_type = "manhattan", weights = c(1, 2)),
+    make_dist_config(distance_type = "chebyshev", weights = c(1, 2))
+  )
+  for (dc in configs) {
+    for (level in c(0, -1)) {
+      ls <- level_set_2d(3, 4, level, lc, dc)
+      p1 <- level_set_to_polygon(ls, 16L)
+      p2 <- level_set_polygon_2d(3, 4, level, lc, dc, 16L)
+      expect_true(all(is.finite(p1)))
+      expect_equal(p1, p2, tolerance = 1e-12)
+    }
+  }
+})
+
 # ---------------------------------------------------------------------------
 # level_set_polygon_2d
 # ---------------------------------------------------------------------------

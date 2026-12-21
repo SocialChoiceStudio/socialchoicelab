@@ -165,7 +165,9 @@ SEXP r_scs_level_set_2d(SEXP ideal_x, SEXP ideal_y, SEXP util, SEXP loss_cfg,
 /* r_scs_level_set_to_polygon — reconstruct SCS_LevelSet2d from the R list
  * produced by r_scs_level_set_2d, then sample it as an n×2 vertex matrix.
  *
- * List element order matches r_scs_level_set_2d:
+ * The list comes from the R wrapper's .check_level_set(), which reads the
+ * user's list by name and returns it in this order (the order of
+ * r_scs_level_set_2d):
  *   [[1]] type (character)
  *   [[2]] center_x  [[3]] center_y  [[4]] param0  [[5]] param1
  *   [[6]] exponent_p  [[7]] vertices (matrix or NULL)
@@ -173,7 +175,27 @@ SEXP r_scs_level_set_2d(SEXP ideal_x, SEXP ideal_y, SEXP util, SEXP loss_cfg,
 SEXP r_scs_level_set_to_polygon(SEXP ls_list, SEXP n_samples_s) {
     SCS_LevelSet2d ls;
     memset(&ls, 0, sizeof(ls));
-    const char *tstr = CHAR(STRING_ELT(VECTOR_ELT(ls_list, 0), 0));
+    /* Backstop: the R wrapper (.check_level_set) builds this list and gives
+     * the end-user messages. These checks only stop a direct .Call() from
+     * reading memory R does not own (review finding S05b-005). */
+    if (TYPEOF(ls_list) != VECSXP || XLENGTH(ls_list) != 7) {
+        Rf_error("level_set_to_polygon: level_set must be a list of 7 "
+                 "elements. Pass the value returned by level_set_2d().");
+    }
+    SEXP type_s = VECTOR_ELT(ls_list, 0);
+    if (TYPEOF(type_s) != STRSXP || XLENGTH(type_s) != 1) {
+        Rf_error("level_set_to_polygon: the type of level_set must be one "
+                 "string. Pass the value returned by level_set_2d().");
+    }
+    for (int k = 1; k <= 5; k++) {
+        SEXP e = VECTOR_ELT(ls_list, k);
+        if (TYPEOF(e) != REALSXP || XLENGTH(e) != 1) {
+            Rf_error("level_set_to_polygon: element %d of level_set must be "
+                     "one number. Pass the value returned by level_set_2d().",
+                     k + 1);
+        }
+    }
+    const char *tstr = CHAR(STRING_ELT(type_s, 0));
     if      (strcmp(tstr, "circle")      == 0) ls.type = SCS_LEVEL_SET_CIRCLE;
     else if (strcmp(tstr, "ellipse")     == 0) ls.type = SCS_LEVEL_SET_ELLIPSE;
     else if (strcmp(tstr, "superellipse")== 0) ls.type = SCS_LEVEL_SET_SUPERELLIPSE;
@@ -184,14 +206,19 @@ SEXP r_scs_level_set_to_polygon(SEXP ls_list, SEXP n_samples_s) {
     ls.param0    = REAL(VECTOR_ELT(ls_list, 3))[0];
     ls.param1    = REAL(VECTOR_ELT(ls_list, 4))[0];
     ls.exponent_p= REAL(VECTOR_ELT(ls_list, 5))[0];
-    SEXP vmat = VECTOR_ELT(ls_list, 6);
-    if (ls.type == SCS_LEVEL_SET_POLYGON && vmat != R_NilValue) {
-        int nv = nrows(vmat);
-        ls.n_vertices = nv;
+    if (ls.type == SCS_LEVEL_SET_POLYGON) {
+        SEXP vmat = VECTOR_ELT(ls_list, 6);
+        if (TYPEOF(vmat) != REALSXP || !isMatrix(vmat) || nrows(vmat) != 4 ||
+            ncols(vmat) != 2) {
+            Rf_error("level_set_to_polygon: the vertices of a polygon "
+                     "level_set must be a 4 by 2 numeric matrix. Pass the "
+                     "value returned by level_set_2d().");
+        }
+        ls.n_vertices = 4;
         double *src = REAL(vmat);
-        for (int i = 0; i < nv && i < 4; i++) {
-            ls.vertices[2*i]   = src[i];       /* column 1: x */
-            ls.vertices[2*i+1] = src[nv + i];  /* column 2: y */
+        for (int i = 0; i < 4; i++) {
+            ls.vertices[2*i]   = src[i];      /* column 1: x */
+            ls.vertices[2*i+1] = src[4 + i];  /* column 2: y */
         }
     }
     char err[SCS_ERR_BUF_SIZE] = {0};

@@ -390,6 +390,121 @@ make_competition_engine_config <- function(
   invisible(NULL)
 }
 
+# A level set as level_set_2d() returns it, checked before
+# level_set_to_polygon() hands it to the library (review findings S05a-010,
+# S05b-005, S03a-003). The list can be edited or built by hand, so every
+# element the type needs is looked up by name and checked. Returns the list in
+# the fixed order and with the fixed types the C glue reads. The message texts
+# are the same in the Python binding (socialchoicelab._functions
+# ._check_level_set), apart from how a rejected value is described.
+.level_set_fields <- list(
+  circle = c("center_x", "center_y", "param0"),
+  ellipse = c("center_x", "center_y", "param0", "param1"),
+  superellipse = c("center_x", "center_y", "param0", "param1", "exponent_p"),
+  polygon = c("center_x", "center_y", "vertices")
+)
+
+.level_set_field_meaning <- function(field, type) {
+  switch(field,
+    center_x = "the x coordinate of the centre",
+    center_y = "the y coordinate of the centre",
+    param0 = if (type == "circle") "the radius" else "the first semi-axis",
+    param1 = "the second semi-axis",
+    exponent_p = "the exponent",
+    vertices = "the 4 corner points"
+  )
+}
+
+.check_level_set <- function(level_set, fn) {
+  hint <- " Pass the value returned by level_set_2d()."
+  if (!is.list(level_set) || is.data.frame(level_set)) {
+    stop(
+      fn, ": level_set must be the value returned by level_set_2d(), but got ",
+      .describe_value(level_set), ".", hint,
+      call. = FALSE
+    )
+  }
+  have <- names(level_set)
+  have <- have[!is.na(have) & nzchar(have)]
+  have_text <- if (length(have) > 0L) paste(have, collapse = ", ") else "nothing"
+  type <- level_set[["type"]]
+  if (!("type" %in% have)) {
+    stop(
+      fn, ": level_set has no \"type\". It has: ", have_text, ".", hint,
+      call. = FALSE
+    )
+  }
+  if (!is.character(type) || length(type) != 1L || is.na(type) ||
+        !(type %in% names(.level_set_fields))) {
+    stop(
+      fn, ": level_set has type ", .describe_value(type), ", but the type ",
+      "must be \"circle\", \"ellipse\", \"superellipse\" or \"polygon\".", hint,
+      call. = FALSE
+    )
+  }
+  out <- list(
+    type = type, center_x = 0, center_y = 0, param0 = 0, param1 = 0,
+    exponent_p = 0, vertices = NULL
+  )
+  for (field in .level_set_fields[[type]]) {
+    meaning <- .level_set_field_meaning(field, type)
+    value <- level_set[[field]]
+    if (!(field %in% have) || is.null(value)) {
+      stop(
+        fn, ": level_set has no \"", field, "\" (", meaning, "), which ",
+        if (type == "ellipse") "an" else "a", " \"", type, "\" level set needs. It has: ", have_text, ".", hint,
+        call. = FALSE
+      )
+    }
+    if (field == "vertices") {
+      ok <- is.matrix(value) && is.numeric(value) &&
+        identical(dim(value), c(4L, 2L)) && all(is.finite(value))
+      if (!ok) {
+        got <- if (is.matrix(value) && is.numeric(value)) {
+          if (identical(dim(value), c(4L, 2L))) {
+            "a value that is not finite"
+          } else {
+            paste0("a matrix with ", nrow(value), " rows and ", ncol(value),
+                   " columns")
+          }
+        } else {
+          .describe_value(value)
+        }
+        stop(
+          fn, ": \"vertices\" of level_set must be 4 rows of 2 finite ",
+          "numbers (x, y) for a polygon, but got ", got, ".", hint,
+          call. = FALSE
+        )
+      }
+      out$vertices <- matrix(as.double(value), nrow = 4L, ncol = 2L)
+      next
+    }
+    if (!is.numeric(value) || length(value) != 1L || !is.finite(value)) {
+      stop(
+        fn, ": \"", field, "\" (", meaning, ") of level_set must be a single ",
+        "finite number, but got ", .describe_value(value), ".", hint,
+        call. = FALSE
+      )
+    }
+    if (field %in% c("param0", "param1") && value < 0) {
+      stop(
+        fn, ": \"", field, "\" (", meaning, ") of level_set must not be ",
+        "negative, but got ", format(value), ".", hint,
+        call. = FALSE
+      )
+    }
+    if (field == "exponent_p" && (value < 1 || value > 100)) {
+      stop(
+        fn, ": \"exponent_p\" (the exponent) of level_set must be from 1 to ",
+        "100, but got ", format(value), ".", hint,
+        call. = FALSE
+      )
+    }
+    out[[field]] <- as.double(value)
+  }
+  out
+}
+
 # One weight per voter. The message text is the same in the Python binding
 # (socialchoicelab._types._check_weights_length).
 .check_weights_length <- function(weights, voter_ideals, fn) {

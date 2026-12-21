@@ -6,6 +6,10 @@ converted to numpy internally.  Array outputs are numpy ndarrays.
 
 from __future__ import annotations
 
+import math
+import numbers
+from collections.abc import Mapping
+
 import numpy as np
 
 from socialchoicelab._error import SCSError, _check, new_err_buf
@@ -39,6 +43,122 @@ __all__ = [
 _ERR = 512
 
 _LEVEL_SET_TYPE_NAMES = {0: "circle", 1: "ellipse", 2: "superellipse", 3: "polygon"}
+_LEVEL_SET_TYPE_CODES = {name: code for code, name in _LEVEL_SET_TYPE_NAMES.items()}
+
+# The keys each level set type needs (review finding S05c-009).
+_LEVEL_SET_FIELDS = {
+    "circle": ("center_x", "center_y", "param0"),
+    "ellipse": ("center_x", "center_y", "param0", "param1"),
+    "superellipse": ("center_x", "center_y", "param0", "param1", "exponent_p"),
+    "polygon": ("center_x", "center_y", "vertices"),
+}
+
+
+def _level_set_field_meaning(field: str, type_name: str) -> str:
+    if field == "param0":
+        return "the radius" if type_name == "circle" else "the first semi-axis"
+    return {
+        "center_x": "the x coordinate of the centre",
+        "center_y": "the y coordinate of the centre",
+        "param1": "the second semi-axis",
+        "exponent_p": "the exponent",
+        "vertices": "the 4 corner points",
+    }[field]
+
+
+def _describe_value(x) -> str:
+    """Describe a rejected value in a few words for an error message."""
+    if x is None:
+        return "None"
+    if isinstance(x, (str, bool, numbers.Number)):
+        return repr(x)
+    if isinstance(x, np.ndarray):
+        return f"an array of shape {x.shape}"
+    try:
+        return f"a {type(x).__name__} of length {len(x)}"
+    except TypeError:
+        return f"an object of type '{type(x).__name__}'"
+
+
+def _check_level_set(level_set, fn: str) -> dict:
+    """Check a level set before ``level_set_to_polygon`` hands it to the library.
+
+    The dict that :func:`level_set_2d` returns can be edited or built by hand,
+    so every key the type needs is checked (review findings S05c-009 and
+    S03a-003).  Returns a dict with the checked values of the keys the type
+    uses.  The message texts are the same in the R binding
+    (``.check_level_set``), apart from how a rejected value is described.
+    """
+    hint = " Pass the value returned by level_set_2d()."
+    if not isinstance(level_set, Mapping):
+        raise ValueError(
+            f"{fn}: level_set must be the value returned by level_set_2d(), "
+            f"but got {_describe_value(level_set)}.{hint}"
+        )
+    have_text = ", ".join(str(k) for k in level_set) or "nothing"
+    if "type" not in level_set:
+        raise ValueError(f'{fn}: level_set has no "type". It has: {have_text}.{hint}')
+    type_name = level_set["type"]
+    if not isinstance(type_name, str) or type_name not in _LEVEL_SET_FIELDS:
+        raise ValueError(
+            f"{fn}: level_set has type {_describe_value(type_name)}, but the type "
+            f'must be "circle", "ellipse", "superellipse" or "polygon".{hint}'
+        )
+    out: dict = {"type": type_name}
+    for field in _LEVEL_SET_FIELDS[type_name]:
+        meaning = _level_set_field_meaning(field, type_name)
+        value = level_set.get(field)
+        if value is None:
+            raise ValueError(
+                f'{fn}: level_set has no "{field}" ({meaning}), which '
+                f'{"an" if type_name == "ellipse" else "a"} "{type_name}" level set needs. It has: {have_text}.{hint}'
+            )
+        if field == "vertices":
+            got = None
+            try:
+                arr = np.asarray(value)
+                if arr.dtype.kind not in "fiu":
+                    raise TypeError
+                arr = arr.astype(np.float64)
+            except (TypeError, ValueError):
+                arr = None
+                got = _describe_value(value)
+            if arr is not None:
+                if arr.ndim == 2 and arr.shape != (4, 2):
+                    got = f"a matrix with {arr.shape[0]} rows and {arr.shape[1]} columns"
+                elif arr.ndim != 2:
+                    got = _describe_value(value)
+                elif not np.all(np.isfinite(arr)):
+                    got = "a value that is not finite"
+            if got is not None:
+                raise ValueError(
+                    f'{fn}: "vertices" of level_set must be 4 rows of 2 finite '
+                    f"numbers (x, y) for a polygon, but got {got}.{hint}"
+                )
+            out[field] = arr
+            continue
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, numbers.Real)
+            or not math.isfinite(value)
+        ):
+            raise ValueError(
+                f'{fn}: "{field}" ({meaning}) of level_set must be a single '
+                f"finite number, but got {_describe_value(value)}.{hint}"
+            )
+        value = float(value)
+        if field in ("param0", "param1") and value < 0:
+            raise ValueError(
+                f'{fn}: "{field}" ({meaning}) of level_set must not be '
+                f"negative, but got {value:g}.{hint}"
+            )
+        if field == "exponent_p" and not 1.0 <= value <= 100.0:
+            raise ValueError(
+                f'{fn}: "exponent_p" (the exponent) of level_set must be from 1 to '
+                f"100, but got {value:g}.{hint}"
+            )
+        out[field] = value
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -284,7 +404,8 @@ def level_set_2d(
     dict with keys:
         ``type`` — ``"circle"``, ``"ellipse"``, ``"superellipse"``, or
         ``"polygon"``.
-        ``center_x``, ``center_y`` — centre of the level set.
+        ``center_x``, ``center_y`` — centre of the level set: the ideal
+        point, for every type.
         ``param0`` — radius (circle) or first semi-axis.
         ``param1`` — second semi-axis (ellipse / superellipse).
         ``exponent_p`` — Minkowski exponent (superellipse).
@@ -339,27 +460,34 @@ def level_set_to_polygon(level_set: dict, num_samples: int = 64) -> np.ndarray:
     Returns
     -------
     numpy.ndarray of shape ``(n_pts, 2)``.
+
+    Raises
+    ------
+    ValueError
+        If ``level_set`` is not a shape :func:`level_set_2d` could have
+        returned.  A dict returned by :func:`level_set_2d` always passes.  A
+        dict that was edited or built by hand must have the keys its ``type``
+        needs: ``center_x`` and ``center_y`` for every type; ``param0`` for a
+        circle; ``param0`` and ``param1`` for an ellipse; those two and
+        ``exponent_p`` (from 1 to 100) for a superellipse; ``vertices`` (4
+        rows of 2 numbers) for a polygon.  Numbers must be finite, and
+        ``param0`` and ``param1`` must not be negative.  Keys a type does not
+        use are ignored.
     """
+    checked = _check_level_set(level_set, "level_set_to_polygon")
     ls = _ffi.new("SCS_LevelSet2d *")
-    type_map = {"circle": 0, "ellipse": 1, "superellipse": 2, "polygon": 3}
-    t = type_map.get(level_set.get("type", ""), -1)
-    if t < 0:
-        raise ValueError(f"Unknown level_set type: {level_set.get('type')!r}")
-    ls.type = t
-    ls.center_x = float(level_set.get("center_x", 0.0))
-    ls.center_y = float(level_set.get("center_y", 0.0))
-    ls.param0 = float(level_set.get("param0", 0.0))
-    ls.param1 = float(level_set.get("param1", 0.0))
-    ls.exponent_p = float(level_set.get("exponent_p", 2.0))
-    verts = level_set.get("vertices")
-    if verts is not None:
-        nv = len(verts)
-        ls.n_vertices = nv
-        for i in range(nv):
-            ls.vertices[2 * i] = float(verts[i][0])
-            ls.vertices[2 * i + 1] = float(verts[i][1])
-    else:
-        ls.n_vertices = 0
+    ls.type = _LEVEL_SET_TYPE_CODES[checked["type"]]
+    ls.center_x = checked["center_x"]
+    ls.center_y = checked["center_y"]
+    ls.param0 = checked.get("param0", 0.0)
+    ls.param1 = checked.get("param1", 0.0)
+    ls.exponent_p = checked.get("exponent_p", 0.0)
+    ls.n_vertices = 0
+    if "vertices" in checked:
+        ls.n_vertices = 4
+        for i in range(4):
+            ls.vertices[2 * i] = checked["vertices"][i, 0]
+            ls.vertices[2 * i + 1] = checked["vertices"][i, 1]
 
     # Size query
     out_n = _ffi.new("int *")

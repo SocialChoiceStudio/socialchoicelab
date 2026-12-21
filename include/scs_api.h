@@ -169,6 +169,8 @@ typedef enum {
 /**
  * @brief 2D level-set result.
  *
+ * center_x/y is the ideal point for every type.
+ *
  * Fields by type:
  *   CIRCLE:       center_x/y, param0 = radius.
  *   ELLIPSE:      center_x/y, param0 = semi_axis_0, param1 = semi_axis_1.
@@ -176,6 +178,9 @@ typedef enum {
  *                 exponent_p.
  *   POLYGON:      center_x/y, n_vertices (always 4),
  *                 vertices[0..2*n_vertices-1] as [x0,y0, x1,y1, x2,y2, x3,y3].
+ *
+ * scs_level_set_to_polygon checks these fields; see its documentation for the
+ * allowed values.
  */
 typedef struct {
   SCS_LevelSetType type;
@@ -351,6 +356,19 @@ SCS_API int scs_level_set_2d(double ideal_x, double ideal_y,
  * SCS_ERROR_BUFFER_TOO_SMALL is returned and *out_n is set to the required
  * size. Otherwise the vertices are written and *out_n is set to the count
  * written.
+ *
+ * **Checks on level_set:** a level set returned by scs_level_set_2d always
+ * passes. One built or edited by hand must describe a shape scs_level_set_2d
+ * could have returned, or the call returns SCS_ERROR_INVALID_ARGUMENT with a
+ * message that names the field and the value:
+ *   - every type: center_x and center_y finite;
+ *   - CIRCLE: param0 finite and >= 0 (0 is the single point at utility 0);
+ *   - ELLIPSE: param0 and param1 finite and >= 0;
+ *   - SUPERELLIPSE: as ELLIPSE, and exponent_p finite with
+ *     1 <= exponent_p <= 100 (scs_level_set_2d returns a POLYGON from 100
+ *     upward);
+ *   - POLYGON: n_vertices == 4 and all 8 vertex coordinates finite.
+ * Fields a type does not use are ignored.
  *
  * @param level_set       Input level-set (from scs_level_set_2d).
  * @param num_samples     Samples for smooth shapes (>= 3); ignored for POLYGON.

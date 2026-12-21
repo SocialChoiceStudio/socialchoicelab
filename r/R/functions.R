@@ -184,9 +184,10 @@ ic_interval_1d <- function(ideal, reference_x,
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @return Named list with elements: \code{type} (character), \code{center_x},
-#'   \code{center_y}, \code{param0}, \code{param1}, \code{exponent_p}
-#'   (numerics), \code{vertices} (4 × 2 matrix for polygons, \code{NULL}
-#'   otherwise).
+#'   \code{center_y} (the ideal point, for every type), \code{param0} (radius
+#'   of a circle, or first semi-axis), \code{param1} (second semi-axis),
+#'   \code{exponent_p} (superellipse only), \code{vertices} (4 × 2 matrix for
+#'   polygons, \code{NULL} otherwise).
 #' @examples
 #' \dontrun{
 #' # Circle centred at (1, 2) with linear loss at utility -0.5.
@@ -212,6 +213,17 @@ level_set_2d <- function(ideal_x, ideal_y, utility_level,
 #' polygon shapes the 4 exact vertices are returned regardless of
 #' \code{n_samples}.
 #'
+#' The list is checked before it is used. A list returned by
+#' \code{\link{level_set_2d}} always passes. A list that was edited or built by
+#' hand must have the elements its \code{type} needs, looked up by name:
+#' \code{center_x} and \code{center_y} for every type; \code{param0} for a
+#' circle; \code{param0} and \code{param1} for an ellipse; those two and
+#' \code{exponent_p} (from 1 to 100) for a superellipse; \code{vertices} (a
+#' 4 × 2 numeric matrix) for a polygon. Numbers must be finite, and
+#' \code{param0} and \code{param1} must not be negative. Anything else is an
+#' error that names the element and the value. Elements a type does not use
+#' are ignored.
+#'
 #' @param level_set Named list returned by \code{\link{level_set_2d}}.
 #' @param n_samples Integer >= 3. Number of sample points for smooth shapes.
 #'   Default: 64.
@@ -224,6 +236,7 @@ level_set_2d <- function(ideal_x, ideal_y, utility_level,
 #' }
 #' @export
 level_set_to_polygon <- function(level_set, n_samples = 64L) {
+  level_set <- .check_level_set(level_set, "level_set_to_polygon")
   .Call("r_scs_level_set_to_polygon", level_set, as.integer(n_samples),
       PACKAGE = "socialchoicelab")
 }

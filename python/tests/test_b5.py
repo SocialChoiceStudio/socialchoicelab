@@ -120,6 +120,155 @@ def test_level_set_to_polygon_shape():
     assert len(poly) > 0
 
 
+# Fix package F11: level_set_to_polygon checks the dict it is given
+# (review findings S05c-009, S03a-003, S03a-011).
+def _f11_polygon():
+    dm = scl.make_dist_config(distance_type="manhattan", salience_weights=[1.0, 1.0])
+    return scl.level_set_2d(3.0, 4.0, -1.0, scl.make_loss_config(loss_type="linear"), dm)
+
+
+def _f11_circle():
+    return scl.level_set_2d(0.0, 0.0, -1.0, scl.make_loss_config(loss_type="linear"))
+
+
+def _f11_superellipse(p):
+    ls = _f11_circle()
+    ls.update(type="superellipse", param1=1.0, exponent_p=p)
+    return ls
+
+
+@pytest.mark.parametrize("distance_type", ["manhattan", "chebyshev"])
+def test_polygon_level_set_reports_the_ideal_point_as_its_centre(distance_type):
+    dc = scl.make_dist_config(distance_type=distance_type, salience_weights=[1.0, 1.0])
+    ls = scl.level_set_2d(3.0, 4.0, -1.0, scl.make_loss_config(loss_type="linear"), dc)
+    assert ls["type"] == "polygon"
+    assert ls["center_x"] == 3.0 and ls["center_y"] == 4.0
+    np.testing.assert_allclose(ls["vertices"].mean(axis=0), [3.0, 4.0], atol=1e-12)
+
+
+def test_level_set_to_polygon_needs_exactly_4_polygon_vertices():
+    ls = _f11_polygon()
+    np.testing.assert_array_equal(scl.level_set_to_polygon(ls), ls["vertices"])
+    v = ls["vertices"]
+    cases = [
+        (np.vstack([v, [[9, 9], [8, 8]]]), "a matrix with 6 rows and 2 columns"),
+        (np.vstack([v, [[9, 9]]]), "a matrix with 5 rows and 2 columns"),
+        (v[:3], "a matrix with 3 rows and 2 columns"),
+        (np.zeros((0, 2)), "a matrix with 0 rows and 2 columns"),
+        ([1.0, 2.0, 3.0, 4.0], "a list of length 4"),
+        ([], "a list of length 0"),
+        ([[1], [2], [3], [4]], "a matrix with 4 rows and 1 columns"),
+        ([[1, 2], [3]], "a list of length 2"),
+        ([["a", "b"]] * 4, "a list of length 4"),
+        (np.where(np.arange(8).reshape(4, 2) == 2, np.nan, v), "a value that is not finite"),
+    ]
+    for bad_vertices, got in cases:
+        bad = dict(ls, vertices=bad_vertices)
+        with pytest.raises(ValueError, match="must be 4 rows of 2 finite numbers") as e:
+            scl.level_set_to_polygon(bad)
+        assert got in str(e.value)
+    for bad in (dict(ls, vertices=None), {k: x for k, x in ls.items() if k != "vertices"}):
+        with pytest.raises(ValueError, match=r'has no "vertices" \(the 4 corner points\)'):
+            scl.level_set_to_polygon(bad)
+
+
+def test_level_set_to_polygon_checks_the_superellipse_exponent():
+    for p in (0, -2, 0.999, 100.5, 5000):
+        with pytest.raises(
+            ValueError,
+            match=r'"exponent_p" \(the exponent\) of level_set must be from 1 to 100',
+        ):
+            scl.level_set_to_polygon(_f11_superellipse(p), 8)
+    for p in (float("nan"), float("inf"), "2", [2, 3], True):
+        with pytest.raises(
+            ValueError,
+            match=r'"exponent_p" \(the exponent\) of level_set must be a single finite number',
+        ):
+            scl.level_set_to_polygon(_f11_superellipse(p), 8)
+    for p in (1, 1.5, 100):
+        poly = scl.level_set_to_polygon(_f11_superellipse(p), 8)
+        assert poly.shape == (8, 2) and np.all(np.isfinite(poly))
+
+
+def test_level_set_to_polygon_refuses_a_negative_radius_or_semi_axis():
+    with pytest.raises(
+        ValueError,
+        match=r'"param0" \(the radius\) of level_set must not be negative, but got -3',
+    ):
+        scl.level_set_to_polygon(dict(_f11_circle(), param0=-3.0))
+    ell = dict(_f11_circle(), type="ellipse", param1=-1.0)
+    with pytest.raises(ValueError, match=r'"param1" \(the second semi-axis\)'):
+        scl.level_set_to_polygon(ell)
+    ell.update(param0=-1.0, param1=1.0)
+    with pytest.raises(ValueError, match=r'"param0" \(the first semi-axis\)'):
+        scl.level_set_to_polygon(ell)
+
+
+def test_level_set_to_polygon_gives_an_error_for_a_broken_dict():
+    ls = _f11_circle()
+    with pytest.raises(
+        ValueError,
+        match=r'has no "center_x".*which a "circle" level set needs. It has: type, radius',
+    ):
+        scl.level_set_to_polygon({"type": "circle", "radius": 2})
+    with pytest.raises(ValueError, match=r'has no "param0" \(the radius\)'):
+        scl.level_set_to_polygon({"type": "circle", "center_x": 0.0, "center_y": 0.0})
+    with pytest.raises(
+        ValueError, match=r'has no "param1" \(the second semi-axis\), which an "ellipse"'
+    ):
+        scl.level_set_to_polygon(
+            {"type": "ellipse", "center_x": 0.0, "center_y": 0.0, "param0": 2.0}
+        )
+    with pytest.raises(ValueError, match=r'level_set has no "type". It has: nothing'):
+        scl.level_set_to_polygon({})
+    with pytest.raises(ValueError, match=r'"center_x" \(the x coordinate of the centre\)'):
+        scl.level_set_to_polygon(dict(ls, center_x=float("inf")))
+    with pytest.raises(ValueError, match=r'has type \'square\', but the type must be "circle"'):
+        scl.level_set_to_polygon(dict(ls, type="square"))
+    with pytest.raises(ValueError, match="but the type must be"):
+        scl.level_set_to_polygon(dict(ls, type=0))
+    with pytest.raises(
+        ValueError, match=r"must be the value returned by level_set_2d\(\), but got 'circle'"
+    ):
+        scl.level_set_to_polygon("circle")
+    with pytest.raises(ValueError, match="but got a list of length 3"):
+        scl.level_set_to_polygon([1, 2, 3])
+    with pytest.raises(ValueError, match="but got None"):
+        scl.level_set_to_polygon(None)
+
+
+def test_level_set_to_polygon_ignores_keys_the_type_does_not_use():
+    ls = _f11_circle()
+    want = scl.level_set_to_polygon(ls, 8)
+    extra = dict(ls, param1=-9.0, exponent_p=-2.0, vertices=[1, 2, 3, 4, 5, 6], note="mine")
+    np.testing.assert_array_equal(scl.level_set_to_polygon(extra, 8), want)
+    whole = dict(ls, param0=1, center_x=0)
+    np.testing.assert_allclose(scl.level_set_to_polygon(whole, 8), want, atol=1e-12)
+    minimal = {"type": "circle", "center_x": 0.0, "center_y": 0.0, "param0": ls["param0"]}
+    np.testing.assert_array_equal(scl.level_set_to_polygon(minimal, 8), want)
+
+
+@pytest.mark.parametrize("level", [0.0, -1.0])
+@pytest.mark.parametrize(
+    "dist_kwargs",
+    [
+        dict(distance_type="euclidean", salience_weights=[1.0, 1.0]),
+        dict(distance_type="euclidean", salience_weights=[1.0, 2.0]),
+        dict(distance_type="minkowski", order_p=3.0, salience_weights=[1.0, 2.0]),
+        dict(distance_type="manhattan", salience_weights=[1.0, 2.0]),
+        dict(distance_type="chebyshev", salience_weights=[1.0, 2.0]),
+    ],
+)
+def test_every_level_set_from_level_set_2d_still_converts(dist_kwargs, level):
+    lc = scl.make_loss_config(loss_type="linear")
+    dc = scl.make_dist_config(**dist_kwargs)
+    ls = scl.level_set_2d(3.0, 4.0, level, lc, dc)
+    p1 = scl.level_set_to_polygon(ls, 16)
+    p2 = scl.level_set_polygon_2d(3.0, 4.0, level, lc, dc, num_samples=16)
+    assert np.all(np.isfinite(p1))
+    np.testing.assert_allclose(p1, p2, rtol=0, atol=1e-12)
+
+
 def test_level_set_polygon_2d_matches_two_step_path():
     """One-call level-set polygon matches level_set_2d → level_set_to_polygon."""
     lc = scl.make_loss_config(loss_type="linear", sensitivity=1.0)

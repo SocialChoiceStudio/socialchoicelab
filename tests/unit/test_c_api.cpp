@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -617,6 +618,192 @@ TEST(CApi_ToPolygon, BufferTooSmallReturnsError) {
   // *out_n must report the required capacity so the caller can resize.
   EXPECT_EQ(n, N);
   EXPECT_GT(std::strlen(err), 0u);
+}
+
+// --- F11: scs_level_set_to_polygon checks the level set it is given ---
+// (review findings S03a-003, S04e-005, S03a-011)
+
+namespace {
+
+SCS_LevelSet2d f11_polygon(int n_vertices) {
+  SCS_LevelSet2d ls{};
+  ls.type = SCS_LEVEL_SET_POLYGON;
+  ls.n_vertices = n_vertices;
+  const double v[8] = {2.0, 0.0, 0.0, 2.0, -2.0, 0.0, 0.0, -2.0};
+  for (int i = 0; i < 8; ++i) ls.vertices[i] = v[i];
+  return ls;
+}
+
+SCS_LevelSet2d f11_superellipse(double exponent_p) {
+  SCS_LevelSet2d ls{};
+  ls.type = SCS_LEVEL_SET_SUPERELLIPSE;
+  ls.param0 = 1.0;
+  ls.param1 = 1.0;
+  ls.exponent_p = exponent_p;
+  return ls;
+}
+
+// Runs the size query and the fill call; both must give `expected`. On an
+// error the buffer must be untouched and the message must contain `needle`.
+void f11_expect(const SCS_LevelSet2d& ls, int expected, const char* needle) {
+  char err[256] = {};
+  int n = -5;
+  EXPECT_EQ(scs_level_set_to_polygon(&ls, 8, nullptr, 0, &n, err, 256),
+            expected)
+      << err;
+  double xy[64];
+  for (double& v : xy) v = -777.0;
+  char err2[256] = {};
+  EXPECT_EQ(scs_level_set_to_polygon(&ls, 8, xy, 32, &n, err2, 256), expected)
+      << err2;
+  if (expected != SCS_OK) {
+    EXPECT_NE(std::string(err2).find(needle), std::string::npos) << err2;
+    for (double v : xy) EXPECT_EQ(v, -777.0);
+  } else {
+    for (int i = 0; i < 2 * n; ++i) EXPECT_TRUE(std::isfinite(xy[i])) << i;
+  }
+}
+
+}  // namespace
+
+TEST(CApi_ToPolygon, PolygonMustHaveFourVertices) {
+  for (int nv : {-1, 0, 3, 5, 6, 1 << 30, INT_MAX, INT_MIN}) {
+    SCOPED_TRACE(nv);
+    f11_expect(f11_polygon(nv), SCS_ERROR_INVALID_ARGUMENT,
+               ("n_vertices is " + std::to_string(nv)).c_str());
+  }
+  f11_expect(f11_polygon(4), SCS_OK, "");
+}
+
+TEST(CApi_ToPolygon, PolygonVerticesAndCentreMustBeFinite) {
+  SCS_LevelSet2d ls = f11_polygon(4);
+  ls.vertices[5] = std::numeric_limits<double>::quiet_NaN();
+  f11_expect(ls, SCS_ERROR_INVALID_ARGUMENT, "y coordinate of vertex 2");
+  ls = f11_polygon(4);
+  ls.center_x = std::numeric_limits<double>::infinity();
+  f11_expect(ls, SCS_ERROR_INVALID_ARGUMENT, "centre");
+}
+
+TEST(CApi_ToPolygon, SuperellipseExponentMustBeFromOneToHundred) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  for (double p : {0.0, -2.0, 0.999, 100.5, 5000.0, nan, inf}) {
+    SCOPED_TRACE(p);
+    f11_expect(f11_superellipse(p), SCS_ERROR_INVALID_ARGUMENT, "exponent_p");
+  }
+  for (double p : {1.0, 1.5, 3.0, 100.0}) {
+    SCOPED_TRACE(p);
+    f11_expect(f11_superellipse(p), SCS_OK, "");
+  }
+}
+
+TEST(CApi_ToPolygon, RadiusAndSemiAxesMustNotBeNegative) {
+  SCS_LevelSet2d c{};
+  c.type = SCS_LEVEL_SET_CIRCLE;
+  c.param0 = -3.0;
+  f11_expect(c, SCS_ERROR_INVALID_ARGUMENT, "param0 (the radius)");
+  c.param0 = std::numeric_limits<double>::quiet_NaN();
+  f11_expect(c, SCS_ERROR_INVALID_ARGUMENT, "param0 (the radius)");
+  c.param0 = 0.0;  // the single point at utility level 0
+  f11_expect(c, SCS_OK, "");
+  c.param0 = 1.0;
+  c.center_y = std::numeric_limits<double>::quiet_NaN();
+  f11_expect(c, SCS_ERROR_INVALID_ARGUMENT, "centre");
+
+  SCS_LevelSet2d e{};
+  e.type = SCS_LEVEL_SET_ELLIPSE;
+  e.param0 = 1.0;
+  e.param1 = -1.0;
+  f11_expect(e, SCS_ERROR_INVALID_ARGUMENT,
+             "param1 (the second semi-axis) of an ellipse level set");
+  e.param0 = -1.0;
+  e.param1 = 1.0;
+  f11_expect(e, SCS_ERROR_INVALID_ARGUMENT, "param0 (the first semi-axis)");
+
+  SCS_LevelSet2d s = f11_superellipse(3.0);
+  s.param1 = -0.5;
+  f11_expect(s, SCS_ERROR_INVALID_ARGUMENT, "param1 (the second semi-axis)");
+}
+
+TEST(CApi_ToPolygon, FieldsATypeDoesNotUseAreIgnored) {
+  SCS_LevelSet2d c{};
+  c.type = SCS_LEVEL_SET_CIRCLE;
+  c.param0 = 1.0;
+  c.param1 = -9.0;
+  c.exponent_p = -2.0;
+  c.n_vertices = 6;
+  f11_expect(c, SCS_OK, "");
+}
+
+TEST(CApi_LevelSet2d, PolygonCentreIsTheIdealPoint) {
+  SCS_LossConfig lcfg = make_linear(1.0);
+  double weights[2] = {1.0, 1.0};
+  for (SCS_DistanceType dt : {SCS_DIST_MANHATTAN, SCS_DIST_CHEBYSHEV}) {
+    SCOPED_TRACE(static_cast<int>(dt));
+    SCS_DistanceConfig dc{};
+    dc.distance_type = dt;
+    dc.order_p = 2.0;
+    dc.salience_weights = weights;
+    dc.n_weights = 2;
+    SCS_LevelSet2d out{};
+    char err[256] = {};
+    ASSERT_EQ(scs_level_set_2d(3.0, 4.0, -1.0, &lcfg, &dc, &out, err, 256),
+              SCS_OK)
+        << err;
+    ASSERT_EQ(out.type, SCS_LEVEL_SET_POLYGON);
+    EXPECT_EQ(out.center_x, 3.0);
+    EXPECT_EQ(out.center_y, 4.0);
+    // The centre is the mean of the 4 vertices.
+    double mx = 0.0, my = 0.0;
+    for (int i = 0; i < 4; ++i) {
+      mx += out.vertices[2 * i] / 4.0;
+      my += out.vertices[2 * i + 1] / 4.0;
+    }
+    EXPECT_NEAR(mx, 3.0, 1e-12);
+    EXPECT_NEAR(my, 4.0, 1e-12);
+  }
+}
+
+TEST(CApi_ToPolygon, EveryLevelSetFromLevelSet2dStillConverts) {
+  // Includes utility level 0, where the radius and semi-axes are 0.
+  SCS_LossConfig lcfg = make_linear(1.0);
+  double weights[2] = {1.0, 2.0};
+  double equal[2] = {1.0, 1.0};
+  struct Case {
+    SCS_DistanceType dt;
+    double order_p;
+    double* w;
+    SCS_LevelSetType want;
+  };
+  const Case cases[] = {
+    {SCS_DIST_EUCLIDEAN, 2.0, equal, SCS_LEVEL_SET_CIRCLE},
+    {SCS_DIST_EUCLIDEAN, 2.0, weights, SCS_LEVEL_SET_ELLIPSE},
+    {SCS_DIST_MINKOWSKI, 3.0, weights, SCS_LEVEL_SET_SUPERELLIPSE},
+    {SCS_DIST_MINKOWSKI, 99.0, weights, SCS_LEVEL_SET_SUPERELLIPSE},
+    {SCS_DIST_MINKOWSKI, 100.0, weights, SCS_LEVEL_SET_POLYGON},
+    {SCS_DIST_MANHATTAN, 2.0, weights, SCS_LEVEL_SET_POLYGON},
+    {SCS_DIST_CHEBYSHEV, 2.0, weights, SCS_LEVEL_SET_POLYGON},
+  };
+  for (const Case& c : cases) {
+    for (double level : {0.0, -1.0}) {
+      SCOPED_TRACE(static_cast<int>(c.dt));
+      SCOPED_TRACE(level);
+      SCS_DistanceConfig dc{};
+      dc.distance_type = c.dt;
+      dc.order_p = c.order_p;
+      dc.salience_weights = c.w;
+      dc.n_weights = 2;
+      SCS_LevelSet2d out{};
+      char err[256] = {};
+      ASSERT_EQ(scs_level_set_2d(3.0, 4.0, level, &lcfg, &dc, &out, err, 256),
+                SCS_OK)
+          << err;
+      EXPECT_EQ(out.type, c.want);
+      EXPECT_EQ(out.center_x, 3.0);
+      EXPECT_EQ(out.center_y, 4.0);
+      f11_expect(out, SCS_OK, "");
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

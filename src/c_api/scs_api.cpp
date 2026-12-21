@@ -138,6 +138,92 @@ bool validate_finite_doubles(const double* p, int count, const char* context,
   return true;
 }
 
+// Checks a level set handed to scs_level_set_to_polygon. A level set that
+// scs_level_set_2d returned always passes; one built or edited by hand must
+// describe a shape scs_level_set_2d could have returned (review finding
+// S03a-003). Returns false and writes the message when a field is not valid.
+bool validate_level_set_2d(const SCS_LevelSet2d& ls, char* err_buf,
+                           int err_buf_len) {
+  const char* const fn = "scs_level_set_to_polygon";
+  const char* const hint = " Use the level set returned by scs_level_set_2d.";
+  const char* shape = nullptr;
+  switch (ls.type) {
+    case SCS_LEVEL_SET_CIRCLE:
+      shape = "circle";
+      break;
+    case SCS_LEVEL_SET_ELLIPSE:
+      shape = "ellipse";
+      break;
+    case SCS_LEVEL_SET_SUPERELLIPSE:
+      shape = "superellipse";
+      break;
+    case SCS_LEVEL_SET_POLYGON:
+      shape = "polygon";
+      break;
+    default:
+      // The caller reports an unknown type.
+      return true;
+  }
+  const char* const article = ls.type == SCS_LEVEL_SET_ELLIPSE ? "an " : "a ";
+  auto fail = [&](const std::string& what) {
+    set_error(err_buf, err_buf_len,
+              (std::string(fn) + ": " + what + hint).c_str());
+    return false;
+  };
+  auto number = [](double v) {
+    std::ostringstream os;
+    os << v;
+    return os.str();
+  };
+  if (!std::isfinite(ls.center_x) || !std::isfinite(ls.center_y)) {
+    return fail(std::string("the centre of ") + article + shape +
+                " level set must be two finite numbers, but got (" +
+                number(ls.center_x) + ", " + number(ls.center_y) + ").");
+  }
+  auto size_ok = [&](double v, const char* field, const char* meaning) {
+    if (std::isfinite(v) && v >= 0.0) return true;
+    return fail(std::string(field) + " (" + meaning + ") of " + article +
+                shape +
+                " level set must be a finite number that is not negative, "
+                "but got " +
+                number(v) + ".");
+  };
+  if (ls.type == SCS_LEVEL_SET_POLYGON) {
+    if (ls.n_vertices != 4) {
+      return fail(
+          "a polygon level set must have exactly 4 vertices, but "
+          "n_vertices is " +
+          std::to_string(ls.n_vertices) + ".");
+    }
+    for (int i = 0; i < 8; ++i) {
+      if (!std::isfinite(ls.vertices[i])) {
+        return fail(std::string("the vertices of a polygon level set must "
+                                "be finite numbers, but the ") +
+                    (i % 2 == 0 ? "x" : "y") + " coordinate of vertex " +
+                    std::to_string(i / 2) + " is " + number(ls.vertices[i]) +
+                    ".");
+      }
+    }
+    return true;
+  }
+  if (ls.type == SCS_LEVEL_SET_CIRCLE) {
+    return size_ok(ls.param0, "param0", "the radius");
+  }
+  if (!size_ok(ls.param0, "param0", "the first semi-axis") ||
+      !size_ok(ls.param1, "param1", "the second semi-axis")) {
+    return false;
+  }
+  if (ls.type == SCS_LEVEL_SET_SUPERELLIPSE &&
+      !(std::isfinite(ls.exponent_p) && ls.exponent_p >= 1.0 &&
+        ls.exponent_p <= 100.0)) {
+    return fail(
+        "exponent_p of a superellipse level set must be a finite number "
+        "from 1 to 100, but got " +
+        number(ls.exponent_p) + ".");
+  }
+  return true;
+}
+
 int copy_int_vector(const std::vector<int>& values, int* out, int out_len,
                     char* err_buf, int err_buf_len, const char* label) {
   if (!out) {
@@ -867,7 +953,7 @@ extern "C" int scs_level_set_2d(double ideal_x, double ideal_y,
     std::memset(out, 0, sizeof(SCS_LevelSet2d));
 
     std::visit(
-        [out](const auto& shape) {
+        [out, ideal_x, ideal_y](const auto& shape) {
           using T = std::decay_t<decltype(shape)>;
           if constexpr (std::is_same_v<T, Circle2d>) {
             out->type = SCS_LEVEL_SET_CIRCLE;
@@ -889,8 +975,8 @@ extern "C" int scs_level_set_2d(double ideal_x, double ideal_y,
             out->exponent_p = shape.exponent_p;
           } else if constexpr (std::is_same_v<T, Polygon2d>) {
             out->type = SCS_LEVEL_SET_POLYGON;
-            out->center_x = 0.0;
-            out->center_y = 0.0;
+            out->center_x = ideal_x;
+            out->center_y = ideal_y;
             out->n_vertices = static_cast<int>(shape.vertices.size());
             for (int i = 0; i < out->n_vertices && i < 4; ++i) {
               out->vertices[2 * i] = shape.vertices[static_cast<size_t>(i)](0);
@@ -926,34 +1012,8 @@ extern "C" int scs_level_set_to_polygon(const SCS_LevelSet2d* level_set,
               "shapes");
     return SCS_ERROR_INVALID_ARGUMENT;
   }
-  {
-    const double* d = nullptr;
-    int nd = 0;
-    switch (level_set->type) {
-      case SCS_LEVEL_SET_CIRCLE:
-        d = &level_set->center_x;
-        nd = 3;  // center_x, center_y, param0
-        break;
-      case SCS_LEVEL_SET_ELLIPSE:
-        d = &level_set->center_x;
-        nd = 4;  // center_x, center_y, param0, param1
-        break;
-      case SCS_LEVEL_SET_SUPERELLIPSE:
-        d = &level_set->center_x;
-        nd = 5;  // center_x, center_y, param0, param1, exponent_p
-        break;
-      case SCS_LEVEL_SET_POLYGON:
-        d = level_set->vertices;
-        nd = level_set->n_vertices * 2;
-        if (nd > 8) nd = 8;
-        break;
-      default:
-        break;
-    }
-    if (d && nd > 0 &&
-        !validate_finite_doubles(d, nd, "level_set", err_buf, err_buf_len)) {
-      return SCS_ERROR_INVALID_ARGUMENT;
-    }
+  if (!validate_level_set_2d(*level_set, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
   }
   try {
     using socialchoicelab::preference::indifference::Circle2d;
@@ -992,8 +1052,9 @@ extern "C" int scs_level_set_to_polygon(const SCS_LevelSet2d* level_set,
       }
       case SCS_LEVEL_SET_POLYGON: {
         Polygon2d poly;
-        poly.vertices.resize(static_cast<size_t>(level_set->n_vertices));
-        for (int i = 0; i < level_set->n_vertices && i < 4; ++i) {
+        // validate_level_set_2d has checked that n_vertices is 4.
+        poly.vertices.resize(4);
+        for (int i = 0; i < 4; ++i) {
           poly.vertices[static_cast<size_t>(i)] = Eigen::Vector2d(
               level_set->vertices[2 * i], level_set->vertices[2 * i + 1]);
         }

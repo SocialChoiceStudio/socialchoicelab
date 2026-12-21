@@ -196,7 +196,7 @@ Shape-tagged union encoded as a flat POD struct. Fields used per `type`:
 | `SCS_LEVEL_SET_CIRCLE` | `center_x/y`, `param0` (radius) |
 | `SCS_LEVEL_SET_ELLIPSE` | `center_x/y`, `param0` (semi_axis_0), `param1` (semi_axis_1) |
 | `SCS_LEVEL_SET_SUPERELLIPSE` | `center_x/y`, `param0`, `param1`, `exponent_p` |
-| `SCS_LEVEL_SET_POLYGON` | `n_vertices` (always 4), `vertices[0..7]` as `[x0,y0,…x3,y3]` |
+| `SCS_LEVEL_SET_POLYGON` | `center_x/y`, `n_vertices` (always 4), `vertices[0..7]` as `[x0,y0,…x3,y3]` |
 
 No heap allocation: polygon vertices are stored inline (max 4 for all current
 level-set shapes).
@@ -251,6 +251,14 @@ int scs_level_set_to_polygon(const SCS_LevelSet2d* level_set, int num_samples,
 
 For circle/ellipse/superellipse, `num_samples` must be ≥ 3. For polygon, the
 four vertices are copied and `num_samples` is ignored.
+
+The level set is checked before it is used. One returned by `scs_level_set_2d`
+always passes. One built or edited by hand must describe a shape
+`scs_level_set_2d` could have returned: a finite centre; a radius or semi-axes
+that are finite and not negative; for a superellipse an `exponent_p` from 1 to
+100; for a polygon exactly 4 vertices with finite coordinates. Anything else
+returns `SCS_ERROR_INVALID_ARGUMENT` with a message that names the field and
+the value. R and Python make the same checks on their list or dict first.
 
 `scs_ic_polygon_2d` uses the same size-query, fill, and buffer contract as
 `scs_level_set_to_polygon` (see declaration under **Indifference / level sets**

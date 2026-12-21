@@ -23,9 +23,10 @@ level_set_2d(
 }
 \value{
 Named list with elements: \code{type} (character), \code{center_x},
-\code{center_y}, \code{param0}, \code{param1}, \code{exponent_p}
-(numerics), \code{vertices} (4 × 2 matrix for polygons, \code{NULL}
-otherwise).
+\code{center_y} (the ideal point, for every type), \code{param0} (radius
+of a circle, or first semi-axis), \code{param1} (second semi-axis),
+\code{exponent_p} (superellipse only), \code{vertices} (4 × 2 matrix for
+polygons, \code{NULL} otherwise).
 }
 \description{
 Returns a named list describing the exact shape of the indifference curve
