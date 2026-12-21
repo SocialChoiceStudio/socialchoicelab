@@ -1,35 +1,64 @@
 ---
-description: How to make, check and record a code change (separate copy, the copy's own library, ledger update).
+description: How to propose, make, check, merge and record a code change (approvals, grouping, separate copy, automatic merge, ledger update).
 alwaysApply: true
 ---
 
 # Fix-Session Workflow
 
-These steps apply to every code change, including every fix package from the October 2026 review.
+These steps apply to every code change, including every fix package from the October 2026 review. The aim is one stop for the owner per small package, and no waiting on GitHub by anyone.
 
 ## Where the work happens
 
-- Start the session in `socialchoicelab/` (or `socialchoicestudiowebsite/` for website work), not in the workspace folder above it.
-- **Code changes** (`src/`, `include/`, `tests/`, `r/`, `python/`, `app/`, `scripts/`) are made in a separate copy of the project (a git worktree on its own branch), checked there, uploaded as a pull request, and merged only after GitHub's checks pass. GitHub tests Linux as well as macOS.
+- The session must run in `socialchoicelab/` (or `socialchoicestudiowebsite/` for website work), not in the workspace folder above it. If a session is in the workspace folder when code work is about to start, say so before editing anything and move the work to a session in the project folder. The app's pull request tracking depends on this.
+- **Code changes** (`src/`, `include/`, `tests/`, `r/`, `python/`, `app/`, `scripts/`) are made in a separate copy of the project (a git worktree on its own branch) and uploaded as a pull request. GitHub tests Linux as well as macOS.
 - **Notes and documents** (`docs/`, `.cursor/`, `CHANGELOG.md` alone) can be saved straight to `main`.
 
-## Checking a separate copy
+## Approvals
 
-- Build the library inside the copy (`cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`).
-- Run `./scripts/check-all.sh` from the copy. It tests the copy's own `build/` and stops with a message if `SCS_LIB_PATH` or `SCS_INCLUDE_PATH` points anywhere else. The owner's shell sets `SCS_LIB_PATH` to the main folder's library, so in a copy run:
+- Every package starts with a proposal to the owner. Nothing is edited before the owner approves the proposal.
+- The proposal labels each package **small** or **large**.
+  - **Small:** the fix plan rates it S, its risk line says low, and it needs no decision from the owner.
+  - **Large:** everything else.
+- **Small package:** the owner's approval of the proposal covers the work, the upload, and the merge once every GitHub check passes. Do not stop to ask again.
+- **Large package:** the owner's approval covers the work and the upload. Ask once more before the merge, with the results.
+- Stop and ask in the middle only when something outside the proposal comes up: a design choice, a failing check that is not plainly a slip in the new code, or a reviewer comment that needs a decision.
+- This section is the standing approval that `Approval-Before-Implementing.mdc` requires for the upload and merge steps. It does not cover anything the proposal did not describe.
+
+## Grouping packages
+
+- Go in F order.
+- Before each proposal, look at the next few packages. Consecutive small packages in the same part of the code go into one proposal and one pull request, with one saved step (commit) per package. Otherwise propose the next package alone.
+- A large package is proposed alone.
+- Do not build a master table of batches. Decide one proposal at a time.
+
+## Checking
+
+- Build the library inside the separate copy (`cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`).
+- While working, build and run only the tests for the files that changed.
+- Do not run `./scripts/check-all.sh` by hand before an upload. `git push` runs it: the pre-push hook runs the full check when the push changes code (`src/`, `include/`, `tests/`, `r/`, `python/`, `scripts/`, `CMakeLists.txt`, `lint.sh`) and skips it for documents. The hook sets `SCS_LIB_PATH` and `SCS_INCLUDE_PATH` to the checkout it runs in.
+- To run the full check by hand when hunting a failure, from the copy:
   `SCS_LIB_PATH=$PWD/build SCS_INCLUDE_PATH=$PWD/include ./scripts/check-all.sh`
-- `git push` needs no variables: the pre-push hook sets both to the checkout it runs in. It runs the full check when the push changes code (`src/`, `include/`, `tests/`, `r/`, `python/`, `scripts/`, `CMakeLists.txt`, `lint.sh`) and skips it for documents.
-- The check rebuilds the two documentation sites (`r/docs`, `docs/site`). After a change to R or Python help text, commit the regenerated `r/man/*.Rd` pages. Put the site folders back afterwards (`git restore r/docs docs/site && git clean -fdq -- r/docs docs/site`) unless the change is meant to update the sites; the pre-push hook does this by itself.
+- The check rebuilds the two documentation sites (`r/docs`, `docs/site`). After a change to R or Python help text, commit the regenerated `r/man/*.Rd` pages. The pre-push hook puts the site folders back by itself; after a run by hand, put them back with `git restore r/docs docs/site && git clean -fdq -- r/docs docs/site` unless the change is meant to update the sites.
 
-## Recording a finished fix package
+## Recording, inside the pull request
 
-When a fix package is merged, in the same sitting:
+The record is part of the pull request, not a step after the merge.
 
-- In `docs/reviews/2026_10_codebase_review/findings_ledger.md`, set the package's findings to `fixed`, put the commit and pull request number in the Notes column, and update the counts line and the "Fix packages finished" line.
-- Update the progress line under "Fix plan" in `stage_11_synthesis.md`.
-- Update `.cursor/HANDOFF.md` (what is finished, what is next).
-- Delete any item in `docs/status/follow_up_queue.md` that the change finished.
+1. Upload the branch and open the pull request, to learn its number.
+2. Add one more saved step to the same branch that:
+   - sets the package's findings to `fixed` in `docs/reviews/2026_10_codebase_review/findings_ledger.md`, with the fix's saved step and the pull request number in the Notes column, and updates the counts line and the "Fix packages finished" line;
+   - updates the progress line under "Fix plan" in `stage_11_synthesis.md`;
+   - updates `.cursor/HANDOFF.md` (what is finished, what is next, any flag for the website);
+   - deletes any item in `docs/status/follow_up_queue.md` that the change finished.
+3. Upload that step. When the pull request merges, the record is already correct.
+
+## Merging
+
+- The repository allows automatic merging, and `main` requires the six GitHub checks (C++ core, R binding and Python binding, each on Linux and macOS).
+- For a small package, or a large one the owner has approved for merging: run `gh pr merge <number> --auto --merge`. GitHub merges the pull request when the checks pass.
+- Then end the turn. Tell the owner once that the checks take about fifteen minutes and that nothing more is needed. Do not look at the checks again in that turn, and do not invite the owner to ask for them.
+- The next session starts by confirming that the pull request merged, bringing `main` up to date, and removing the separate copy. If the pull request did not merge, read its checks and report before starting anything else.
 
 ## Talking to the owner
 
-The owner works alone and does not want git terms. Say "save", "upload to GitHub", "separate copy", and ask before uploading or merging.
+The owner works alone and does not want git terms. Say "save", "upload to GitHub", "separate copy". Keep proposals short for small packages: the problem, the fix, the tests, what users will see.

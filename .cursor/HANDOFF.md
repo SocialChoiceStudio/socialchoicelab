@@ -27,7 +27,7 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 
 **F07: competition engine (Aggregator, Reflect boundary, cycle detection).** Rated P1 and medium. C++ core and C API. It changes trajectories users have seen, so it runs alone, with a full proposal to the owner before any code. Q30 (direction after a bounce) decides one test only and stays in F54.
 
-**How packages are grouped (agreed with the owner 2026-12-20).** Go in F order. Before each proposal, look at the next few packages: when they are small, low risk, in the same part of the code and need no decision from the owner, propose them together as one batch (one proposal, one pull request, one saved step per package); otherwise propose the next package alone. F05 and F06 were the first batch. Do not build a master table of batches.
+**How fix work runs (agreed with the owner 2026-12-20).** See `.cursor/rules/Fix-Session-Workflow.mdc`: F order; consecutive small packages in one proposal; one approval covers a small package through to the merge; the record is updated inside the pull request; GitHub merges by itself when its six checks pass. Start the F07 session in `socialchoicelab/`, not in the workspace folder: on 2026-12-20 a session started in the workspace folder could not use the app's pull request tracking.
 
 **Flags for the website from F05 and F06:** Hare seat totals can change where remainders tie exactly, and experiment results change once for the same master seed. The website has not been edited for either.
 
