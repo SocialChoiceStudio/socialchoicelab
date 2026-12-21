@@ -1136,7 +1136,9 @@ the point; (c) return an error saying the point is inside the zone.
 - The published way to model "small differences do not matter to the voter" is the ε
   rule (Bräuninger 2007; Tovey 2010; Feld and Grofman 1991). It goes on the roadmap as
   a future feature and is not part of this review. See `docs/status/ROADMAP.md`.
-- Status: decided, not yet carried out. The removal needs its own approved proposal.
+- Status: carried out on 2026-12-21 (the saved step titled "refactor(loss): remove
+  threshold loss"). `make_loss_config("threshold")` in R and Python is now an error
+  that lists linear, quadratic and gaussian; the `threshold` setting no longer exists.
 
 ### Q20. Random numbers in a range: can the top value come out?
 `uniform_real(min, max)` is meant to give values from min up to, but not including, max.

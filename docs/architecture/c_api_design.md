@@ -160,7 +160,6 @@ Fields used per loss type:
 | `SCS_LOSS_LINEAR` | `sensitivity` |
 | `SCS_LOSS_QUADRATIC` | `sensitivity` |
 | `SCS_LOSS_GAUSSIAN` | `max_loss`, `steepness` |
-| `SCS_LOSS_THRESHOLD` | `threshold`, `sensitivity` |
 
 ### `SCS_DistanceConfig`
 

@@ -18,9 +18,8 @@ namespace socialchoicelab::preference::loss {
 enum class LossFunctionType {
   LINEAR,     // Linear loss: u = -α|d| (Singh 2013: empirically superior)
   QUADRATIC,  // Quadratic loss: u = -αd² (traditional spatial voting)
-  GAUSSIAN,  // Gaussian (reverse S-shaped): u = α(1 - e^(-βd²)) (Conevska-Mutlu
-             // 2025)
-  THRESHOLD  // Threshold-based with indifference regions
+  GAUSSIAN  // Gaussian (reverse S-shaped): u = α(1 - e^(-βd²)) (Conevska-Mutlu
+            // 2025)
 };
 
 /**
@@ -122,53 +121,14 @@ template <typename T>
 }
 
 /**
- * @brief Threshold loss function with indifference region
- *
- * Voters are indifferent within threshold distance, then linear loss applies.
- * Returns positive loss magnitude; utility is u = -L(d) (see
- * distance_to_utility).
- *
- * Formula: L(d) = α * max(0, |d| - threshold)
- *
- * @tparam T Numeric type
- * @param distance Distance from ideal point
- * @param threshold Indifference threshold
- * @param sensitivity Sensitivity parameter (α > 0)
- * @return Positive loss magnitude
- */
-template <typename T>
-[[nodiscard]] T threshold_loss(T distance, T threshold,
-                               T sensitivity = T{1.0}) {
-  static_assert(std::is_floating_point_v<T>,
-                "Threshold loss requires a floating-point type");
-  if constexpr (std::is_floating_point_v<T>) {
-    if (!std::isfinite(distance))
-      throw std::invalid_argument("threshold_loss: distance must be finite");
-    if (!std::isfinite(threshold))
-      throw std::invalid_argument("threshold_loss: threshold must be finite");
-    if (!std::isfinite(sensitivity))
-      throw std::invalid_argument("threshold_loss: sensitivity must be finite");
-  }
-  if (threshold < T{0})
-    throw std::invalid_argument("threshold_loss: threshold must be >= 0");
-  if (sensitivity <= T{0})
-    throw std::invalid_argument("threshold_loss: sensitivity must be positive");
-  return sensitivity * std::max(T{0}, std::abs(distance) - threshold);
-}
-
-/**
  * @brief Convert distance to utility using specified loss function
  *
- * @note For THRESHOLD loss, always pass @p threshold explicitly; the default
- * 0.5 may not match your model.
- *
  * Parameter usage by loss type (unlisted parameters are ignored):
- * | Loss type  | Used parameters   | Ignored parameters              |
- * |------------|-------------------|---------------------------------|
- * | LINEAR     | sensitivity       | max_loss, steepness, threshold  |
- * | QUADRATIC  | sensitivity       | max_loss, steepness, threshold  |
- * | GAUSSIAN   | max_loss, steepness | sensitivity, threshold        |
- * | THRESHOLD  | threshold, sensitivity | max_loss, steepness         |
+ * | Loss type  | Used parameters     | Ignored parameters  |
+ * |------------|---------------------|---------------------|
+ * | LINEAR     | sensitivity         | max_loss, steepness |
+ * | QUADRATIC  | sensitivity         | max_loss, steepness |
+ * | GAUSSIAN   | max_loss, steepness | sensitivity         |
  *
  * @tparam T Numeric type
  * @param distance Distance from ideal point
@@ -176,14 +136,12 @@ template <typename T>
  * @param sensitivity Sensitivity parameter (α)
  * @param max_loss Maximum loss for Gaussian (α)
  * @param steepness Steepness for Gaussian (β)
- * @param threshold Threshold for threshold loss
  * @return Utility value (negative of loss)
  */
 template <typename T>
 [[nodiscard]] T distance_to_utility(T distance, LossFunctionType loss_type,
                                     T sensitivity = T{1.0}, T max_loss = T{1.0},
-                                    T steepness = T{1.0},
-                                    T threshold = T{0.5}) {
+                                    T steepness = T{1.0}) {
   if constexpr (std::is_floating_point_v<T>) {
     if (!std::isfinite(distance))
       throw std::invalid_argument(
@@ -202,9 +160,6 @@ template <typename T>
     case LossFunctionType::GAUSSIAN:
       loss = gaussian_loss(distance, max_loss, steepness);
       break;
-    case LossFunctionType::THRESHOLD:
-      loss = threshold_loss(distance, threshold, sensitivity);
-      break;
     default:
       throw std::invalid_argument("Unknown LossFunctionType");
   }
@@ -216,11 +171,10 @@ template <typename T>
  * @brief Normalize utility to [0, 1] range
  *
  * Uses the same loss parameters as were used to produce the raw utility,
- * so normalization is correct for GAUSSIAN and THRESHOLD types.
+ * so normalization is correct for the GAUSSIAN type.
  *
  * Parameter usage by loss type (same as distance_to_utility; unlisted are
- * ignored): LINEAR/QUADRATIC → sensitivity; GAUSSIAN → max_loss, steepness;
- * THRESHOLD → threshold, sensitivity.
+ * ignored): LINEAR/QUADRATIC → sensitivity; GAUSSIAN → max_loss, steepness.
  *
  * For integer @p T, the result is 0 or 1 (binary clipping); continuous
  * [0,1] normalization is meaningful only for floating-point types.
@@ -239,17 +193,16 @@ template <typename T>
  * @param utility Raw utility value
  * @param max_distance Maximum possible distance for normalization
  * @param loss_type Loss function type used
- * @param sensitivity Sensitivity parameter (for LINEAR, QUADRATIC, THRESHOLD)
+ * @param sensitivity Sensitivity parameter (for LINEAR, QUADRATIC)
  * @param max_loss Maximum loss for GAUSSIAN
  * @param steepness Steepness for GAUSSIAN
- * @param threshold Threshold for THRESHOLD loss
  * @return Normalized utility in [0, 1] (or 0/1 for integer T)
  */
 template <typename T>
 [[nodiscard]] T normalize_utility(T utility, T max_distance,
                                   LossFunctionType loss_type,
                                   T sensitivity = T{1.0}, T max_loss = T{1.0},
-                                  T steepness = T{1.0}, T threshold = T{0.5}) {
+                                  T steepness = T{1.0}) {
   if constexpr (std::is_floating_point_v<T>) {
     if (!std::isfinite(utility))
       throw std::invalid_argument("normalize_utility: utility must be finite");
@@ -261,12 +214,12 @@ template <typename T>
     throw std::invalid_argument("normalize_utility: max_distance must be >= 0");
 
   // Calculate maximum possible utility (at distance 0)
-  T max_utility = distance_to_utility(T{0}, loss_type, sensitivity, max_loss,
-                                      steepness, threshold);
+  T max_utility =
+      distance_to_utility(T{0}, loss_type, sensitivity, max_loss, steepness);
 
   // Calculate minimum possible utility (at max_distance)
   T min_utility = distance_to_utility(max_distance, loss_type, sensitivity,
-                                      max_loss, steepness, threshold);
+                                      max_loss, steepness);
 
   // Normalize to [0, 1]; use tolerance so degenerate range is robust (Item 28)
   if constexpr (std::is_floating_point_v<T>) {
@@ -297,8 +250,7 @@ template <typename T>
  * Aligns with the planned c_api SCS_LossConfig (Item 29, third review).
  *
  * Parameter usage by loss type: same as distance_to_utility (LINEAR/QUADRATIC
- * → sensitivity; GAUSSIAN → max_loss, steepness; THRESHOLD → threshold,
- * sensitivity).
+ * → sensitivity; GAUSSIAN → max_loss, steepness).
  */
 template <typename T>
 class UtilityNormalizer {
@@ -308,21 +260,20 @@ class UtilityNormalizer {
    * @param max_distance Maximum possible distance (same meaning as
    * normalize_utility)
    * @param loss_type Loss function type
-   * @param sensitivity Sensitivity (α) for LINEAR, QUADRATIC, THRESHOLD
+   * @param sensitivity Sensitivity (α) for LINEAR, QUADRATIC
    * @param max_loss Maximum loss for GAUSSIAN
    * @param steepness Steepness for GAUSSIAN
-   * @param threshold Threshold for THRESHOLD
    */
   UtilityNormalizer(T max_distance, LossFunctionType loss_type,
                     T sensitivity = T{1.0}, T max_loss = T{1.0},
-                    T steepness = T{1.0}, T threshold = T{0.5}) {
+                    T steepness = T{1.0}) {
     if (max_distance < T{0})
       throw std::invalid_argument(
           "UtilityNormalizer: max_distance must be >= 0");
-    max_utility_ = distance_to_utility(T{0}, loss_type, sensitivity, max_loss,
-                                       steepness, threshold);
+    max_utility_ =
+        distance_to_utility(T{0}, loss_type, sensitivity, max_loss, steepness);
     min_utility_ = distance_to_utility(max_distance, loss_type, sensitivity,
-                                       max_loss, steepness, threshold);
+                                       max_loss, steepness);
   }
 
   /**

@@ -25,7 +25,7 @@
   loss_sensitivity_empty = function() make_loss_config(sensitivity = numeric(0)),
   loss_sensitivity_na    = function() make_loss_config(sensitivity = NA_real_),
   loss_sensitivity_two   = function() make_loss_config(sensitivity = c(1, 2)),
-  loss_threshold_null    = function() make_loss_config(threshold = NULL),
+  loss_steepness_null    = function() make_loss_config(steepness = NULL),
   dist_order_p_null      = function() make_dist_config(order_p = NULL),
   dist_order_p_empty     = function() make_dist_config(order_p = numeric(0)),
   step_fixed_null = function() {
@@ -94,9 +94,9 @@ test_that("settings lists edited by hand give an error, not a crash", {
                "loss configuration is not valid: 'sensitivity'", fixed = TRUE)
 
   lc <- make_loss_config()
-  lc$threshold <- NULL  # removes the element: the list is one short
+  lc$steepness <- NULL  # removes the element: the list is one short
   expect_match(.err(distance_to_utility(1, lc)),
-               "loss configuration is not valid: it must be a list of 5",
+               "loss configuration is not valid: it must be a list of 4",
                fixed = TRUE)
 
   dc <- make_dist_config()

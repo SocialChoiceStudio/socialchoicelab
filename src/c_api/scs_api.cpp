@@ -231,8 +231,6 @@ socialchoicelab::preference::loss::LossFunctionType to_cpp_loss(
       return LT::QUADRATIC;
     case SCS_LOSS_GAUSSIAN:
       return LT::GAUSSIAN;
-    case SCS_LOSS_THRESHOLD:
-      return LT::THRESHOLD;
     default:
       return LT::QUADRATIC;
   }
@@ -242,7 +240,7 @@ socialchoicelab::preference::loss::LossFunctionType to_cpp_loss(
 socialchoicelab::preference::indifference::LossConfig to_cpp_loss_config(
     const SCS_LossConfig& cfg) {
   return {to_cpp_loss(cfg.loss_type), cfg.sensitivity, cfg.max_loss,
-          cfg.steepness, cfg.threshold};
+          cfg.steepness};
 }
 
 // Map C distance type to C++ enum.
@@ -678,7 +676,7 @@ extern "C" int scs_distance_to_utility(double distance,
     using socialchoicelab::preference::loss::distance_to_utility;
     *out = distance_to_utility(distance, to_cpp_loss(loss_cfg->loss_type),
                                loss_cfg->sensitivity, loss_cfg->max_loss,
-                               loss_cfg->steepness, loss_cfg->threshold);
+                               loss_cfg->steepness);
     return SCS_OK;
   } catch (const std::invalid_argument& e) {
     set_error(err_buf, err_buf_len, e.what());
@@ -705,10 +703,9 @@ extern "C" int scs_normalize_utility(double utility, double max_distance,
   }
   try {
     using socialchoicelab::preference::loss::normalize_utility;
-    *out = normalize_utility(utility, max_distance,
-                             to_cpp_loss(loss_cfg->loss_type),
-                             loss_cfg->sensitivity, loss_cfg->max_loss,
-                             loss_cfg->steepness, loss_cfg->threshold);
+    *out = normalize_utility(
+        utility, max_distance, to_cpp_loss(loss_cfg->loss_type),
+        loss_cfg->sensitivity, loss_cfg->max_loss, loss_cfg->steepness);
     return SCS_OK;
   } catch (const std::invalid_argument& e) {
     set_error(err_buf, err_buf_len, e.what());

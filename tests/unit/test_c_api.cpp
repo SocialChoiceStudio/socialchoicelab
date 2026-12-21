@@ -30,7 +30,6 @@ static SCS_LossConfig make_quadratic(double sensitivity = 1.0) {
   cfg.sensitivity = sensitivity;
   cfg.max_loss = 1.0;
   cfg.steepness = 1.0;
-  cfg.threshold = 0.5;
   return cfg;
 }
 
@@ -40,7 +39,6 @@ static SCS_LossConfig make_linear(double sensitivity = 1.0) {
   cfg.sensitivity = sensitivity;
   cfg.max_loss = 1.0;
   cfg.steepness = 1.0;
-  cfg.threshold = 0.5;
   return cfg;
 }
 

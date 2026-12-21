@@ -53,6 +53,19 @@ def test_make_loss_config_invalid():
         scl.make_loss_config("bogus")
 
 
+def test_threshold_loss_is_no_longer_accepted():
+    # Threshold loss was removed (owner decision 2026-12-21: no voting source).
+    with pytest.raises(ValueError, match=r"loss_type must be one of "
+                       r"\['linear', 'quadratic', 'gaussian'\], got 'threshold'"):
+        scl.make_loss_config("threshold")
+    with pytest.raises(ValueError, match="got 'threshold'"):
+        scl.distance_to_utility(1.0, scl.LossConfig(loss_type="threshold"))
+    with pytest.raises(TypeError, match="threshold"):
+        scl.make_loss_config(threshold=0.5)
+    with pytest.raises(TypeError, match="threshold"):
+        scl.LossConfig(threshold=0.5)
+
+
 # ---------------------------------------------------------------------------
 # StreamManager (B4.3)
 # ---------------------------------------------------------------------------

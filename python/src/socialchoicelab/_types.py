@@ -83,30 +83,25 @@ class LossConfig:
     Parameters
     ----------
     loss_type:
-        One of ``"linear"``, ``"quadratic"``, ``"gaussian"``,
-        ``"threshold"``.
+        One of ``"linear"``, ``"quadratic"``, ``"gaussian"``.
     sensitivity:
-        Scale α for linear / quadratic / threshold loss.
+        Scale α for linear / quadratic loss.
     max_loss:
         Asymptote α for Gaussian loss.
     steepness:
         Rate β for Gaussian loss.
-    threshold:
-        Indifference radius τ for threshold loss.
     """
 
     loss_type: str = "quadratic"
     sensitivity: float = 1.0
     max_loss: float = 1.0
     steepness: float = 1.0
-    threshold: float = 1.0
 
 
 _LOSS_TYPE_INT = {
     "linear": 0,
     "quadratic": 1,
     "gaussian": 2,
-    "threshold": 3,
 }
 
 # ---------------------------------------------------------------------------
@@ -150,23 +145,19 @@ def make_loss_config(
     sensitivity: float = 1.0,
     max_loss: float = 1.0,
     steepness: float = 1.0,
-    threshold: float = 1.0,
 ) -> LossConfig:
     """Create a :class:`LossConfig`.
 
     Parameters
     ----------
     loss_type:
-        ``"linear"``, ``"quadratic"`` (default), ``"gaussian"``,
-        or ``"threshold"``.
+        ``"linear"``, ``"quadratic"`` (default), or ``"gaussian"``.
     sensitivity:
-        α for linear / quadratic / threshold.
+        α for linear / quadratic.
     max_loss:
         α for Gaussian.
     steepness:
         β for Gaussian.
-    threshold:
-        τ for threshold.
 
     Returns
     -------
@@ -182,7 +173,6 @@ def make_loss_config(
         sensitivity=sensitivity,
         max_loss=max_loss,
         steepness=steepness,
-        threshold=threshold,
     )
 
 
@@ -278,7 +268,6 @@ def _to_cffi_loss(loss: LossConfig):
     cfg.sensitivity = _number(loss.sensitivity, "sensitivity", "LossConfig")
     cfg.max_loss = _number(loss.max_loss, "max_loss", "LossConfig")
     cfg.steepness = _number(loss.steepness, "steepness", "LossConfig")
-    cfg.threshold = _number(loss.threshold, "threshold", "LossConfig")
     return cfg
 
 

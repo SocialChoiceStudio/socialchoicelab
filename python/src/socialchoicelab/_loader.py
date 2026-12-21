@@ -91,8 +91,7 @@ _DECLARATIONS = """
     typedef enum {
         SCS_LOSS_LINEAR    = 0,
         SCS_LOSS_QUADRATIC = 1,
-        SCS_LOSS_GAUSSIAN  = 2,
-        SCS_LOSS_THRESHOLD = 3
+        SCS_LOSS_GAUSSIAN  = 2
     } SCS_LossType;
 
     typedef enum {
@@ -117,7 +116,6 @@ _DECLARATIONS = """
         double sensitivity;
         double max_loss;
         double steepness;
-        double threshold;
     } SCS_LossConfig;
 
     typedef struct {

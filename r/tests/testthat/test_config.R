@@ -37,7 +37,7 @@ test_that("make_dist_config respects n_dims when weights is NULL", {
 test_that("make_loss_config returns correct structure for defaults", {
   cfg <- make_loss_config()
   expect_type(cfg, "list")
-  expect_named(cfg, c("loss_type", "sensitivity", "max_loss", "steepness", "threshold"))
+  expect_named(cfg, c("loss_type", "sensitivity", "max_loss", "steepness"))
   expect_identical(cfg$loss_type, 0L)   # linear
   expect_equal(cfg$sensitivity, 1.0)
 })
@@ -46,7 +46,16 @@ test_that("make_loss_config encodes loss types correctly", {
   expect_identical(make_loss_config("linear")$loss_type,    0L)
   expect_identical(make_loss_config("quadratic")$loss_type, 1L)
   expect_identical(make_loss_config("gaussian")$loss_type,  2L)
-  expect_identical(make_loss_config("threshold")$loss_type, 3L)
+})
+
+test_that("make_loss_config no longer accepts threshold loss", {
+  # Threshold loss was removed (owner decision 2026-12-21: no voting source).
+  expect_error(
+    make_loss_config("threshold"),
+    "unknown loss_type 'threshold'. Choose one of: linear, quadratic, gaussian.",
+    fixed = TRUE
+  )
+  expect_error(make_loss_config(threshold = 0.5), "unused argument")
 })
 
 test_that("make_loss_config rejects unknown loss_type", {

@@ -79,14 +79,13 @@ make_dist_config <- function(distance_type = "euclidean",
 #' \code{build_loss_config()} in \file{src/scs_r_helpers.h}; do not reorder.
 #'
 #' @param loss_type Character. One of \code{"linear"} (default),
-#'   \code{"quadratic"}, \code{"gaussian"}, or \code{"threshold"}.
-#' @param sensitivity Numeric. Scale factor α used by linear, quadratic, and
-#'   threshold loss.
+#'   \code{"quadratic"}, or \code{"gaussian"}.
+#' @param sensitivity Numeric. Scale factor α used by linear and quadratic
+#'   loss.
 #' @param max_loss Numeric. Asymptote α used by Gaussian loss.
 #' @param steepness Numeric. Rate parameter β used by Gaussian loss.
-#' @param threshold Numeric. Indifference radius τ used by threshold loss.
 #'
-#' Each of the four numbers must be a single number; \code{NULL}, \code{NA}
+#' Each of the three numbers must be a single number; \code{NULL}, \code{NA}
 #' or an empty vector is an error.
 #' @return A named list accepted by all functions that take a loss
 #'   configuration argument.
@@ -104,29 +103,25 @@ make_dist_config <- function(distance_type = "euclidean",
 make_loss_config <- function(loss_type   = "linear",
                              sensitivity = 1.0,
                              max_loss    = 1.0,
-                             steepness   = 1.0,
-                             threshold   = 0.0) {
+                             steepness   = 1.0) {
   type_int <- switch(loss_type,
     linear    = 0L,
     quadratic = 1L,
     gaussian  = 2L,
-    threshold = 3L,
     stop(
       "make_loss_config: unknown loss_type '", loss_type, "'. ",
-      "Choose one of: linear, quadratic, gaussian, threshold."
+      "Choose one of: linear, quadratic, gaussian."
     )
   )
   .check_number(sensitivity, "sensitivity", "make_loss_config")
   .check_number(max_loss, "max_loss", "make_loss_config")
   .check_number(steepness, "steepness", "make_loss_config")
-  .check_number(threshold, "threshold", "make_loss_config")
   # Element order matches build_loss_config() in src/scs_r_helpers.h.
   list(
     loss_type   = type_int,
     sensitivity = as.double(sensitivity),
     max_loss    = as.double(max_loss),
-    steepness   = as.double(steepness),
-    threshold   = as.double(threshold)
+    steepness   = as.double(steepness)
   )
 }
 

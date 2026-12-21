@@ -107,8 +107,7 @@ typedef int32_t SCS_PairwiseResult;
 typedef enum {
   SCS_LOSS_LINEAR = 0,    /**< u = -α|d| */
   SCS_LOSS_QUADRATIC = 1, /**< u = -αd²  */
-  SCS_LOSS_GAUSSIAN = 2,  /**< u = -α(1 - e^(-βd²)) */
-  SCS_LOSS_THRESHOLD = 3  /**< u = -α max(0, |d| - τ) */
+  SCS_LOSS_GAUSSIAN = 2   /**< u = -α(1 - e^(-βd²)) */
 } SCS_LossType;
 
 /**
@@ -117,14 +116,12 @@ typedef enum {
  *   LINEAR    → sensitivity
  *   QUADRATIC → sensitivity
  *   GAUSSIAN  → max_loss, steepness
- *   THRESHOLD → threshold, sensitivity
  */
 typedef struct {
   SCS_LossType loss_type;
-  double sensitivity; /**< α: scale for LINEAR / QUADRATIC / THRESHOLD. */
+  double sensitivity; /**< α: scale for LINEAR / QUADRATIC. */
   double max_loss;    /**< α: asymptote for GAUSSIAN. */
   double steepness;   /**< β: rate for GAUSSIAN. */
-  double threshold;   /**< τ: indifference radius for THRESHOLD. */
 } SCS_LossConfig;
 
 // ---------------------------------------------------------------------------

@@ -33,8 +33,8 @@ Every level-set call needs:
 1. **Ideal point** — `Eigen::VectorXd` (or `PointNd` / `Point2d` from `core::types`). Dimension N = 1 or 2 for the specified entry points.
 2. **Utility level** — `double`. The target value u(x) = level.
 3. **Loss configuration** — same semantics as `distance_to_utility`:
-   - `LossFunctionType`: LINEAR, QUADRATIC, GAUSSIAN, THRESHOLD
-   - `sensitivity` (α), `max_loss`, `steepness`, `threshold` — same defaults and usage per type as in `loss_functions.h`.
+   - `LossFunctionType`: LINEAR, QUADRATIC, GAUSSIAN
+   - `sensitivity` (α), `max_loss`, `steepness` — same defaults and usage per type as in `loss_functions.h`.
 4. **Distance configuration** — same semantics as `calculate_distance`:
    - `DistanceType`: EUCLIDEAN, MANHATTAN, CHEBYSHEV, MINKOWSKI
    - `order_p` (for MINKOWSKI; finite, ≥ 1)
@@ -42,7 +42,7 @@ Every level-set call needs:
 
 To keep the API manageable, use **config structs** (defined in the indifference header or a small preference config header):
 
-- **`LossConfig`** — fields: `loss_type`, `sensitivity`, `max_loss`, `steepness`, `threshold`. Defaults match `distance_to_utility`.
+- **`LossConfig`** — fields: `loss_type`, `sensitivity`, `max_loss`, `steepness`. Defaults match `distance_to_utility`.
 - **`DistanceConfig`** — fields: `distance_type`, `order_p`, `salience_weights`. `salience_weights` size must equal ideal point dimension.
 
 ---
@@ -86,7 +86,7 @@ Invalid inputs (dimension mismatch, wrong weights size, invalid loss/distance pa
 
 ## Algorithm notes (for implementation, Step 3)
 
-- **Invert loss:** From target utility `level`, compute the unique distance `r` such that `distance_to_utility(r, loss_config) == level`. For LINEAR, QUADRATIC, GAUSSIAN, THRESHOLD this is closed-form (see implementation). If `level` is above maximum utility or below minimum (e.g. level > 0 for these loss types), no finite r exists; return empty (1D) or throw / return degenerate shape (2D as needed).
+- **Invert loss:** From target utility `level`, compute the unique distance `r` such that `distance_to_utility(r, loss_config) == level`. For LINEAR, QUADRATIC, GAUSSIAN this is closed-form (see implementation). If `level` is above maximum utility or below minimum (e.g. level > 0 for these loss types), no finite r exists; return empty (1D) or throw / return degenerate shape (2D as needed).
 
 - **1D**: Get `r` from loss inverse. Level set in 1D is the two points at weighted distance r from ideal: with single weight w, points are `ideal[0] ± r/w`. If r is zero, return one point; if no r (level unreachable), return empty.
 

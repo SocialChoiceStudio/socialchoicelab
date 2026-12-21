@@ -33,7 +33,6 @@ struct LossConfig {
   double sensitivity = 1.0;
   double max_loss = 1.0;
   double steepness = 1.0;
-  double threshold = 0.5;
 };
 
 /**
@@ -137,23 +136,6 @@ namespace detail {
       double d_sq = -std::log(t) / cfg.steepness;
       if (d_sq <= 0) return 0;
       return std::sqrt(d_sq);
-    }
-    case loss::LossFunctionType::THRESHOLD: {
-      if (level > 0) {
-        throw std::invalid_argument(
-            "level_set: utility level exceeds maximum (0); no finite distance");
-      }
-      if (cfg.sensitivity <= 0 || !std::isfinite(cfg.sensitivity) ||
-          cfg.threshold < 0 || !std::isfinite(cfg.threshold)) {
-        throw std::invalid_argument(
-            "level_set: LossConfig threshold >= 0 and sensitivity positive and "
-            "finite");
-      }
-      if (level >= 0) {
-        return cfg.threshold;
-      }
-      double loss = -level;
-      return cfg.threshold + loss / cfg.sensitivity;
     }
     default:
       throw std::invalid_argument("level_set: unknown LossFunctionType");
@@ -453,7 +435,7 @@ inline void require_shape_weights_2d(const std::vector<double>& w,
   }
   double ul = loss::distance_to_utility(
       d, loss_config.loss_type, loss_config.sensitivity, loss_config.max_loss,
-      loss_config.steepness, loss_config.threshold);
+      loss_config.steepness);
   LevelSet2d ls = level_set_2d(ideal_point, ul, loss_config, distance_config);
   return to_polygon(ls, num_samples);
 }

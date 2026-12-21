@@ -180,19 +180,17 @@ static inline SCS_DistanceConfig build_dist_config(SEXP dcfg) {
  *   [[2]] sensitivity  numeric(1)
  *   [[3]] max_loss     numeric(1)
  *   [[4]] steepness    numeric(1)
- *   [[5]] threshold    numeric(1)
  */
 static inline SCS_LossConfig build_loss_config(SEXP lcfg) {
     static const char *what = "loss configuration";
     static const char *ctor = "make_loss_config";
     SCS_LossConfig cfg;
-    scs_cfg_list(lcfg, 5, what, ctor);
+    scs_cfg_list(lcfg, 4, what, ctor);
     cfg.loss_type =
         (SCS_LossType)scs_cfg_int(lcfg, 0, what, "loss_type", ctor);
     cfg.sensitivity = scs_cfg_real(lcfg, 1, what, "sensitivity", ctor);
     cfg.max_loss    = scs_cfg_real(lcfg, 2, what, "max_loss", ctor);
     cfg.steepness   = scs_cfg_real(lcfg, 3, what, "steepness", ctor);
-    cfg.threshold   = scs_cfg_real(lcfg, 4, what, "threshold", ctor);
     return cfg;
 }
 

@@ -8,24 +8,21 @@ make_loss_config(
   loss_type = "linear",
   sensitivity = 1,
   max_loss = 1,
-  steepness = 1,
-  threshold = 0
+  steepness = 1
 )
 }
 \arguments{
 \item{loss_type}{Character. One of \code{"linear"} (default),
-\code{"quadratic"}, \code{"gaussian"}, or \code{"threshold"}.}
+\code{"quadratic"}, or \code{"gaussian"}.}
 
-\item{sensitivity}{Numeric. Scale factor α used by linear, quadratic, and
-threshold loss.}
+\item{sensitivity}{Numeric. Scale factor α used by linear and quadratic
+loss.}
 
 \item{max_loss}{Numeric. Asymptote α used by Gaussian loss.}
 
-\item{steepness}{Numeric. Rate parameter β used by Gaussian loss.}
+\item{steepness}{Numeric. Rate parameter β used by Gaussian loss.
 
-\item{threshold}{Numeric. Indifference radius τ used by threshold loss.
-
-Each of the four numbers must be a single number; \code{NULL}, \code{NA}
+Each of the three numbers must be a single number; \code{NULL}, \code{NA}
 or an empty vector is an error.}
 }
 \value{
