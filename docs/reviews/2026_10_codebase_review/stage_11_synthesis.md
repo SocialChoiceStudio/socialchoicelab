@@ -124,7 +124,7 @@ How the severities moved:
 
 ## Fix plan
 
-**Progress (updated 2026-12-20):** F01 to F06 are finished and merged (PR #9, #13, #14, #16, and #17 for F05 and F06 together). F04 also settled the even-number rule of F42 after Q22 was answered; F42 keeps binding the Yolk in R and Python and the Q23 claims. The next package is F07. `findings_ledger.md` records the status of every finding and is updated when a package is merged; the table below is the plan as written and is not edited.
+**Progress (updated 2026-12-20):** F01 to F06 are finished and merged (PR #9, #13, #14, #16, and #17 for F05 and F06 together). F07 is finished in PR #18; Q64 was answered (the Aggregator moves to its supporters' average in one move, as published) and carried out there. F04 also settled the even-number rule of F42 after Q22 was answered; F42 keeps binding the Yolk in R and Python and the Q23 claims. The next package is F08. `findings_ledger.md` records the status of every finding and is updated when a package is merged; the table below is the plan as written and is not edited.
 
 How the order was built:
 1. **P0 packages first (F01 to F04).** All four are independent of each other. Two orders are defensible: deepest layer first would put the Yolk (C++ core) before the R and Python checks. I put the three small packages first because they remove crashes that ordinary R and Python use can reach today, while the Yolk reaches R and Python only through `core_2d`'s first candidate point, and its replacement is large.
