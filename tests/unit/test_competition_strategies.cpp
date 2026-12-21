@@ -205,6 +205,29 @@ TEST(CompetitionStrategies, AggregatorMovesTowardSupporterMeanInOneDimension) {
 
   const auto decision = aggregator->adapt(competitors[0], context);
   EXPECT_DOUBLE_EQ(decision.next_heading[0], 1.0);
+  // The target is the supporters' mean itself: (-1 + 3) / 2 = 1.
+  ASSERT_TRUE(decision.target_position.has_value());
+  EXPECT_DOUBLE_EQ((*decision.target_position)[0], 1.0);
+}
+
+// Laver & Sergenti (2012), Ch5 NetLogo model, `aggregate`: a party with no
+// supporters keeps its position (review finding S02d-001).
+TEST(CompetitionStrategies, AggregatorWithNoSupportersHasNoTarget) {
+  const auto& registry = StrategyRegistry::built_in();
+  const auto* aggregator = registry.find(CompetitorStrategyKind::kAggregator);
+  ASSERT_NE(aggregator, nullptr);
+
+  CompetitionBounds bounds{point({-10.0, -10.0}), point({10.0, 10.0})};
+  std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kAggregator, point({8.0, 6.0}),
+               point({0.0, 0.0}))};
+  std::vector<std::vector<PointNd>> supporters = {{}};
+  AdaptationContext context{bounds, CompetitionObjectiveKind::kVoteShare,
+                            competitors, supporters, nullptr};
+
+  const auto decision = aggregator->adapt(competitors[0], context);
+  EXPECT_FALSE(decision.target_position.has_value());
+  EXPECT_DOUBLE_EQ(decision.next_heading.norm(), 0.0);
 }
 
 TEST(CompetitionStrategies, AggregatorMovesTowardSupporterMeanInTwoDimensions) {
@@ -225,6 +248,10 @@ TEST(CompetitionStrategies, AggregatorMovesTowardSupporterMeanInTwoDimensions) {
   const auto decision = aggregator->adapt(competitors[0], context);
   EXPECT_NEAR(decision.next_heading[0], 0.6, 1e-12);
   EXPECT_NEAR(decision.next_heading[1], 0.8, 1e-12);
+  // The target is the supporters' mean itself: (3, 4).
+  ASSERT_TRUE(decision.target_position.has_value());
+  EXPECT_DOUBLE_EQ((*decision.target_position)[0], 3.0);
+  EXPECT_DOUBLE_EQ((*decision.target_position)[1], 4.0);
 }
 
 TEST(CompetitionStrategies, PredatorMovesTowardLeaderByCurrentObjective) {

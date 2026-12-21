@@ -34,5 +34,13 @@ vector is an error.}
 Named list accepted by competition wrappers.
 }
 \description{
-Create a competition step-policy configuration
+Sets how far a competitor moves each round. It applies to strategies that
+move by a step (\code{"hunter"}, \code{"predator"},
+\code{"hunter_sticker"}). It does not apply to \code{"aggregator"}, which
+moves straight to the average position of its supporters.
+}
+\details{
+The numbers used by the chosen \code{kind} must be finite and zero or
+greater, and \code{jitter} must be from 0 to 1. Other values are an error
+when the run starts.
 }

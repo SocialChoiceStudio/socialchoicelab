@@ -27,6 +27,22 @@ struct MotionResult {
                                    "advance_competitor");
 
   MotionResult result;
+  if (decision.target_position.has_value()) {
+    // Direct move to a target: the step policy is not consulted and no
+    // step-size draw is made for this competitor.
+    const PointNd& target = *decision.target_position;
+    detail::validate_point_dimension(target, dimension, "advance_competitor");
+    const PointNd displacement = target - competitor.position;
+    result.applied_heading = detail::normalize_or_zero(displacement);
+    result.applied_step_size = displacement.norm();
+    result.next_position =
+        result.applied_step_size == 0.0
+            ? competitor.position
+            : apply_boundary_policy(competitor.position, target, bounds,
+                                    boundary_policy);
+    return result;
+  }
+
   result.applied_heading = detail::normalize_or_zero(decision.next_heading);
   result.applied_step_size = resolve_step_size(competitor, step_policy,
                                                objective_kind, stream_manager);

@@ -19,7 +19,11 @@ competition_run(
 \code{n_competitors * n_dims}, row-major by competitor.}
 
 \item{strategy_kinds}{Character vector. Entries are \code{"sticker"},
-\code{"hunter"}, \code{"aggregator"}, or \code{"predator"}.}
+\code{"hunter"}, \code{"aggregator"}, or \code{"predator"}. An
+\code{"aggregator"} moves, in one move, to the average position of the
+voters who currently support it (Laver 2005; Fowler and Laver 2008; Laver
+and Sergenti 2012, ch. 3). The step size does not apply to it. An
+aggregator with no supporters stays where it is.}
 
 \item{voter_ideals}{Numeric vector of length \code{n_voters * n_dims}.}
 

@@ -13,6 +13,11 @@
 
 namespace socialchoicelab::competition {
 
+// kConverged: no competitor moved in the last round. It is reported by the
+// convergence stop (movement within position_epsilon) and by the cycle stop
+// when the new state repeats the state one round earlier.
+// kCycleDetected: the new state repeats a state from two or more rounds
+// earlier, within the cycle memory. States are compared by position only.
 enum class TerminationReason {
   kMaxRounds,
   kConverged,
@@ -38,28 +43,25 @@ struct TerminationConfig {
 };
 
 inline void validate_termination_config(const TerminationConfig& config) {
-  if (config.position_epsilon < 0.0) {
-    throw std::invalid_argument(
-        "validate_termination_config: position_epsilon must be non-negative.");
-  }
+  const char* where = "validate_termination_config";
+  detail::require_finite_non_negative(config.position_epsilon, where,
+                                      "position_epsilon");
   if (config.cycle_memory < 0) {
     throw std::invalid_argument(
-        "validate_termination_config: cycle_memory must be non-negative.");
+        "validate_termination_config: cycle_memory must be zero or greater. "
+        "Got " +
+        std::to_string(config.cycle_memory) + ".");
   }
-  if (config.signature_resolution <= 0.0) {
-    throw std::invalid_argument(
-        "validate_termination_config: signature_resolution must be positive.");
-  }
+  detail::require_finite_positive(config.signature_resolution, where,
+                                  "signature_resolution");
   if (config.no_improvement_window < 0) {
     throw std::invalid_argument(
-        "validate_termination_config: no_improvement_window must be "
-        "non-negative.");
+        "validate_termination_config: no_improvement_window must be zero or "
+        "greater. Got " +
+        std::to_string(config.no_improvement_window) + ".");
   }
-  if (config.objective_epsilon < 0.0) {
-    throw std::invalid_argument(
-        "validate_termination_config: objective_epsilon must be "
-        "non-negative.");
-  }
+  detail::require_finite_non_negative(config.objective_epsilon, where,
+                                      "objective_epsilon");
 }
 
 [[nodiscard]] inline double max_position_delta(

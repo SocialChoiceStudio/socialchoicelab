@@ -6,13 +6,13 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 - **Rated:** the severity its reviewer gave. **Final:** the severity after the Stage 10 check and the Stage 11 merge.
 - **Status:** `open` (a defect to fix); `merged` (the same defect as the finding under "Primary"); `decided` (real, and already listed as decided work under an answered owner question); `question` (waits for an owner answer); `wontfix` (code that an owner decision removes); `fixed` (already fixed in the code).
 - **Package:** the fix package in `stage_11_synthesis.md`. **Blocked by:** unanswered owner questions.
-- Q63, Q64 and Q65 were added to `owner_questions.md` after these assignments were made, so they do not appear under "Blocked by": Q63 bears on package F53, Q64 on S02d-007 in package F07, and Q65 on package F35.
+- Q63, Q64 and Q65 were added to `owner_questions.md` after these assignments were made, so they do not appear under "Blocked by": Q63 bears on package F53, Q64 on S02d-007 in package F07, and Q65 on package F35. Q64 was answered on 2026-12-20 (option a) and carried out in F07.
 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 462, merged 24, decided 13, question 15, wontfix 11, fixed 38.
-- Fix packages finished (updated 2026-12-20): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 449, merged 24, decided 13, question 15, wontfix 11, fixed 51.
+- Fix packages finished (updated 2026-12-20): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -173,24 +173,24 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02c-011 | P3 | P3 | open |  | F86 |  |  | Design doc claims every alternative in a Condorcet cycle is Pareto-efficient; false for four or more alternatives | `stage_02c_aggregation.md:384` |  |
 | S02c-012 | P3 | P3 | open |  | F86 |  |  | `social_ranking.h` contract text does not match the code | `stage_02c_aggregation.md:400` |  |
 | S02c-013 | P3 | P3 | fixed |  | F05 |  |  | `seat_allocation.h` has no documentation or citation, and the design doc does not cover it or `voter_sampler.h` | `stage_02c_aggregation.md:414` | Fixed in 3232d08 (PR #17), 2026-12-20. Source cited: Pukelsheim (2017), added to `references/REFERENCE_INDEX.md`. |
-| S02d-001 | P1 | P1 | open |  | F07 |  | confirmed | Aggregator with zero supporters moves towards the coordinate origin | `stage_02d_competition.md:114` |  |
+| S02d-001 | P1 | P1 | fixed |  | F07 |  | confirmed | Aggregator with zero supporters moves towards the coordinate origin | `stage_02d_competition.md:114` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S02d-002 | P1 | P1 | open |  | F31 | Q32 | confirmed | `share_delta_proportional` step policy never moves anyone | `stage_02d_competition.md:133` |  |
-| S02d-003 | P1 | P1 | open |  | F07 |  | confirmed | `kReflect` boundary policy loops forever for large or infinite steps | `stage_02d_competition.md:153` |  |
-| S02d-004 | P1 | P1 | open |  | F07 |  | confirmed | Cycle signature keeps only 6 significant digits, so runs stop early on false cycles | `stage_02d_competition.md:168` |  |
+| S02d-003 | P1 | P1 | fixed |  | F07 |  | confirmed | `kReflect` boundary policy loops forever for large or infinite steps | `stage_02d_competition.md:153` | Fixed in d0a9986 (PR #18), 2026-12-20. |
+| S02d-004 | P1 | P1 | fixed |  | F07 |  | confirmed | Cycle signature keeps only 6 significant digits, so runs stop early on false cycles | `stage_02d_competition.md:168` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S02d-005 | P1 | P1 | open |  | F46 |  | confirmed | Two more `std::` distribution / `engine()` sites missed by Q4's Implies list | `stage_02d_competition.md:189` |  |
 | S02d-006 | P1 | P2 | open |  | F51 |  | confirmed severity changed | Core engine runs without a `StreamManager`; jitter is then silently dropped | `stage_02d_competition.md:209` | Stage 10 P2: Q7 removes user paths; the core should reject a missing manager too. |
-| S02d-007 | P2 | P2 | open |  | F07 |  |  | Aggregator takes fixed steps towards the centroid instead of moving to it, so it overshoots and never settles | `stage_02d_competition.md:229` |  |
+| S02d-007 | P2 | P2 | fixed |  | F07 |  |  | Aggregator takes fixed steps towards the centroid instead of moving to it, so it overshoots and never settles | `stage_02d_competition.md:229` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S02d-008 | P2 | P2 | open |  | F32 | Q34 |  | "Final vote/seat shares" do not belong to the "final positions" | `stage_02d_competition.md:247` | Core cause of S07b-001; option (a) fixes it in the core. |
-| S02d-009 | P2 | P2 | open |  | F07 |  |  | Each trace round stores the full profile, copies of every voter point, and unread fields | `stage_02d_competition.md:264` |  |
-| S02d-010 | P2 | P2 | open |  | F07 |  |  | Step and termination validation accepts NaN and ±Inf | `stage_02d_competition.md:283` |  |
+| S02d-009 | P2 | P2 | fixed |  | F07 |  |  | Each trace round stores the full profile, copies of every voter point, and unread fields | `stage_02d_competition.md:264` | Fixed in d0a9986 (PR #18), 2026-12-20. |
+| S02d-010 | P2 | P2 | fixed |  | F07 |  |  | Step and termination validation accepts NaN and ±Inf | `stage_02d_competition.md:283` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S02d-011 | P2 | P2 | open |  | F51 |  |  | `build_spatial_profile_nd` duplicates `build_spatial_profile` and has already drifted | `stage_02d_competition.md:301` | Deduplicate in F51, where Q7 rewrites election_feedback tie handling. |
 | S02d-012 | P2 | P2 | question |  | F54 | Q26 |  | Seat ties in competition go to the lowest index | `stage_02d_competition.md:319` | Under Q26 option (c) only a document changes. |
-| S02d-013 | P3 | P3 | open |  | F07 |  |  | A stationary state is reported as `kCycleDetected`; the signature ignores heading and memory | `stage_02d_competition.md:337` |  |
+| S02d-013 | P3 | P3 | fixed |  | F07 |  |  | A stationary state is reported as `kCycleDetected`; the signature ignores heading and memory | `stage_02d_competition.md:337` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S02d-014 | P3 | P3 | question |  | F54 | Q29 |  | A Predator tied for largest moves; L&S's tied largest party stands still | `stage_02d_competition.md:351` | Under Q29 option (a) behaviour is already L&S. |
 | S02d-015 | P3 | P3 | open |  | F53 |  |  | Strategy definitions, their L&S divergences and the citations are not documented | `stage_02d_competition.md:366` |  |
 | S02d-016 | P3 | P3 | open |  | F51 |  |  | `initialize_competitors` cannot be reached from any binding, and its stream use is undocumented | `stage_02d_competition.md:390` |  |
 | S02d-017 | P3 | P3 | open |  | F53 |  |  | `StrategyRegistry::find(std::string_view)` is `noexcept` but allocates; registry pointers are non-owning | `stage_02d_competition.md:410` |  |
-| S02d-018 | P3 | P3 | open |  | F07 |  |  | `seat_count` is not checked against the number of active competitors up front | `stage_02d_competition.md:423` |  |
+| S02d-018 | P3 | P3 | fixed |  | F07 |  |  | `seat_count` is not checked against the number of active competitors up front | `stage_02d_competition.md:423` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S03a-001 | P1 | P2 | open |  | F37 |  | confirmed severity changed | Winset factories leak the handle when the core throws | `stage_03a_helpers_geometry.md:103` |  |
 | S03a-002 | P1 | P1 | open |  | F13 |  | confirmed | Unknown loss and distance enum values are silently replaced | `stage_03a_helpers_geometry.md:110` |  |
 | S03a-003 | P1 | P1 | open |  | F11 |  | confirmed | `scs_level_set_to_polygon` does not validate a caller-supplied polygon | `stage_03a_helpers_geometry.md:117` |  |
@@ -228,7 +228,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S03c-003 | P1 | P1 | open |  | F13 |  | confirmed | Unknown seat rule, boundary policy and objective values silently become defaults | `stage_03c_rng_competition.md:169` |  |
 | S03c-004 | P1 | P1 | open |  | F12 |  | confirmed | `n_competitors * n_dims` and `n_voters * n_dims` overflow before any range check; the check is then skipped and the loops read out of bounds | `stage_03c_rng_competition.md:184` |  |
 | S03c-005 | P1 | P1 | open |  | F14 |  | confirmed | `scs_competition_trace_strategy_kinds` dereferences a null output buffer and returns the wrong code for a short one | `stage_03c_rng_competition.md:207` |  |
-| S03c-006 | P2 | P2 | open |  | F07 |  |  | `signature_resolution` ≤ 0 or NaN is silently replaced by 1e-6 where the core would throw | `stage_03c_rng_competition.md:221` |  |
+| S03c-006 | P2 | P2 | fixed |  | F07 |  |  | `signature_resolution` ≤ 0 or NaN is silently replaced by 1e-6 where the core would throw | `stage_03c_rng_competition.md:221` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S03c-007 | P2 | P2 | merged | S02a-008 | F46 |  |  | `scs_uniform_real` forwards ranges whose width overflows and returns `Inf` | `stage_03c_rng_competition.md:236` | C API forwards the PRNG width overflow; cause is prng.h. |
 | S03c-008 | P2 | P2 | open |  | F12 |  |  | `scs_register_streams` with negative `n_names` reports `SCS_ERROR_INTERNAL` with the message `vector` | `stage_03c_rng_competition.md:247` |  |
 | S03c-009 | P2 | P2 | open |  | F14 |  |  | `retain_traces` keeps every run's full trace with no way to read it | `stage_03c_rng_competition.md:256` |  |
@@ -308,16 +308,16 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04d-005 | P1 | P2 | open |  | F29 | Q27 | confirmed severity changed | `pairwise_ranking` is tested only on a profile where it agrees with Copeland (S02c-002) | `stage_04d_aggregation_competition_tests.md:116` |  |
 | S04d-006 | P1 | P1 | open |  | F10 |  | confirmed | No test of out-of-range indices for the Condorcet and majority predicates (S02c-004) | `stage_04d_aggregation_competition_tests.md:123` |  |
 | S04d-007 | P1 | P2 | decided |  | F46 |  | decided | Seeded tests cannot detect draw-order or portability changes (SCP-004, S02d-005, Q4) | `stage_04d_aggregation_competition_tests.md:130` | Stage 10: Q4 Implies lists profile_generators and golden-value tests. |
-| S04d-008 | P1 | P1 | open |  | F07 |  | confirmed | No test for an Aggregator with no supporters (S02d-001) | `stage_04d_aggregation_competition_tests.md:137` |  |
+| S04d-008 | P1 | P1 | fixed |  | F07 |  | confirmed | No test for an Aggregator with no supporters (S02d-001) | `stage_04d_aggregation_competition_tests.md:137` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S04d-009 | P1 | P1 | open |  | F31 | Q32 | confirmed | Share-delta step test locks in the zero first step and nothing checks that anyone ever moves (S02d-002) | `stage_04d_aggregation_competition_tests.md:144` |  |
-| S04d-010 | P1 | P1 | open |  | F07 |  | confirmed | Reflect boundary policy: one bounce at the upper bound is the only test (S02d-003) | `stage_04d_aggregation_competition_tests.md:151` | Hang and lower-bound tests go ahead; heading after a bounce waits for Q30 (F54). |
-| S04d-011 | P1 | P1 | open |  | F07 |  | confirmed | Signature test uses small magnitudes; cycle detection is tested only with a stationary state (S02d-004, S02d-013) | `stage_04d_aggregation_competition_tests.md:158` |  |
+| S04d-010 | P1 | P1 | fixed |  | F07 |  | confirmed | Reflect boundary policy: one bounce at the upper bound is the only test (S02d-003) | `stage_04d_aggregation_competition_tests.md:151` | Hang and lower-bound tests go ahead; heading after a bounce waits for Q30 (F54). Fixed in d0a9986 (PR #18), 2026-12-20. |
+| S04d-011 | P1 | P1 | fixed |  | F07 |  | confirmed | Signature test uses small magnitudes; cycle detection is tested only with a stationary state (S02d-004, S02d-013) | `stage_04d_aggregation_competition_tests.md:158` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S04d-012 | P1 | P2 | decided |  | F51 |  | decided | No test that a run without a `StreamManager` is rejected, or that jitter without one is an error (S02d-006) | `stage_04d_aggregation_competition_tests.md:165` | Stage 10: Q7 test list names the missing-StreamManager error. |
 | S04d-013 | P2 | P2 | open |  | F18 |  |  | Test asserts that a profile with zero alternatives is accepted (S02c-007) | `stage_04d_aggregation_competition_tests.md:172` |  |
 | S04d-014 | P2 | P2 | open |  | F80 |  |  | "Reproducible from a seed" tests in the engine and runner do not depend on the seed | `stage_04d_aggregation_competition_tests.md:179` |  |
 | S04d-015 | P2 | P2 | open |  | F80 |  |  | Large parts of the strategy code are never executed or never checked for randomness | `stage_04d_aggregation_competition_tests.md:188` |  |
 | S04d-016 | P2 | P2 | open |  | F80 |  |  | Several assertions are too weak to detect a wrong implementation | `stage_04d_aggregation_competition_tests.md:199` |  |
-| S04d-017 | P2 | P2 | open |  | F07 |  |  | Termination and step/engine validation branches are untested (S02d-010) | `stage_04d_aggregation_competition_tests.md:217` |  |
+| S04d-017 | P2 | P2 | fixed |  | F07 |  |  | Termination and step/engine validation branches are untested (S02d-010) | `stage_04d_aggregation_competition_tests.md:217` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S04d-018 | P2 | P2 | merged | S02c-009 | F05 |  |  | Seat-allocation tests miss every error branch and pin lowest-index ties that Q26 has left open | `stage_04d_aggregation_competition_tests.md:224` | Same seat-allocation test gap; the pinned tie part waits for Q26. Primary S02c-009 fixed: fixed in 3232d08 (PR #17), 2026-12-20. The pinned tie tests are now marked "pending Q26"; the tie rule itself stays in F54. |
 | S04d-019 | P2 | P2 | open |  | F53 |  |  | Registry test and Hunter fixtures depend on `hunter_sticker` and on `previous_round_metrics` (Q8) | `stage_04d_aggregation_competition_tests.md:231` |  |
 | S04d-020 | P2 | P2 | open |  | F44 |  |  | No test of the default tie-break (Q3) | `stage_04d_aggregation_competition_tests.md:238` |  |

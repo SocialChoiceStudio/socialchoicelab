@@ -15,7 +15,9 @@ make_competition_engine_config(
 )
 }
 \arguments{
-\item{seat_count}{Integer number of seats.}
+\item{seat_count}{Integer number of seats, 1 or greater. With
+\code{seat_rule = "plurality_top_k"} it must not exceed the number of
+competitors; a larger value is an error when the run starts.}
 
 \item{seat_rule}{Character. One of \code{"plurality_top_k"} or
 \code{"hare_largest_remainder"}.}

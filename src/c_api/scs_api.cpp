@@ -469,8 +469,7 @@ socialchoicelab::competition::TerminationConfig to_cpp_termination_config(
   out.position_epsilon = cfg.position_epsilon;
   out.stop_on_cycle = cfg.stop_on_cycle != 0;
   out.cycle_memory = cfg.cycle_memory;
-  out.signature_resolution =
-      cfg.signature_resolution > 0.0 ? cfg.signature_resolution : 1e-6;
+  out.signature_resolution = cfg.signature_resolution;
   out.stop_on_no_improvement = cfg.stop_on_no_improvement != 0;
   out.no_improvement_window = cfg.no_improvement_window;
   out.objective_epsilon = cfg.objective_epsilon;

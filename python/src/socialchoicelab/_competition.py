@@ -74,6 +74,17 @@ _DIST_TYPE_STR = {0: "euclidean", 1: "manhattan", 2: "chebyshev", 3: "minkowski"
 
 @dataclass
 class CompetitionStepConfig:
+    """How far a competitor moves each round.
+
+    Applies to strategies that move by a step (``"hunter"``, ``"predator"``,
+    ``"hunter_sticker"``).  It does not apply to ``"aggregator"``, which moves
+    straight to the average position of its supporters.
+
+    The numbers used by the chosen ``kind`` must be finite and zero or
+    greater, and ``jitter`` must be from 0 to 1.  Other values are an error
+    when the run starts.
+    """
+
     kind: str = "fixed"
     fixed_step_size: float = 1.0
     min_step_size: float = 0.0
@@ -84,6 +95,20 @@ class CompetitionStepConfig:
 
 @dataclass
 class CompetitionTerminationConfig:
+    """When a run stops early.
+
+    A run that stops because no competitor moved reports the reason
+    ``"converged"``, whether the convergence stop or the cycle stop noticed
+    it.  The reason ``"cycle_detected"`` means the competitors returned to
+    positions they held two or more rounds earlier.
+
+    ``position_epsilon`` and ``objective_epsilon`` must be finite and zero or
+    greater.  ``signature_resolution`` (positions closer than this count as
+    the same position when looking for a repeat) must be finite and greater
+    than zero, even when ``stop_on_cycle`` is ``False``.  Other values are an
+    error when the run starts.
+    """
+
     stop_on_convergence: bool = False
     position_epsilon: float = 1e-8
     stop_on_cycle: bool = False
@@ -96,6 +121,13 @@ class CompetitionTerminationConfig:
 
 @dataclass
 class CompetitionEngineConfig:
+    """Settings for a competition run.
+
+    ``seat_count`` must be 1 or greater.  With
+    ``seat_rule="plurality_top_k"`` it must not exceed the number of
+    competitors; a larger value is an error when the run starts.
+    """
+
     seat_count: int = 1
     seat_rule: str = "plurality_top_k"
     step_config: CompetitionStepConfig = field(default_factory=CompetitionStepConfig)
@@ -577,6 +609,15 @@ def competition_run(
     engine_config: CompetitionEngineConfig | None = None,
     stream_manager=None,
 ) -> CompetitionTrace:
+    """Run a spatial candidate competition simulation.
+
+    ``strategy_kinds`` entries are ``"sticker"``, ``"hunter"``,
+    ``"aggregator"``, ``"predator"`` or ``"hunter_sticker"``.  An
+    ``"aggregator"`` moves, in one move, to the average position of the voters
+    who currently support it (Laver 2005; Fowler and Laver 2008; Laver and
+    Sergenti 2012, ch. 3).  The step size does not apply to it.  An aggregator
+    with no supporters stays where it is.
+    """
     if dist_config is None:
         dist_config = DistanceConfig(salience_weights=[1.0])
     if engine_config is None:

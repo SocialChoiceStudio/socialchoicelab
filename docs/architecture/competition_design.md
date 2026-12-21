@@ -6,6 +6,7 @@ Design notes for Layer 7 multi-candidate electoral competition.
 
 - Laver, Michael. 2005. "Policy and the Dynamics of Political Competition." *American Political Science Review* 99(2): 263–281. DOI: 10.1017/S0003055405051646.
 - Laver, Michael, and Ernest Sergenti. 2011. *Party Competition: An Agent-Based Model*. Princeton University Press. (Princeton Studies in Complexity.)
+- Fowler, James H., and Michael Laver. 2008. "A Tournament of Party Decision Rules." *Journal of Conflict Resolution* 52(1): 68–92.
 
 ## Current status (2026-03-17)
 
@@ -140,9 +141,28 @@ initialization without implementing adaptation yet.
   than a growing central switch and not around competitor subclasses.
 - Phase A introduces the registry scaffold and the built-in baseline strategy
   registrations; Phase B will attach adaptation logic to that service layer.
-- Adaptation decisions currently produce a **directional heading update** only.
-  Step magnitude and boundary clipping remain separate concerns for the next
-  motion-policy phase.
+- Adaptation decisions produce a **directional heading update**. Step
+  magnitude and boundary handling are separate concerns (see "Motion policy
+  decisions"). The one exception is a decision that names a **target
+  position**: the competitor then moves straight to the target in one move,
+  the step policy is not used for it, and no step-size draw is made. The
+  boundary policy still applies.
+
+### Aggregator
+
+- **Rule.** An Aggregator sets its position at the mean of its current
+  supporters' ideal points, on each dimension, in one move. Sources: Laver
+  (2005), who introduces the rule; Fowler & Laver (2008, p. 70); Laver &
+  Sergenti (2012, ch. 3, p. 28), who tie the all-Aggregator system to Lloyd's
+  Algorithm.
+- **Step size.** The run's step policy does not apply to an Aggregator. In the
+  sources only the Hunter and the Predator make a move of fixed length.
+- **No supporters.** An Aggregator with no supporters keeps its position
+  (Laver & Sergenti's Ch5 NetLogo model, procedure `aggregate`).
+- **Bounds.** Voters may lie outside the competition box, so the mean can too.
+  The boundary policy is applied to the move.
+- **Recorded values.** The heading recorded for the round is the direction of
+  the move, and the step size recorded is the distance moved.
 
 ### Deterministic initialization
 
@@ -163,7 +183,12 @@ initialization without implementing adaptation yet.
 - Supported shared boundary policies are currently:
   - project to bounds;
   - stay put on invalid move;
-  - reflect back into the feasible interval/box.
+  - reflect back into the feasible interval/box. A move may bounce any number
+    of times; the result is computed directly, so its cost does not grow with
+    the length of the move. The heading is not changed by a bounce (owner
+    question Q30).
+- Step sizes and stopping thresholds must be finite. They are checked when the
+  run starts, and the error names the setting and the value entered.
 - Random step sizes use a dedicated `StreamManager` stream:
   - `competition_motion_step_sizes`
 
@@ -204,6 +229,18 @@ initialization without implementing adaptation yet.
   - position convergence by epsilon;
   - cycle detection from rounded position signatures;
   - no-improvement windows over the chosen objective.
+- A signature holds each coordinate as a whole number of `signature_resolution`
+  units, so two states match exactly when every coordinate rounds to the same
+  multiple of the resolution. Signatures cover **positions only**: headings
+  and round metrics are not part of them.
+- **Stop reasons.** `converged` means no competitor moved in the last round.
+  It is reported by the convergence stop, and by the cycle stop when the new
+  state repeats the state one round earlier. `cycle_detected` means the new
+  state repeats a state from two or more rounds earlier, within
+  `cycle_memory`.
+- **Stored rounds.** A trace round keeps the competitors' states and the
+  per-competitor votes, seats and shares. Voter rankings and supporter lists
+  exist only while their round is being computed.
 - Termination remains approximate and operational rather than claiming exact
   continuous-space equilibrium detection.
 

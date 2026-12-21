@@ -5,6 +5,9 @@
 #include <socialchoicelab/competition/engine.h>
 #include <socialchoicelab/core/rng/stream_manager.h>
 
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -98,9 +101,16 @@ TEST(CompetitionEngine, SynchronousAggregatorUsesCurrentRoundSupporters) {
 
   const auto step = run_competition_round(config, competitors, voters, nullptr);
 
-  EXPECT_EQ(step.record.feedback.supporter_indices[0],
-            (std::vector<int>{0, 1, 2}));
-  EXPECT_DOUBLE_EQ(step.next_competitors[0].position[0], 0.5);
+  // The full election detail belongs to the round being computed; the stored
+  // record keeps only the per-competitor results (review finding S02d-009).
+  EXPECT_EQ(step.feedback.supporter_indices[0], (std::vector<int>{0, 1, 2}));
+  EXPECT_EQ(step.record.feedback.vote_totals, (std::vector<int>{3, 1}));
+  EXPECT_EQ(step.record.feedback.seats, (std::vector<int>{1, 0}));
+  EXPECT_DOUBLE_EQ(step.record.feedback.vote_shares[0], 0.75);
+  EXPECT_DOUBLE_EQ(step.record.feedback.seat_shares[0], 1.0);
+  // The Aggregator goes to its supporters' mean, (0.1 + 1.0 + 1.5) / 3, in
+  // one move. The step size of 0.5 does not apply to it.
+  EXPECT_DOUBLE_EQ(step.next_competitors[0].position[0], (0.1 + 1.0 + 1.5) / 3);
   EXPECT_DOUBLE_EQ(step.next_competitors[1].position[0], 4.0);
 }
 
@@ -314,5 +324,234 @@ TEST(CompetitionEngine, FixedStepJitterZeroProducesExactSteps) {
       EXPECT_DOUBLE_EQ(step, 1.0);
     }
     prev = cur;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Aggregator (review findings S02d-001, S02d-007, S04d-008)
+//
+// Laver (2005), Fowler & Laver (2008, p. 70) and Laver & Sergenti (2012,
+// ch. 3, p. 28) define the Aggregator as setting party policy at the mean of
+// its current supporters' ideal points. Laver & Sergenti's Ch5 NetLogo model
+// keeps a party with no supporters where it is.
+// ---------------------------------------------------------------------------
+
+TEST(CompetitionEngine, AggregatorWithNoSupportersStandsStill) {
+  auto config = one_dimensional_engine_config();
+  config.bounds = {point({-10.0}), point({10.0})};
+  config.max_rounds = 3;
+
+  // Voters 4, 5, 6 are all closer to the Sticker at 5 than to the Aggregator
+  // at 8 (distances 1, 0, 1 against 4, 3, 2), so the Aggregator has no votes.
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kSticker, point({5.0})),
+    competitor(1, CompetitorStrategyKind::kAggregator, point({8.0}))};
+  const std::vector<PointNd> voters = {point({4.0}), point({5.0}),
+                                       point({6.0})};
+
+  const auto trace =
+      run_fixed_round_competition(config, competitors, voters, nullptr);
+  for (const auto& round : trace.rounds) {
+    EXPECT_EQ(round.feedback.vote_totals[1], 0);
+    EXPECT_DOUBLE_EQ(round.evaluated_competitors[1].position[0], 8.0);
+  }
+  EXPECT_DOUBLE_EQ(trace.final_competitors[1].position[0], 8.0);
+}
+
+// The same case mirrored through zero: the result must not depend on where
+// the coordinate origin is.
+TEST(CompetitionEngine, AggregatorWithNoSupportersStandsStillMirrored) {
+  auto config = one_dimensional_engine_config();
+  config.bounds = {point({-10.0}), point({10.0})};
+  config.max_rounds = 3;
+
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kSticker, point({-5.0})),
+    competitor(1, CompetitorStrategyKind::kAggregator, point({-8.0}))};
+  const std::vector<PointNd> voters = {point({-4.0}), point({-5.0}),
+                                       point({-6.0})};
+
+  const auto trace =
+      run_fixed_round_competition(config, competitors, voters, nullptr);
+  EXPECT_DOUBLE_EQ(trace.final_competitors[1].position[0], -8.0);
+}
+
+TEST(CompetitionEngine, AggregatorWithNoSupportersStandsStillInTwoDimensions) {
+  auto config = one_dimensional_engine_config();
+  config.bounds = {point({-10.0, -10.0}), point({10.0, 10.0})};
+  config.election_feedback.distance_config.salience_weights = {1.0, 1.0};
+  config.max_rounds = 3;
+
+  // Every voter is within 1 of the Sticker at (5, 5) and at least 3 from the
+  // Aggregator at (8, 8).
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kSticker, point({5.0, 5.0}),
+               point({0.0, 0.0})),
+    competitor(1, CompetitorStrategyKind::kAggregator, point({8.0, 8.0}),
+               point({0.0, 0.0}))};
+  const std::vector<PointNd> voters = {point({4.0, 5.0}), point({5.0, 5.0}),
+                                       point({5.0, 6.0})};
+
+  const auto trace =
+      run_fixed_round_competition(config, competitors, voters, nullptr);
+  EXPECT_DOUBLE_EQ(trace.final_competitors[1].position[0], 8.0);
+  EXPECT_DOUBLE_EQ(trace.final_competitors[1].position[1], 8.0);
+}
+
+// Review finding S02d-007: with a step of 1 the old rule went 0, 1, 0, 1, ...
+// and never settled. The published rule puts the Aggregator on the mean of
+// 0.2, 0.3, 0.4 after one round, and it rests there.
+TEST(CompetitionEngine, AggregatorGoesToSupporterMeanAndSettles) {
+  auto config = one_dimensional_engine_config();
+  config.max_rounds = 20;
+  config.termination.stop_on_convergence = true;
+
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kAggregator, point({0.0}))};
+  const std::vector<PointNd> voters = {point({0.2}), point({0.3}),
+                                       point({0.4})};
+  const double mean = (0.2 + 0.3 + 0.4) / 3;
+
+  const auto trace =
+      run_fixed_round_competition(config, competitors, voters, nullptr);
+  ASSERT_EQ(trace.rounds.size(), 2u);
+  EXPECT_DOUBLE_EQ(trace.rounds[1].evaluated_competitors[0].position[0], mean);
+  EXPECT_DOUBLE_EQ(trace.final_competitors[0].position[0], mean);
+  EXPECT_TRUE(trace.terminated_early);
+  EXPECT_EQ(trace.termination_reason,
+            socialchoicelab::competition::TerminationReason::kConverged);
+}
+
+// The move covers the whole distance however far the mean is, and the step
+// size recorded for the Aggregator is the distance it moved.
+TEST(CompetitionEngine, AggregatorMoveIgnoresStepSize) {
+  auto config = one_dimensional_engine_config();
+  config.step_policy = StepPolicyConfig{StepPolicyKind::kFixed, 0.01};
+
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kAggregator, point({-4.0}))};
+  const std::vector<PointNd> voters = {point({2.0}), point({4.0})};
+
+  const auto step = run_competition_round(config, competitors, voters, nullptr);
+  EXPECT_DOUBLE_EQ(step.next_competitors[0].position[0], 3.0);
+  EXPECT_DOUBLE_EQ(step.next_competitors[0].current_step_size, 7.0);
+  EXPECT_DOUBLE_EQ(step.next_competitors[0].heading[0], 1.0);
+}
+
+// Voters may lie outside the competition box, so the mean can too. The
+// boundary policy still applies to the Aggregator's move.
+TEST(CompetitionEngine, AggregatorMoveRespectsBoundaryPolicy) {
+  auto config = one_dimensional_engine_config();
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kAggregator, point({0.0}))};
+  const std::vector<PointNd> voters = {point({6.0}), point({8.0})};
+
+  config.boundary_policy = BoundaryPolicyKind::kProjectToBox;
+  auto step = run_competition_round(config, competitors, voters, nullptr);
+  EXPECT_DOUBLE_EQ(step.next_competitors[0].position[0], 5.0);
+
+  config.boundary_policy = BoundaryPolicyKind::kStayPut;
+  step = run_competition_round(config, competitors, voters, nullptr);
+  EXPECT_DOUBLE_EQ(step.next_competitors[0].position[0], 0.0);
+}
+
+// An Aggregator makes no step-size draw: with a random step policy it runs
+// without a StreamManager, which a stepping strategy cannot do.
+TEST(CompetitionEngine, AggregatorMakesNoStepSizeDraw) {
+  auto config = one_dimensional_engine_config();
+  config.step_policy = StepPolicyConfig{StepPolicyKind::kRandomUniform};
+  config.step_policy.min_step_size = 0.5;
+  config.step_policy.max_step_size = 1.5;
+
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kAggregator, point({0.0}))};
+  const std::vector<PointNd> voters = {point({1.0}), point({3.0})};
+
+  const auto step = run_competition_round(config, competitors, voters, nullptr);
+  EXPECT_DOUBLE_EQ(step.next_competitors[0].position[0], 2.0);
+}
+
+// ---------------------------------------------------------------------------
+// Seat count is checked before round 0 (review finding S02d-018)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::string engine_error(const CompetitionEngineConfig& config,
+                         const std::vector<CompetitorState>& competitors,
+                         const std::vector<PointNd>& voters) {
+  try {
+    (void)run_fixed_round_competition(config, competitors, voters, nullptr);
+  } catch (const std::invalid_argument& error) {
+    return error.what();
+  }
+  return "";
+}
+
+}  // namespace
+
+TEST(CompetitionEngine, TopKSeatCountAboveActiveCompetitorsIsRejectedUpFront) {
+  auto config = one_dimensional_engine_config();
+  config.election_feedback.seat_count = 2;
+
+  std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kSticker, point({0.0})),
+    competitor(1, CompetitorStrategyKind::kSticker, point({3.0}))};
+  competitors[1].active = false;
+  const std::vector<PointNd> voters = {point({1.0})};
+
+  const std::string message = engine_error(config, competitors, voters);
+  EXPECT_NE(message.find("validate_engine_inputs"), std::string::npos)
+      << message;
+  EXPECT_NE(message.find("seat_count = 2"), std::string::npos) << message;
+  EXPECT_NE(message.find("1 active competitor"), std::string::npos) << message;
+}
+
+TEST(CompetitionEngine, HareSeatCountMayExceedActiveCompetitors) {
+  auto config = one_dimensional_engine_config();
+  config.election_feedback.seat_count = 5;
+  config.election_feedback.seat_rule = SeatRuleKind::kHareLargestRemainder;
+
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kSticker, point({0.0})),
+    competitor(1, CompetitorStrategyKind::kSticker, point({3.0}))};
+  const std::vector<PointNd> voters = {point({0.1}), point({2.9})};
+
+  EXPECT_NO_THROW(
+      (void)run_fixed_round_competition(config, competitors, voters, nullptr));
+}
+
+TEST(CompetitionEngine, SeatCountBelowOneIsRejected) {
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kSticker, point({0.0}))};
+  const std::vector<PointNd> voters = {point({1.0})};
+
+  for (const int bad : {0, -1}) {
+    auto config = one_dimensional_engine_config();
+    config.election_feedback.seat_count = bad;
+    const std::string message = engine_error(config, competitors, voters);
+    EXPECT_NE(message.find("seat_count must be 1 or greater"),
+              std::string::npos)
+        << message;
+    EXPECT_NE(message.find("Got " + std::to_string(bad)), std::string::npos)
+        << message;
+  }
+}
+
+// A bad step value stops the run at the start with a message about the step,
+// not one round later with a message about a position (review finding
+// S02d-010).
+TEST(CompetitionEngine, NonFiniteStepIsRejectedBeforeRoundZero) {
+  const std::vector<CompetitorState> competitors = {
+    competitor(0, CompetitorStrategyKind::kHunter, point({0.0}), point({1.0}))};
+  const std::vector<PointNd> voters = {point({1.0})};
+
+  for (const double bad : {std::numeric_limits<double>::quiet_NaN(),
+                           std::numeric_limits<double>::infinity()}) {
+    auto config = one_dimensional_engine_config();
+    config.boundary_policy = BoundaryPolicyKind::kReflect;
+    config.step_policy.fixed_step_size = bad;
+    const std::string message = engine_error(config, competitors, voters);
+    EXPECT_NE(message.find("fixed_step_size"), std::string::npos) << message;
   }
 }

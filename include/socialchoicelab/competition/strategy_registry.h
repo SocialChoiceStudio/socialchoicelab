@@ -149,9 +149,18 @@ class StrategyRegistry {
           case CompetitorStrategyKind::kAggregator: {
             const int self_index =
                 detail::find_competitor_index(context, competitor.id);
-            const PointNd mean = detail::supporter_mean(
-                context.supporter_ideal_points[self_index], dimension);
-            return {detail::normalize_or_zero(mean - competitor.position)};
+            const auto& supporters = context.supporter_ideal_points[self_index];
+            // No supporters: keep the current position (Laver & Sergenti
+            // 2012, Ch5 NetLogo model, `aggregate`).
+            if (supporters.empty()) {
+              return {PointNd::Zero(dimension)};
+            }
+            // Set policy at the mean of current supporters' ideal points, in
+            // one move (Laver 2005; Fowler & Laver 2008, p. 70; Laver &
+            // Sergenti 2012, ch. 3, p. 28). The step policy does not apply.
+            const PointNd mean = detail::supporter_mean(supporters, dimension);
+            return {detail::normalize_or_zero(mean - competitor.position),
+                    mean};
           }
 
           case CompetitorStrategyKind::kPredator: {
