@@ -2,7 +2,7 @@
 
 Solo developer workflow. No GitButler.
 
-**Current practice (since 2026-10-29):** code changes are made on a branch in a separate copy (a git worktree), checked there, uploaded as a pull request, and merged after GitHub's checks pass. Notes and documents can be committed straight to `main`. The steps are in `.cursor/rules/Fix-Session-Workflow.mdc`. The rest of this file is the plain-Git reference for work on `main`.
+**Current practice (owner's decision, 2026-12-21):** all work happens in the main folder on `main`: change the files, save, upload. No separate copies (git worktrees), no branches, no pull requests. Agents follow `.cursor/rules/Fix-Session-Workflow.mdc`, which says the same thing and adds how to propose and record a change. No agent may add steps to this process unless the owner asks.
 
 ---
 

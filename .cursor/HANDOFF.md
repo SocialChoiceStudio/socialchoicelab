@@ -1,7 +1,7 @@
 # Handoff
 
-**Date:** 2026-12-20
-**State:** F07 is in pull request #18. If #18 is merged, `main` holds F01 to F07; the separate copy `.claude/worktrees/f07-competition-engine` (branch `fix/f07-competition-engine`) can then be removed. The F04 copy was removed on 2026-12-20.
+**Date:** 2026-12-21
+**State:** `main` on GitHub holds F01 to F07 (pull request #18 merged 2026-12-21). F08 has been proposed and is not started. The git process changed on 2026-12-21 (see "How fix work runs" below).
 
 ## What is going on
 
@@ -26,11 +26,11 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 
 ## Next
 
-**F08: Voronoi cells are not dropped when a dividing line hits a corner.** Rated P1, size S, risk low, no owner decision needed, so it is a small package: one approval covers the work, the upload and the merge. Look at the packages after it and group consecutive small ones in the same part of the code.
+**F08: Voronoi cells are not dropped when a dividing line hits a corner.** Rated P1, size S, risk low, no owner decision needed, so it is a small package. A proposal was shown to the owner on 2026-12-21 and not yet approved in the owner's own words; show it again. In the same upload, add a note to S02d-009 in the ledger: the stored-round check through the C API relies on the existing C API test that reads votes, seats and shares from a stored round (name the test); the owner accepted this on 2026-12-21.
 
-**Start of the next session:** confirm pull request #18 merged, bring `main` up to date, and remove the F07 separate copy. F07 is a large package, so the owner is asked before its merge.
+**Start of the next session:** start it in the main folder `socialchoicelab/`. Bring the folder up to date with GitHub (`git pull --ff-only`). Remove the leftover separate copy `.claude/worktrees/f07-competition-engine` and its two local branches (`fix/f07-competition-engine`, `fix/f08-voronoi-corner`); both are fully on GitHub's `main`. Then read the GitHub checks for the last upload.
 
-**How fix work runs (agreed with the owner 2026-12-20).** See `.cursor/rules/Fix-Session-Workflow.mdc`: F order; consecutive small packages in one proposal; one approval covers a small package through to the merge; the record is updated inside the pull request; GitHub merges by itself when its six checks pass. Start each session in `socialchoicelab/`, not in the workspace folder.
+**How fix work runs (owner's decision, 2026-12-21).** See `.cursor/rules/Fix-Session-Workflow.mdc`. One folder, on `main`: propose, the owner approves, change the files, record, upload. No separate copies, no branches, no pull requests, no merges. Agents had added those steps on 2026-12-19 and 2026-12-20 against the owner's intent; no agent may add steps to the process unless the owner asks. The same file says how to report a difference from the proposal and how to write a note (what changed, why, the consequence, whether it matters).
 
 **Published definitions are followed (owner, 2026-12-20).** "Laver & Sergenti is the reference, not the target" is about their NetLogo or R code as an implementation, which the project does not have to copy. It is not about the definitions of algorithms or other logic. Where a fix touches a rule the cited literature defines, read the sources in `references/` first and propose the published rule; a departure is the owner's decision. Recorded under Q64 in `owner_questions.md`.
 
