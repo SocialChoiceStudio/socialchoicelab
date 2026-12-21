@@ -28,6 +28,12 @@ Returns the set of 1D points \code{x} where the utility at distance
 \code{|x - ideal|} equals \code{utility_level}. There are 0, 1, or 2 such
 points.
 }
+\details{
+The result is empty only when no point has that utility: a level above 0,
+or, with Gaussian loss, a level at or below \code{-max_loss}. A loss setting
+that is not valid (for example a sensitivity that is not greater than 0) or
+a weight that is not greater than 0 is an error, not an empty result.
+}
 \examples{
 \dontrun{
 # Under linear loss, ideal at 0, utility -1: points at ±1.

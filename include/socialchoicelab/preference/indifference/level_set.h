@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -24,16 +25,8 @@ using socialchoicelab::core::types::PointNd;
 
 // --- Config structs (match distance_to_utility and calculate_distance) ---
 
-/**
- * @brief Loss function configuration for level-set computation.
- * Defaults match preference::loss::distance_to_utility.
- */
-struct LossConfig {
-  loss::LossFunctionType loss_type = loss::LossFunctionType::QUADRATIC;
-  double sensitivity = 1.0;
-  double max_loss = 1.0;
-  double steepness = 1.0;
-};
+/** @brief Loss settings; defined with the loss functions. */
+using loss::LossConfig;
 
 /**
  * @brief Distance configuration for level-set computation.
@@ -80,65 +73,68 @@ using LevelSet2d = std::variant<Circle2d, Ellipse2d, Superellipse2d, Polygon2d>;
 
 namespace detail {
 
-/** @brief Returns distance r such that distance_to_utility(r, ...) == level.
- * Throws if level unreachable. */
-[[nodiscard]] inline double distance_from_utility_level(double level,
-                                                        const LossConfig& cfg) {
-  using socialchoicelab::core::near_zero::k_near_zero_abs;
-  using socialchoicelab::core::near_zero::k_near_zero_rel;
+/** @brief Throws unless the utility level is finite. @p caller prefixes the
+ * message. */
+inline void require_finite_level(double level, const char* caller) {
   if (!std::isfinite(level)) {
-    throw std::invalid_argument("level_set: utility level must be finite");
+    std::ostringstream os;
+    os << caller << ": utility_level is " << level
+       << ", but it must be a finite number.";
+    throw std::invalid_argument(os.str());
   }
+}
+
+/** @brief The distance r at which utility equals @p level, or no value when
+ * no distance gives that utility.
+ *
+ * @p cfg must already have passed loss::validate_loss_config and @p level
+ * must be finite. A level is unreachable when it is above 0 (utility is 0 at
+ * the ideal point and falls from there) or, for Gaussian loss, at or below
+ * -max_loss (utility approaches -max_loss but never reaches it). The Gaussian
+ * inverse uses log1p, which stays accurate for levels near 0. */
+[[nodiscard]] inline std::optional<double> distance_at_utility_level(
+    double level, const LossConfig& cfg) {
+  if (level > 0.0) return std::nullopt;
+  const double loss = -level;
   switch (cfg.loss_type) {
-    case loss::LossFunctionType::LINEAR: {
-      if (level > 0) {
-        throw std::invalid_argument(
-            "level_set: utility level exceeds maximum (0); no finite distance");
-      }
-      if (cfg.sensitivity <= 0 || !std::isfinite(cfg.sensitivity)) {
-        throw std::invalid_argument(
-            "level_set: LossConfig sensitivity must be positive and finite");
-      }
-      double loss = -level;
+    case loss::LossFunctionType::LINEAR:
       return loss / cfg.sensitivity;
-    }
-    case loss::LossFunctionType::QUADRATIC: {
-      if (level > 0) {
-        throw std::invalid_argument(
-            "level_set: utility level exceeds maximum (0); no finite distance");
-      }
-      if (cfg.sensitivity <= 0 || !std::isfinite(cfg.sensitivity)) {
-        throw std::invalid_argument(
-            "level_set: LossConfig sensitivity must be positive and finite");
-      }
-      double loss = -level;
-      if (loss < 0) return 0;
+    case loss::LossFunctionType::QUADRATIC:
       return std::sqrt(loss / cfg.sensitivity);
-    }
     case loss::LossFunctionType::GAUSSIAN: {
-      if (level > 0) {
-        throw std::invalid_argument(
-            "level_set: utility level exceeds maximum (0); no finite distance");
-      }
-      if (level <= -cfg.max_loss) {
-        throw std::invalid_argument(
-            "level_set: utility level at or below minimum for Gaussian; no "
-            "finite distance");
-      }
-      if (cfg.max_loss <= 0 || cfg.steepness <= 0 ||
-          !std::isfinite(cfg.max_loss) || !std::isfinite(cfg.steepness)) {
-        throw std::invalid_argument(
-            "level_set: LossConfig max_loss and steepness must be positive and "
-            "finite");
-      }
-      double t = 1.0 + level / cfg.max_loss;
-      if (t <= 0) return 0;
-      double d_sq = -std::log(t) / cfg.steepness;
-      if (d_sq <= 0) return 0;
-      return std::sqrt(d_sq);
+      if (level <= -cfg.max_loss) return std::nullopt;
+      const double d_sq = -std::log1p(level / cfg.max_loss) / cfg.steepness;
+      return std::sqrt(std::max(d_sq, 0.0));
     }
     default:
       throw std::invalid_argument("level_set: unknown LossFunctionType");
+  }
+}
+
+/** @brief Message for a utility level no distance can give. */
+[[nodiscard]] inline std::string unreachable_level_message(
+    double level, const LossConfig& cfg, const char* caller) {
+  std::ostringstream os;
+  os << caller << ": no point has utility " << level << ". Utility is 0 at "
+     << "the ideal point and negative everywhere else";
+  if (cfg.loss_type == loss::LossFunctionType::GAUSSIAN) {
+    os << ", and with Gaussian loss and max_loss " << cfg.max_loss
+       << " it stays above " << -cfg.max_loss << ". Use a utility_level "
+       << "that is at most 0 and greater than " << -cfg.max_loss << ".";
+  } else {
+    os << ". Use a utility_level that is at most 0.";
+  }
+  return os.str();
+}
+
+/** @brief Throws unless w is finite and > 0. A 1D level set divides by the
+ * weight; plain distance still allows 0. @p caller prefixes the message. */
+inline void require_shape_weight_1d(double w, const char* caller) {
+  if (!(w > 0.0) || !std::isfinite(w)) {
+    std::ostringstream os;
+    os << caller << ": the salience weight is " << w
+       << ", but it must be finite and greater than 0.";
+    throw std::invalid_argument(os.str());
   }
 }
 
@@ -265,7 +261,14 @@ inline void require_shape_weights_2d(const std::vector<double>& w,
 
 /**
  * @brief Level set in 1D: points where u(x) = level.
- * @return 0, 1, or 2 points; empty if level unreachable.
+ *
+ * @return 2 points (ideal ± r / weight) when the level is reached at distance
+ * r > 0; 1 point (the ideal) when r = 0; empty when no point has that utility
+ * (level above 0, or at or below -max_loss for Gaussian loss).
+ * @throws std::invalid_argument for wrong dimensions, loss settings that are
+ * not valid (loss::validate_loss_config), a non-finite level, or a weight
+ * that is not finite and > 0. Only an unreachable level gives an empty
+ * result; a bad setting is always an error.
  */
 [[nodiscard]] inline std::vector<PointNd> level_set_1d(
     const PointNd& ideal_point, double utility_level,
@@ -278,23 +281,19 @@ inline void require_shape_weights_2d(const std::vector<double>& w,
     throw std::invalid_argument(
         "level_set_1d: salience_weights must have size 1");
   }
-  double r;
-  try {
-    r = detail::distance_from_utility_level(utility_level, loss_config);
-  } catch (const std::invalid_argument&) {
-    return {};
-  }
+  loss::validate_loss_config(loss_config, "level_set_1d");
+  detail::require_finite_level(utility_level, "level_set_1d");
   const double w = distance_config.salience_weights[0];
-  if (w <= 0 || !std::isfinite(w)) {
-    throw std::invalid_argument(
-        "level_set_1d: salience weight must be positive and finite");
-  }
-  if (r <= 0) {
+  detail::require_shape_weight_1d(w, "level_set_1d");
+  const std::optional<double> r =
+      detail::distance_at_utility_level(utility_level, loss_config);
+  if (!r) return {};
+  if (*r <= 0) {
     PointNd one(1);
     one(0) = ideal_point(0);
     return {one};
   }
-  const double half = r / w;
+  const double half = *r / w;
   PointNd a(1), b(1);
   a(0) = ideal_point(0) - half;
   b(0) = ideal_point(0) + half;
@@ -304,6 +303,18 @@ inline void require_shape_weights_2d(const std::vector<double>& w,
 /**
  * @brief Level set in 2D as an exact shape (circle, ellipse, superellipse, or
  * polygon).
+ *
+ * At utility level 0 the distance is 0 and the shape is degenerate: a circle
+ * of radius 0, or the other shapes with zero semi-axes, at the ideal point.
+ * Both salience weights must be finite and > 0 (plain distance allows 0, but
+ * a weight of 0 makes the shape an unbounded strip).
+ *
+ * @throws std::invalid_argument for the wrong number of weights, loss
+ * settings that are not valid (loss::validate_loss_config), a non-finite
+ * level, a weight that is not finite and > 0, or a level no point has (above
+ * 0, or at or below -max_loss for Gaussian loss). Unlike level_set_1d, an
+ * unreachable level is an error here, because there is no empty shape to
+ * return. Settings are checked before reachability.
  */
 [[nodiscard]] inline LevelSet2d level_set_2d(
     const Point2d& ideal_point, double utility_level,
@@ -312,12 +323,18 @@ inline void require_shape_weights_2d(const std::vector<double>& w,
     throw std::invalid_argument(
         "level_set_2d: salience_weights must have size 2");
   }
-  const double r =
-      detail::distance_from_utility_level(utility_level, loss_config);
+  loss::validate_loss_config(loss_config, "level_set_2d");
+  detail::require_finite_level(utility_level, "level_set_2d");
   detail::require_shape_weights_2d(distance_config.salience_weights,
                                    "level_set_2d");
+  const std::optional<double> r =
+      detail::distance_at_utility_level(utility_level, loss_config);
+  if (!r) {
+    throw std::invalid_argument(detail::unreachable_level_message(
+        utility_level, loss_config, "level_set_2d"));
+  }
   return detail::level_set_at_distance_2d(
-      ideal_point, r, distance_config.distance_type, distance_config.order_p,
+      ideal_point, *r, distance_config.distance_type, distance_config.order_p,
       distance_config.salience_weights, "level_set_2d");
 }
 
@@ -379,30 +396,86 @@ inline void require_shape_weights_2d(const std::vector<double>& w,
 }
 
 /**
- * @brief Compound: compute the IC boundary polygon for a voter through a
- * reference point (e.g. status quo or seat position) in a single pass.
+ * @brief The indifference curve through a reference point in 1D: the points
+ * as far from the ideal as the reference point is.
  *
- * Equivalent to calling calculate_distance → distance_to_utility →
- * level_set_2d → to_polygon in sequence, but entirely within C++ without
- * any intermediate boundary crossings.
+ * The curve is built from the distance itself. Every loss function falls as
+ * distance grows, so the points with the same utility as the reference point
+ * are the points at the same distance, and no loss value is computed. The
+ * loss settings are still checked, so a bad setting is an error.
+ *
+ * @param ideal_point     Voter's ideal point (dimension 1).
+ * @param reference_point Reference point (status quo / seat), dimension 1.
+ * @param loss_config     Loss settings (checked, not used for the points).
+ * @param distance_config Distance settings (salience_weights.size() must be
+ *                        1; the weight must be finite and > 0).
+ * @return 2 points, the reference point and its mirror image about the
+ * ideal, in increasing order; or 1 point when the reference point is the
+ * ideal.
+ * @throws std::invalid_argument for wrong dimensions, non-finite
+ * coordinates, or loss or distance settings that are not valid.
+ */
+[[nodiscard]] inline std::vector<PointNd> ic_interval_1d(
+    const PointNd& ideal_point, const PointNd& reference_point,
+    const LossConfig& loss_config, const DistanceConfig& distance_config) {
+  if (ideal_point.size() != 1 || reference_point.size() != 1) {
+    throw std::invalid_argument(
+        "ic_interval_1d: ideal_point and reference_point must have dimension "
+        "1");
+  }
+  if (distance_config.salience_weights.size() != 1u) {
+    throw std::invalid_argument(
+        "ic_interval_1d: salience_weights must have size 1");
+  }
+  loss::validate_loss_config(loss_config, "ic_interval_1d");
+  detail::require_shape_weight_1d(distance_config.salience_weights[0],
+                                  "ic_interval_1d");
+  // Checks the coordinates and the distance settings (type, order_p). In 1D
+  // every metric gives weight * |reference - ideal|, so the half-width in
+  // coordinates is |reference - ideal| and needs no division by the weight.
+  (void)distance::calculate_distance(
+      ideal_point, reference_point, distance_config.distance_type,
+      distance_config.order_p, distance_config.salience_weights);
+  const double half = std::abs(reference_point(0) - ideal_point(0));
+  if (half <= 0) {
+    PointNd one(1);
+    one(0) = ideal_point(0);
+    return {one};
+  }
+  PointNd a(1), b(1);
+  a(0) = ideal_point(0) - half;
+  b(0) = ideal_point(0) + half;
+  return {a, b};
+}
+
+/**
+ * @brief The indifference curve through a reference point (e.g. status quo
+ * or seat position) in 2D, sampled as a polygon.
+ *
+ * The curve is the set of points at the same weighted distance from the
+ * ideal as the reference point, built from that distance directly. Every
+ * loss function falls as distance grows, so no loss value is computed, and
+ * the curve is exact however far away the reference point is. The loss
+ * settings are still checked, so a bad setting is an error. When the
+ * reference point is the ideal, every vertex is the ideal point.
  *
  * @param ideal_point     Voter's ideal point (2D).
  * @param sq_point        Reference point (status quo / seat position) (2D).
- * @param loss_config     Loss function configuration.
+ * @param loss_config     Loss settings (checked, not used for the shape).
  * @param distance_config Distance metric configuration
- *                        (salience_weights.size() must be 2).
+ *                        (salience_weights.size() must be 2; both weights
+ *                        finite and > 0).
  * @param num_samples     Boundary samples for smooth shapes (>= 3).
  *                        Ignored for polygon shapes (exact 4 vertices).
  * @return Polygon2d with the sampled boundary vertices.
+ * @throws std::invalid_argument for the wrong number of weights,
+ * num_samples < 3, non-finite coordinates, or loss or distance settings that
+ * are not valid.
  */
 [[nodiscard]] inline Polygon2d ic_polygon_2d(
     const Point2d& ideal_point, const Point2d& sq_point,
     const LossConfig& loss_config, const DistanceConfig& distance_config,
     std::size_t num_samples = 64) {
-  using socialchoicelab::preference::distance::chebyshev_distance;
-  using socialchoicelab::preference::distance::euclidean_distance;
-  using socialchoicelab::preference::distance::manhattan_distance;
-  using socialchoicelab::preference::distance::minkowski_distance;
   if (distance_config.salience_weights.size() != 2u) {
     throw std::invalid_argument(
         "ic_polygon_2d: salience_weights must have size 2");
@@ -410,34 +483,17 @@ inline void require_shape_weights_2d(const std::vector<double>& w,
   if (num_samples < 3) {
     throw std::invalid_argument("ic_polygon_2d: num_samples must be >= 3");
   }
+  loss::validate_loss_config(loss_config, "ic_polygon_2d");
   detail::require_shape_weights_2d(distance_config.salience_weights,
                                    "ic_polygon_2d");
-  double d;
-  switch (distance_config.distance_type) {
-    case distance::DistanceType::EUCLIDEAN:
-      d = euclidean_distance(ideal_point, sq_point,
-                             distance_config.salience_weights);
-      break;
-    case distance::DistanceType::MANHATTAN:
-      d = manhattan_distance(ideal_point, sq_point,
-                             distance_config.salience_weights);
-      break;
-    case distance::DistanceType::CHEBYSHEV:
-      d = chebyshev_distance(ideal_point, sq_point,
-                             distance_config.salience_weights);
-      break;
-    case distance::DistanceType::MINKOWSKI:
-      d = minkowski_distance(ideal_point, sq_point, distance_config.order_p,
-                             distance_config.salience_weights);
-      break;
-    default:
-      throw std::invalid_argument("ic_polygon_2d: unknown DistanceType");
-  }
-  double ul = loss::distance_to_utility(
-      d, loss_config.loss_type, loss_config.sensitivity, loss_config.max_loss,
-      loss_config.steepness);
-  LevelSet2d ls = level_set_2d(ideal_point, ul, loss_config, distance_config);
-  return to_polygon(ls, num_samples);
+  const double d = distance::calculate_distance(
+      ideal_point, sq_point, distance_config.distance_type,
+      distance_config.order_p, distance_config.salience_weights);
+  return to_polygon(detail::level_set_at_distance_2d(
+                        ideal_point, d, distance_config.distance_type,
+                        distance_config.order_p,
+                        distance_config.salience_weights, "ic_polygon_2d"),
+                    num_samples);
 }
 
 }  // namespace socialchoicelab::preference::indifference

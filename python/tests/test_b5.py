@@ -145,6 +145,38 @@ def test_ic_polygon_2d_matches_four_call_path():
     np.testing.assert_allclose(poly1, poly4, rtol=0, atol=1e-12)
 
 
+# Fix package F09: a bad loss setting is an error, not an empty result.
+def test_level_set_1d_gives_an_error_for_a_bad_loss_setting():
+    lc = scl.make_loss_config(loss_type="linear", sensitivity=-1.0)
+    with pytest.raises(scl.SCSInvalidArgumentError) as excinfo:
+        scl.level_set_1d(ideal=0.0, weight=1.0, utility_level=-1.0, loss_config=lc)
+    assert (
+        "level_set_1d: sensitivity is -1, but linear loss needs a sensitivity "
+        "that is finite and greater than 0."
+    ) in str(excinfo.value)
+    # A level no point has is still an empty result.
+    assert len(scl.level_set_1d(ideal=0.0, weight=1.0, utility_level=1.0)) == 0
+
+
+# Fix package F09: Gaussian curves through far reference points.
+def test_gaussian_ic_interval_1d_works_for_a_reference_point_7_away():
+    lc = scl.make_loss_config(loss_type="gaussian")
+    dc = scl.make_dist_config(salience_weights=[1.0])
+    # Before the fix this returned no points.
+    pts = scl.ic_interval_1d(0.0, 7.0, lc, dc)
+    assert pts.tolist() == [-7.0, 7.0]
+
+
+def test_gaussian_ic_polygon_2d_works_for_a_reference_point_7_away():
+    lc = scl.make_loss_config(loss_type="gaussian")
+    dc = scl.make_dist_config(distance_type="euclidean", salience_weights=[1.0, 1.0])
+    # Before the fix this was an error.
+    poly = scl.ic_polygon_2d(0.0, 0.0, 7.0, 0.0, lc, dc, num_samples=64)
+    assert poly.shape == (64, 2)
+    np.testing.assert_allclose(np.hypot(poly[:, 0], poly[:, 1]), 7.0, rtol=1e-12)
+    np.testing.assert_allclose(poly[0], [7.0, 0.0], atol=1e-12)
+
+
 def test_ic_interval_1d_matches_three_call_path():
     """Compound 1D IC matches calculate_distance → distance_to_utility → level_set_1d."""
     lc = scl.make_loss_config(loss_type="linear", sensitivity=1.0)

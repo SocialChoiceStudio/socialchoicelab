@@ -86,7 +86,8 @@ Invalid inputs (dimension mismatch, wrong weights size, invalid loss/distance pa
 
 ## Algorithm notes (for implementation, Step 3)
 
-- **Invert loss:** From target utility `level`, compute the unique distance `r` such that `distance_to_utility(r, loss_config) == level`. For LINEAR, QUADRATIC, GAUSSIAN this is closed-form (see implementation). If `level` is above maximum utility or below minimum (e.g. level > 0 for these loss types), no finite r exists; return empty (1D) or throw / return degenerate shape (2D as needed).
+- **Invert loss:** From target utility `level`, compute the unique distance `r` such that `distance_to_utility(r, loss_config) == level`. For LINEAR, QUADRATIC, GAUSSIAN this is closed-form (see implementation; the Gaussian inverse uses `log1p`). The loss settings are checked first (`loss::validate_loss_config`), then reachability. A level above 0, or at or below `-max_loss` for Gaussian loss, is unreachable: `level_set_1d` returns an empty set and `level_set_2d` throws.
+- **Curve through a point:** `ic_interval_1d` and `ic_polygon_2d` do not invert the loss. Every loss falls as distance grows, so the curve through a reference point is the set of points at the same distance; it is built from that distance directly and is exact for every loss type. The loss settings are still checked.
 
 - **1D**: Get `r` from loss inverse. Level set in 1D is the two points at weighted distance r from ideal: with single weight w, points are `ideal[0] ± r/w`. If r is zero, return one point; if no r (level unreachable), return empty.
 
@@ -123,4 +124,4 @@ Invalid inputs (dimension mismatch, wrong weights size, invalid loss/distance pa
 | Output 2D  | `LevelSet2d` = Circle2d \| Ellipse2d \| Superellipse2d \| Polygon2d (exact shapes). Optional `to_polygon(level_set, num_samples)` for sampled polygon. |
 | Backend    | Eigen only; uses existing distance and loss APIs. |
 | Preconditions | ideal.size() == 1 for 1D, == 2 for 2D; weights.size() == ideal.size(). |
-| Errors     | `std::invalid_argument` for invalid config or dimension mismatch; level unreachable yields empty (1D) or documented degenerate behavior (2D). |
+| Errors     | `std::invalid_argument` for invalid loss or distance settings, a non-finite level, or a dimension mismatch, in 1D and 2D alike. An unreachable level yields an empty set in 1D and `std::invalid_argument` in 2D. Level 0 gives one point (1D) or a degenerate shape at the ideal (2D). |

@@ -116,6 +116,9 @@ typedef enum {
  *   LINEAR    → sensitivity
  *   QUADRATIC → sensitivity
  *   GAUSSIAN  → max_loss, steepness
+ * The Gaussian form is that of Poole and Rosenthal (1985), equation (2),
+ * shifted by a constant so that utility is 0 at the ideal: max_loss is their
+ * β and steepness is their ω²/2.
  */
 typedef struct {
   SCS_LossType loss_type;
@@ -271,6 +274,11 @@ SCS_API int scs_normalize_utility(double utility, double max_distance,
 /**
  * @brief 1D level set: up to 2 points where u(x) = utility_level.
  *
+ * Writes 0 points only when no point has that utility (a level above 0, or
+ * at or below -max_loss for Gaussian loss). Loss settings that are not valid
+ * (for example a sensitivity that is not > 0) and a weight that is not > 0
+ * return SCS_ERROR_INVALID_ARGUMENT with a message.
+ *
  * @param ideal           Ideal point coordinate (1D).
  * @param weight          Salience weight for the single dimension (> 0).
  * @param utility_level   Target utility level.
@@ -286,15 +294,21 @@ SCS_API int scs_level_set_1d(double ideal, double weight, double utility_level,
                              int* out_n, char* err_buf, int err_buf_len);
 
 /**
- * @brief Compound 1D IC: points where u(x) equals utility at reference_x.
+ * @brief 1D indifference curve: the points as far from the ideal as
+ * reference_x is.
  *
- * Equivalent to scs_calculate_distance (1D), scs_distance_to_utility, and
- * scs_level_set_1d in sequence. dist_cfg must have n_weights == 1.
+ * Built from the distance itself, so it is exact for every loss type and
+ * every reference point: the two points are reference_x and its mirror image
+ * about the ideal, in increasing order. The loss and distance settings are
+ * still checked; settings that are not valid return
+ * SCS_ERROR_INVALID_ARGUMENT with a message. dist_cfg must have
+ * n_weights == 1 and a weight > 0.
  *
  * @param ideal          Voter ideal (1D coordinate).
  * @param reference_x    Reference point (status quo or seat).
  * @param[out] out_points Buffer for up to 2 doubles.
- * @param[out] out_n      0, 1, or 2 points written.
+ * @param[out] out_n      2 points written, or 1 when reference_x is the
+ *                        ideal.
  */
 SCS_API int scs_ic_interval_1d(double ideal, double reference_x,
                                const SCS_LossConfig* loss_cfg,
@@ -383,9 +397,11 @@ SCS_API int scs_level_set_polygon_2d(double ideal_x, double ideal_y,
  * @brief Compound: compute the IC boundary polygon for a voter through a
  * reference point in a single C API call.
  *
- * Equivalent to calling scs_calculate_distance, scs_distance_to_utility,
- * scs_level_set_2d, and scs_level_set_to_polygon in sequence, but without
- * intermediate round-trips across the C API boundary.
+ * The curve is the set of points at the same weighted distance from the
+ * ideal as the reference point. It is built from that distance directly, so
+ * it is exact for every loss type and every reference point. The loss
+ * settings are still checked; settings that are not valid return
+ * SCS_ERROR_INVALID_ARGUMENT with a message.
  *
  * Output size: num_samples (x,y) pairs for smooth shapes (Euclidean /
  * Minkowski), 4 (x,y) pairs for polygon shapes (Manhattan / Chebyshev).

@@ -92,6 +92,19 @@ test_that("level_set_1d returns a numeric vector of length 0 to 2", {
   expect_true(length(pts) %in% 0:2)
 })
 
+# Fix package F09: a bad loss setting is an error, not an empty result.
+test_that("level_set_1d gives an error for a bad loss setting", {
+  skip_without_lib()
+  lc <- make_loss_config(loss_type = "linear", sensitivity = -1)
+  expect_error(
+    level_set_1d(ideal = 0, weight = 1, utility_level = -1, lc),
+    "level_set_1d: sensitivity is -1, but linear loss needs a sensitivity that is finite and greater than 0.",
+    fixed = TRUE
+  )
+  # A level no point has is still an empty result.
+  expect_length(level_set_1d(ideal = 0, weight = 1, utility_level = 1), 0L)
+})
+
 # ---------------------------------------------------------------------------
 # ic_interval_1d
 # ---------------------------------------------------------------------------
@@ -302,4 +315,28 @@ test_that("plot_utility_surface accepts manhattan dist_config", {
   )
   expect_s3_class(w, "htmlwidget")
   expect_true(all(is.finite(w$x$z)))
+})
+
+
+# ---------------------------------------------------------------------------
+# Fix package F09: Gaussian curves through far reference points
+# ---------------------------------------------------------------------------
+
+test_that("Gaussian ic_interval_1d works for a reference point 7 away", {
+  skip_without_lib()
+  lc <- make_loss_config(loss_type = "gaussian")
+  dc <- make_dist_config(n_dims = 1L, weights = 1)
+  # Before the fix this returned no points.
+  expect_identical(as.numeric(ic_interval_1d(0, 7, lc, dc)), c(-7, 7))
+})
+
+test_that("Gaussian ic_polygon_2d works for a reference point 7 away", {
+  skip_without_lib()
+  lc <- make_loss_config(loss_type = "gaussian")
+  dc <- make_dist_config(distance_type = "euclidean", weights = c(1, 1))
+  # Before the fix this was an error.
+  poly <- ic_polygon_2d(0, 0, 7, 0, lc, dc, 64L)
+  expect_equal(dim(poly), c(64L, 2L))
+  expect_equal(sqrt(poly[, 1]^2 + poly[, 2]^2), rep(7, 64L), tolerance = 1e-12)
+  expect_equal(unname(poly[1, ]), c(7, 0), tolerance = 1e-12)
 })

@@ -674,9 +674,7 @@ extern "C" int scs_distance_to_utility(double distance,
   }
   try {
     using socialchoicelab::preference::loss::distance_to_utility;
-    *out = distance_to_utility(distance, to_cpp_loss(loss_cfg->loss_type),
-                               loss_cfg->sensitivity, loss_cfg->max_loss,
-                               loss_cfg->steepness);
+    *out = distance_to_utility(distance, to_cpp_loss_config(*loss_cfg));
     return SCS_OK;
   } catch (const std::invalid_argument& e) {
     set_error(err_buf, err_buf_len, e.what());
@@ -703,9 +701,8 @@ extern "C" int scs_normalize_utility(double utility, double max_distance,
   }
   try {
     using socialchoicelab::preference::loss::normalize_utility;
-    *out = normalize_utility(
-        utility, max_distance, to_cpp_loss(loss_cfg->loss_type),
-        loss_cfg->sensitivity, loss_cfg->max_loss, loss_cfg->steepness);
+    *out =
+        normalize_utility(utility, max_distance, to_cpp_loss_config(*loss_cfg));
     return SCS_OK;
   } catch (const std::invalid_argument& e) {
     set_error(err_buf, err_buf_len, e.what());
@@ -789,19 +786,40 @@ extern "C" int scs_ic_interval_1d(double ideal, double reference_x,
                                err_buf, err_buf_len)) {
     return SCS_ERROR_INVALID_ARGUMENT;
   }
-  const double ideal_arr[1] = {ideal};
-  const double ref_arr[1] = {reference_x};
-  double dist = 0.0;
-  int rc = scs_calculate_distance(ideal_arr, ref_arr, 1, dist_cfg, &dist,
-                                  err_buf, err_buf_len);
-  if (rc != SCS_OK) return rc;
-  double util_level = 0.0;
-  rc = scs_distance_to_utility(dist, loss_cfg, &util_level, err_buf,
-                               err_buf_len);
-  if (rc != SCS_OK) return rc;
-  const double weight = dist_cfg->salience_weights[0];
-  return scs_level_set_1d(ideal, weight, util_level, loss_cfg, out_points,
-                          out_n, err_buf, err_buf_len);
+  switch (dist_cfg->distance_type) {
+    case SCS_DIST_EUCLIDEAN:
+    case SCS_DIST_MANHATTAN:
+    case SCS_DIST_CHEBYSHEV:
+    case SCS_DIST_MINKOWSKI:
+      break;
+    default:
+      set_error(err_buf, err_buf_len,
+                "scs_ic_interval_1d: unknown distance type");
+      return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  try {
+    using socialchoicelab::preference::indifference::DistanceConfig;
+    using socialchoicelab::preference::indifference::ic_interval_1d;
+    using socialchoicelab::preference::indifference::LossConfig;
+    LossConfig lcfg = to_cpp_loss_config(*loss_cfg);
+    DistanceConfig dcfg = to_cpp_dist_config(*dist_cfg);
+    Eigen::VectorXd ip(1);
+    ip(0) = ideal;
+    Eigen::VectorXd ref(1);
+    ref(0) = reference_x;
+    auto pts = ic_interval_1d(ip, ref, lcfg, dcfg);
+    *out_n = static_cast<int>(pts.size());
+    for (int i = 0; i < *out_n; ++i) {
+      out_points[i] = pts[static_cast<size_t>(i)](0);
+    }
+    return SCS_OK;
+  } catch (const std::invalid_argument& e) {
+    set_error(err_buf, err_buf_len, e.what());
+    return SCS_ERROR_INVALID_ARGUMENT;
+  } catch (const std::exception& e) {
+    set_error(err_buf, err_buf_len, e.what());
+    return SCS_ERROR_INTERNAL;
+  }
 }
 
 extern "C" int scs_level_set_2d(double ideal_x, double ideal_y,

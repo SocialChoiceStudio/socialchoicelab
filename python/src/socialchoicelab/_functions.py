@@ -177,6 +177,12 @@ def level_set_1d(
 ) -> np.ndarray:
     """Compute the 1D level set: up to 2 points where u(x) = utility_level.
 
+    The result is empty only when no point has that utility: a level above 0,
+    or, with Gaussian loss, a level at or below ``-max_loss``. A loss setting
+    that is not valid (for example a sensitivity that is not greater than 0)
+    or a weight that is not greater than 0 raises
+    :class:`SCSInvalidArgumentError`; it does not give an empty result.
+
     Parameters
     ----------
     ideal:
@@ -215,9 +221,17 @@ def ic_interval_1d(
     loss_config: LossConfig | None = None,
     dist_config: DistanceConfig | None = None,
 ) -> np.ndarray:
-    """1D indifference interval: one C call (distance → utility → level_set_1d).
+    """1D indifference curve through a reference point.
 
-    ``dist_config`` must be one-dimensional (``n_weights == 1``).
+    Returns the points that are as far from the ideal as ``reference_x`` is:
+    ``reference_x`` and its mirror image about the ideal, in increasing order
+    (one point when ``reference_x`` is the ideal). The curve is built from the
+    distance itself, so it is exact for every loss type and every reference
+    point. The loss and distance settings are still checked, and a setting
+    that is not valid raises :class:`SCSInvalidArgumentError`.
+
+    ``dist_config`` must be one-dimensional (``n_weights == 1``) with a weight
+    greater than 0.
     """
     if loss_config is None:
         loss_config = LossConfig()
@@ -430,12 +444,13 @@ def ic_polygon_2d(
     dist_config: DistanceConfig | None = None,
     num_samples: int = 64,
 ) -> np.ndarray:
-    """Compute the IC boundary polygon in a single C API call.
+    """Compute the indifference curve through a reference point as a polygon.
 
-    Compound convenience function equivalent to calling
-    :func:`calculate_distance`, :func:`distance_to_utility`,
-    :func:`level_set_2d`, and :func:`level_set_to_polygon` in sequence,
-    but without intermediate round-trips across the C API boundary.
+    The curve is the set of points at the same weighted distance from the
+    ideal as the reference point. It is built from that distance directly, so
+    it is exact for every loss type and every reference point, however far
+    away. The loss settings are still checked, and a setting that is not valid
+    raises :class:`SCSInvalidArgumentError`.
 
     Parameters
     ----------

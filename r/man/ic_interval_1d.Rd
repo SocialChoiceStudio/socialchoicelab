@@ -2,7 +2,7 @@
 % Please edit documentation in R/functions.R
 \name{ic_interval_1d}
 \alias{ic_interval_1d}
-\title{Compute the 1D IC interval in a single call}
+\title{Compute the 1D indifference curve through a reference point}
 \usage{
 ic_interval_1d(
   ideal,
@@ -22,12 +22,15 @@ ic_interval_1d(
 with \code{n_dims = 1L}.}
 }
 \value{
-Numeric vector of length 0, 1, or 2 (indifference points).
+Numeric vector of length 2, or of length 1 when \code{reference_x}
+is the ideal.
 }
 \description{
-Compound convenience function equivalent to calling
-\code{\link{calculate_distance}}, \code{\link{distance_to_utility}}, and
-\code{\link{level_set_1d}} in sequence, but without intermediate round-trips
-across the C API boundary. The distance configuration must be 1D
-(\code{n_weights == 1}).
+Returns the points that are as far from the ideal as \code{reference_x} is:
+\code{reference_x} and its mirror image about the ideal, in increasing
+order. The curve is built from the distance itself, so it is exact for every
+loss type and every reference point. The loss and distance settings are
+still checked, and a setting that is not valid is an error. The distance
+configuration must be 1D (\code{n_weights == 1}) with a weight greater
+than 0.
 }

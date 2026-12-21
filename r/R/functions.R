@@ -113,6 +113,11 @@ normalize_utility <- function(utility, max_distance,
 #' \code{|x - ideal|} equals \code{utility_level}. There are 0, 1, or 2 such
 #' points.
 #'
+#' The result is empty only when no point has that utility: a level above 0,
+#' or, with Gaussian loss, a level at or below \code{-max_loss}. A loss setting
+#' that is not valid (for example a sensitivity that is not greater than 0) or
+#' a weight that is not greater than 0 is an error, not an empty result.
+#'
 #' @param ideal Ideal point coordinate (scalar).
 #' @param weight Salience weight for the single dimension (> 0).
 #' @param utility_level Target utility level.
@@ -132,20 +137,23 @@ level_set_1d <- function(ideal, weight = 1.0, utility_level,
       PACKAGE = "socialchoicelab")
 }
 
-#' Compute the 1D IC interval in a single call
+#' Compute the 1D indifference curve through a reference point
 #'
-#' Compound convenience function equivalent to calling
-#' \code{\link{calculate_distance}}, \code{\link{distance_to_utility}}, and
-#' \code{\link{level_set_1d}} in sequence, but without intermediate round-trips
-#' across the C API boundary. The distance configuration must be 1D
-#' (\code{n_weights == 1}).
+#' Returns the points that are as far from the ideal as \code{reference_x} is:
+#' \code{reference_x} and its mirror image about the ideal, in increasing
+#' order. The curve is built from the distance itself, so it is exact for every
+#' loss type and every reference point. The loss and distance settings are
+#' still checked, and a setting that is not valid is an error. The distance
+#' configuration must be 1D (\code{n_weights == 1}) with a weight greater
+#' than 0.
 #'
 #' @param ideal Voter ideal coordinate (scalar).
 #' @param reference_x Reference coordinate (status quo or seat).
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}
 #'   with \code{n_dims = 1L}.
-#' @return Numeric vector of length 0, 1, or 2 (indifference points).
+#' @return Numeric vector of length 2, or of length 1 when \code{reference_x}
+#'   is the ideal.
 #' @export
 ic_interval_1d <- function(ideal, reference_x,
                              loss_config = make_loss_config(),
@@ -251,12 +259,13 @@ level_set_polygon_2d <- function(ideal_x, ideal_y, utility_level,
         PACKAGE = "socialchoicelab")
 }
 
-#' Compute the IC boundary polygon in a single call
+#' Compute the indifference curve through a reference point as a polygon
 #'
-#' Compound convenience function equivalent to calling
-#' \code{\link{calculate_distance}}, \code{\link{distance_to_utility}},
-#' \code{\link{level_set_2d}}, and \code{\link{level_set_to_polygon}} in
-#' sequence, but without intermediate round-trips across the C API boundary.
+#' The curve is the set of points at the same weighted distance from the ideal
+#' as the reference point. It is built from that distance directly, so it is
+#' exact for every loss type and every reference point, however far away. The
+#' loss settings are still checked, and a setting that is not valid is an
+#' error.
 #'
 #' @param ideal_x,ideal_y Voter's ideal point coordinates.
 #' @param sq_x,sq_y Reference point coordinates (status quo or seat position).

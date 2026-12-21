@@ -2,7 +2,7 @@
 % Please edit documentation in R/functions.R
 \name{ic_polygon_2d}
 \alias{ic_polygon_2d}
-\title{Compute the IC boundary polygon in a single call}
+\title{Compute the indifference curve through a reference point as a polygon}
 \usage{
 ic_polygon_2d(
   ideal_x,
@@ -30,8 +30,9 @@ Ignored for polygon shapes (exact 4 vertices). Default: 64.}
 Numeric matrix (n_pts x 2) with columns \code{x} and \code{y}.
 }
 \description{
-Compound convenience function equivalent to calling
-\code{\link{calculate_distance}}, \code{\link{distance_to_utility}},
-\code{\link{level_set_2d}}, and \code{\link{level_set_to_polygon}} in
-sequence, but without intermediate round-trips across the C API boundary.
+The curve is the set of points at the same weighted distance from the ideal
+as the reference point. It is built from that distance directly, so it is
+exact for every loss type and every reference point, however far away. The
+loss settings are still checked, and a setting that is not valid is an
+error.
 }

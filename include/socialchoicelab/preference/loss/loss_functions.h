@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 
 #include "socialchoicelab/core/numeric_constants.h"
@@ -13,13 +15,16 @@
 namespace socialchoicelab::preference::loss {
 
 /**
- * @brief Loss function types based on empirical research
+ * @brief Loss function types based on empirical research.
+ *
+ * Each comment gives the loss L(d), a positive magnitude; the utility is
+ * u = -L(d).
  */
 enum class LossFunctionType {
-  LINEAR,     // Linear loss: u = -α|d| (Singh 2013: empirically superior)
-  QUADRATIC,  // Quadratic loss: u = -αd² (traditional spatial voting)
-  GAUSSIAN  // Gaussian (reverse S-shaped): u = α(1 - e^(-βd²)) (Conevska-Mutlu
-            // 2025)
+  LINEAR,     // L = α|d| (Singh 2013: empirically superior)
+  QUADRATIC,  // L = αd² (traditional spatial voting)
+  GAUSSIAN    // L = α(1 - e^(-βd²)), reverse S-shaped (Poole and Rosenthal
+              // 1985; empirical support: Conevska and Mutlu 2025)
 };
 
 /**
@@ -86,13 +91,21 @@ template <typename T>
 /**
  * @brief Gaussian (reverse S-shaped) loss function
  *
- * Based on Conevska-Mutlu (2025) findings that reverse S-shaped functions
- * better predict real voter behavior than concave functions.
+ * Source of the formula: Poole and Rosenthal (1985), "A spatial model for
+ * legislative roll call analysis", American Journal of Political Science,
+ * equation (2), p. 361: utility = β·exp(-ω²d²/2). The utility here,
+ * u = -L(d) = α·e^(-βd²) - α, is that utility minus the constant α, which
+ * changes no preference. The settings map as: max_loss (α here) is their β;
+ * steepness (β here) is their ω²/2. Conevska and Mutlu (2025) find that
+ * reverse S-shaped functions such as this one predict voter behaviour
+ * better than concave functions.
+ *
  * Returns positive loss magnitude; utility is u = -L(d) (see
  * distance_to_utility).
  *
  * Formula: L(d) = α(1 - e^(-βd²))
- * where d is distance, α is maximum loss, β controls steepness
+ * where d is distance, α is maximum loss, β controls steepness. Computed as
+ * -α·expm1(-βd²), which stays accurate when βd² is small.
  *
  * @tparam T Numeric type
  * @param distance Distance from ideal point
@@ -117,48 +130,89 @@ template <typename T>
     throw std::invalid_argument("gaussian_loss: max_loss must be positive");
   if (steepness <= T{0})
     throw std::invalid_argument("gaussian_loss: steepness must be positive");
-  return max_loss * (T{1.0} - std::exp(-steepness * distance * distance));
+  return max_loss * (-std::expm1(-steepness * distance * distance));
 }
 
 /**
- * @brief Convert distance to utility using specified loss function
+ * @brief Loss settings: the loss type and its numbers, as one value.
  *
- * Parameter usage by loss type (unlisted parameters are ignored):
- * | Loss type  | Used parameters     | Ignored parameters  |
+ * Settings used per loss type (the others are ignored):
+ * | Loss type  | Used                | Ignored             |
  * |------------|---------------------|---------------------|
  * | LINEAR     | sensitivity         | max_loss, steepness |
  * | QUADRATIC  | sensitivity         | max_loss, steepness |
  * | GAUSSIAN   | max_loss, steepness | sensitivity         |
- *
- * @tparam T Numeric type
- * @param distance Distance from ideal point
- * @param loss_type Type of loss function to apply
- * @param sensitivity Sensitivity parameter (α)
- * @param max_loss Maximum loss for Gaussian (α)
- * @param steepness Steepness for Gaussian (β)
- * @return Utility value (negative of loss)
  */
-template <typename T>
-[[nodiscard]] T distance_to_utility(T distance, LossFunctionType loss_type,
-                                    T sensitivity = T{1.0}, T max_loss = T{1.0},
-                                    T steepness = T{1.0}) {
-  if constexpr (std::is_floating_point_v<T>) {
-    if (!std::isfinite(distance))
-      throw std::invalid_argument(
-          "distance_to_utility: distance must be finite");
-  }
+struct LossConfig {
+  LossFunctionType loss_type = LossFunctionType::QUADRATIC;
+  double sensitivity = 1.0;  ///< α for LINEAR and QUADRATIC (> 0).
+  double max_loss = 1.0;     ///< α for GAUSSIAN (> 0).
+  double steepness = 1.0;    ///< β for GAUSSIAN (> 0).
+};
 
-  T loss;
-
-  switch (loss_type) {
+/**
+ * @brief Throws std::invalid_argument unless the settings the loss type uses
+ * are finite and greater than 0 and the loss type is known.
+ *
+ * Settings the loss type ignores are not checked. The message names the
+ * setting, gives the value entered and says what is allowed. @p caller
+ * prefixes the message.
+ */
+inline void validate_loss_config(const LossConfig& cfg, const char* caller) {
+  const auto require_positive = [caller](double value, const char* name,
+                                         const char* loss_name) {
+    if (!(value > 0.0) || !std::isfinite(value)) {
+      std::ostringstream os;
+      os << caller << ": " << name << " is " << value << ", but " << loss_name
+         << " loss needs a " << name << " that is finite and greater than 0.";
+      throw std::invalid_argument(os.str());
+    }
+  };
+  switch (cfg.loss_type) {
     case LossFunctionType::LINEAR:
-      loss = linear_loss(distance, sensitivity);
+      require_positive(cfg.sensitivity, "sensitivity", "linear");
+      return;
+    case LossFunctionType::QUADRATIC:
+      require_positive(cfg.sensitivity, "sensitivity", "quadratic");
+      return;
+    case LossFunctionType::GAUSSIAN:
+      require_positive(cfg.max_loss, "max_loss", "Gaussian");
+      require_positive(cfg.steepness, "steepness", "Gaussian");
+      return;
+    default: {
+      std::ostringstream os;
+      os << caller << ": unknown loss type (number "
+         << static_cast<int>(cfg.loss_type)
+         << "); use LINEAR, QUADRATIC or GAUSSIAN.";
+      throw std::invalid_argument(os.str());
+    }
+  }
+}
+
+/**
+ * @brief Convert distance to utility using the given loss settings.
+ *
+ * @param distance Distance from ideal point (finite).
+ * @param cfg Loss settings; see LossConfig for which numbers each type uses.
+ * @return Utility value (negative of loss).
+ * @throws std::invalid_argument for a non-finite distance, an unknown loss
+ * type, or a setting the loss type uses that is not finite and > 0.
+ */
+[[nodiscard]] inline double distance_to_utility(double distance,
+                                                const LossConfig& cfg) {
+  if (!std::isfinite(distance))
+    throw std::invalid_argument("distance_to_utility: distance must be finite");
+
+  double loss;
+  switch (cfg.loss_type) {
+    case LossFunctionType::LINEAR:
+      loss = linear_loss(distance, cfg.sensitivity);
       break;
     case LossFunctionType::QUADRATIC:
-      loss = quadratic_loss(distance, sensitivity);
+      loss = quadratic_loss(distance, cfg.sensitivity);
       break;
     case LossFunctionType::GAUSSIAN:
-      loss = gaussian_loss(distance, max_loss, steepness);
+      loss = gaussian_loss(distance, cfg.max_loss, cfg.steepness);
       break;
     default:
       throw std::invalid_argument("Unknown LossFunctionType");
@@ -168,143 +222,86 @@ template <typename T>
 }
 
 /**
- * @brief Normalize utility to [0, 1] range
+ * @brief Precomputes utility bounds once for batch normalization (Item 12)
  *
- * Uses the same loss parameters as were used to produce the raw utility,
- * so normalization is correct for the GAUSSIAN type.
+ * Use when normalizing many utilities with the same loss settings and
+ * max_distance: construct once, then call normalize(utility) for each value.
  *
- * Parameter usage by loss type (same as distance_to_utility; unlisted are
- * ignored): LINEAR/QUADRATIC → sensitivity; GAUSSIAN → max_loss, steepness.
- *
- * For integer @p T, the result is 0 or 1 (binary clipping); continuous
- * [0,1] normalization is meaningful only for floating-point types.
- *
- * Callers must provide consistent inputs: @p utility should be within the
- * range implied by the loss (e.g. utility ≤ max possible utility for the
- * given @p max_distance). Behavior is algebraically correct but output may
- * fall outside [0,1] if inputs are inconsistent.
+ * normalize() maps the utility at distance 0 to 1 and the utility at
+ * @p max_distance to 0. Callers must provide consistent inputs: a utility
+ * outside the range implied by @p max_distance gives a result outside
+ * [0, 1].
  *
  * Degenerate case: when the utility range (max_utility - min_utility) is
  * zero or negligible (within relative/absolute tolerance; see
- * socialchoicelab::core::near_zero), the function returns 1.0 so that "all
+ * socialchoicelab::core::near_zero), normalize() returns 1.0 so that "all
  * utilities are the same" is interpreted as "all tied for best."
- *
- * @tparam T Numeric type
- * @param utility Raw utility value
- * @param max_distance Maximum possible distance for normalization
- * @param loss_type Loss function type used
- * @param sensitivity Sensitivity parameter (for LINEAR, QUADRATIC)
- * @param max_loss Maximum loss for GAUSSIAN
- * @param steepness Steepness for GAUSSIAN
- * @return Normalized utility in [0, 1] (or 0/1 for integer T)
  */
-template <typename T>
-[[nodiscard]] T normalize_utility(T utility, T max_distance,
-                                  LossFunctionType loss_type,
-                                  T sensitivity = T{1.0}, T max_loss = T{1.0},
-                                  T steepness = T{1.0}) {
-  if constexpr (std::is_floating_point_v<T>) {
-    if (!std::isfinite(utility))
-      throw std::invalid_argument("normalize_utility: utility must be finite");
-    if (!std::isfinite(max_distance))
-      throw std::invalid_argument(
-          "normalize_utility: max_distance must be finite");
-  }
-  if (max_distance < T{0})
-    throw std::invalid_argument("normalize_utility: max_distance must be >= 0");
-
-  // Calculate maximum possible utility (at distance 0)
-  T max_utility =
-      distance_to_utility(T{0}, loss_type, sensitivity, max_loss, steepness);
-
-  // Calculate minimum possible utility (at max_distance)
-  T min_utility = distance_to_utility(max_distance, loss_type, sensitivity,
-                                      max_loss, steepness);
-
-  // Normalize to [0, 1]; use tolerance so degenerate range is robust (Item 28)
-  if constexpr (std::is_floating_point_v<T>) {
-    T range = max_utility - min_utility;
-    T scale = std::max({std::abs(max_utility), std::abs(min_utility), T{1}});
-    T tol = std::max(
-        static_cast<T>(socialchoicelab::core::near_zero::k_near_zero_rel) *
-            scale,
-        static_cast<T>(socialchoicelab::core::near_zero::k_near_zero_abs));
-    if (std::abs(range) <= tol) {
-      return T{1.0};  // All utilities the same → treat as best
-    }
-  } else {
-    if (max_utility == min_utility) {
-      return T{1.0};
-    }
-  }
-
-  return (utility - min_utility) / (max_utility - min_utility);
-}
-
-/**
- * @brief Precomputes utility bounds once for batch normalization (Item 12)
- *
- * Use when normalizing many utilities with the same loss and max_distance:
- * construct once with the loss parameters, then call normalize(utility) for
- * each value. Avoids recomputing max_utility and min_utility on every call.
- * Aligns with the planned c_api SCS_LossConfig (Item 29, third review).
- *
- * Parameter usage by loss type: same as distance_to_utility (LINEAR/QUADRATIC
- * → sensitivity; GAUSSIAN → max_loss, steepness).
- */
-template <typename T>
 class UtilityNormalizer {
  public:
   /**
-   * @brief Construct and precompute bounds for the given loss configuration
-   * @param max_distance Maximum possible distance (same meaning as
-   * normalize_utility)
-   * @param loss_type Loss function type
-   * @param sensitivity Sensitivity (α) for LINEAR, QUADRATIC
-   * @param max_loss Maximum loss for GAUSSIAN
-   * @param steepness Steepness for GAUSSIAN
+   * @brief Construct and precompute bounds for the given loss settings.
+   * @param max_distance Maximum possible distance (finite, >= 0).
+   * @param cfg Loss settings.
    */
-  UtilityNormalizer(T max_distance, LossFunctionType loss_type,
-                    T sensitivity = T{1.0}, T max_loss = T{1.0},
-                    T steepness = T{1.0}) {
-    if (max_distance < T{0})
+  UtilityNormalizer(double max_distance, const LossConfig& cfg) {
+    if (!std::isfinite(max_distance))
+      throw std::invalid_argument(
+          "UtilityNormalizer: max_distance must be finite");
+    if (max_distance < 0.0)
       throw std::invalid_argument(
           "UtilityNormalizer: max_distance must be >= 0");
-    max_utility_ =
-        distance_to_utility(T{0}, loss_type, sensitivity, max_loss, steepness);
-    min_utility_ = distance_to_utility(max_distance, loss_type, sensitivity,
-                                       max_loss, steepness);
+    max_utility_ = distance_to_utility(0.0, cfg);
+    min_utility_ = distance_to_utility(max_distance, cfg);
   }
 
   /**
-   * @brief Normalize a single utility to [0, 1] using precomputed bounds
-   * @param utility Raw utility value (must be finite for floating-point T)
-   * @return Normalized utility in [0, 1] (or 0/1 for integer T)
+   * @brief Normalize a single utility to [0, 1] using precomputed bounds.
+   * @param utility Raw utility value (finite).
+   * @return Normalized utility in [0, 1].
    */
-  [[nodiscard]] T normalize(T utility) const {
-    if constexpr (std::is_floating_point_v<T>) {
-      if (!std::isfinite(utility))
-        throw std::invalid_argument(
-            "UtilityNormalizer::normalize: utility must be finite");
-    }
-    if constexpr (std::is_floating_point_v<T>) {
-      T range = max_utility_ - min_utility_;
-      T scale =
-          std::max({std::abs(max_utility_), std::abs(min_utility_), T{1}});
-      T tol = std::max(
-          static_cast<T>(socialchoicelab::core::near_zero::k_near_zero_rel) *
-              scale,
-          static_cast<T>(socialchoicelab::core::near_zero::k_near_zero_abs));
-      if (std::abs(range) <= tol) return T{1.0};
-    } else {
-      if (max_utility_ == min_utility_) return T{1.0};
-    }
-    return (utility - min_utility_) / (max_utility_ - min_utility_);
+  [[nodiscard]] double normalize(double utility) const {
+    if (!std::isfinite(utility))
+      throw std::invalid_argument(
+          "UtilityNormalizer::normalize: utility must be finite");
+    const double range = max_utility_ - min_utility_;
+    const double scale =
+        std::max({std::abs(max_utility_), std::abs(min_utility_), 1.0});
+    const double tol =
+        std::max(socialchoicelab::core::near_zero::k_near_zero_rel * scale,
+                 socialchoicelab::core::near_zero::k_near_zero_abs);
+    if (std::abs(range) <= tol) return 1.0;  // All the same → treat as best
+    return (utility - min_utility_) / range;
   }
 
  private:
-  T max_utility_;
-  T min_utility_;
+  double max_utility_;
+  double min_utility_;
 };
+
+/**
+ * @brief Normalize utility to the [0, 1] range.
+ *
+ * Uses the same loss settings as were used to produce the raw utility. Same
+ * rules as UtilityNormalizer, which this function builds for one value.
+ *
+ * @param utility Raw utility value (finite).
+ * @param max_distance Maximum possible distance for normalization (finite,
+ * >= 0).
+ * @param cfg Loss settings.
+ * @return Normalized utility in [0, 1].
+ */
+[[nodiscard]] inline double normalize_utility(double utility,
+                                              double max_distance,
+                                              const LossConfig& cfg) {
+  if (!std::isfinite(utility))
+    throw std::invalid_argument("normalize_utility: utility must be finite");
+  if (!std::isfinite(max_distance))
+    throw std::invalid_argument(
+        "normalize_utility: max_distance must be finite");
+  if (max_distance < 0.0)
+    throw std::invalid_argument("normalize_utility: max_distance must be >= 0");
+  return UtilityNormalizer(max_distance, cfg).normalize(utility);
+}
 
 }  // namespace socialchoicelab::preference::loss

@@ -42,6 +42,16 @@ static SCS_LossConfig make_linear(double sensitivity = 1.0) {
   return cfg;
 }
 
+static SCS_LossConfig make_gaussian(double max_loss = 1.0,
+                                    double steepness = 1.0) {
+  SCS_LossConfig cfg{};
+  cfg.loss_type = SCS_LOSS_GAUSSIAN;
+  cfg.sensitivity = 1.0;
+  cfg.max_loss = max_loss;
+  cfg.steepness = steepness;
+  return cfg;
+}
+
 // ---------------------------------------------------------------------------
 // Distance tests
 // ---------------------------------------------------------------------------
@@ -243,6 +253,114 @@ TEST(CApi_IcInterval1d, MatchesThreeCallPath) {
   for (int i = 0; i < n_c; ++i) {
     EXPECT_NEAR(pts_compound[i], pts_seq[i], 1e-12) << "i=" << i;
   }
+}
+
+// Fix package F09: bad loss settings are an error, not an empty result
+// (review findings S02a-005, S04a-005).
+TEST(CApi_LevelSet1d, InvalidLossSettingsAreAnError) {
+  double pts[2] = {0.0, 0.0};
+  int n = 99;
+  char err[256] = {};
+  SCS_LossConfig lcfg = make_linear(-1.0);
+  EXPECT_EQ(scs_level_set_1d(0.0, 1.0, -1.0, &lcfg, pts, &n, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_STREQ(err,
+               "level_set_1d: sensitivity is -1, but linear loss needs a "
+               "sensitivity that is finite and greater than 0.");
+
+  err[0] = '\0';
+  lcfg = make_gaussian(-2.0);
+  EXPECT_EQ(scs_level_set_1d(0.0, 1.0, -0.5, &lcfg, pts, &n, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("max_loss is -2"), std::string::npos) << err;
+
+  // A weight that is not > 0 is an error too.
+  err[0] = '\0';
+  lcfg = make_quadratic();
+  EXPECT_EQ(scs_level_set_1d(0.0, 0.0, -1.0, &lcfg, pts, &n, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("salience weight is 0"), std::string::npos)
+      << err;
+}
+
+TEST(CApi_LevelSet1d, GaussianUnreachableLevelIsStillEmpty) {
+  SCS_LossConfig lcfg = make_gaussian(2.0);
+  double pts[2] = {0.0, 0.0};
+  int n = 99;
+  char err[256] = {};
+  // Gaussian utility never reaches -max_loss.
+  EXPECT_EQ(scs_level_set_1d(0.0, 1.0, -2.0, &lcfg, pts, &n, err, 256), SCS_OK)
+      << err;
+  EXPECT_EQ(n, 0);
+  n = 99;
+  EXPECT_EQ(scs_level_set_1d(0.0, 1.0, -1.0, &lcfg, pts, &n, err, 256), SCS_OK)
+      << err;
+  EXPECT_EQ(n, 2);
+}
+
+// Fix package F09: the 1D curve is the reference point and its mirror image,
+// for every loss type and however far the reference is (review finding
+// S02a-004: Gaussian with reference 7 away used to return no points).
+TEST(CApi_IcInterval1d, GaussianFarAndNearReference) {
+  static double w1[1] = {2.0};
+  SCS_DistanceConfig dc{};
+  dc.distance_type = SCS_DIST_EUCLIDEAN;
+  dc.order_p = 2.0;
+  dc.salience_weights = w1;
+  dc.n_weights = 1;
+  SCS_LossConfig lc = make_gaussian();
+  double pts[2] = {0.0, 0.0};
+  int n = 0;
+  char err[256] = {};
+  ASSERT_EQ(scs_ic_interval_1d(0.0, 7.0, &lc, &dc, pts, &n, err, 256), SCS_OK)
+      << err;
+  ASSERT_EQ(n, 2);
+  EXPECT_EQ(pts[0], -7.0);
+  EXPECT_EQ(pts[1], 7.0);
+
+  ASSERT_EQ(scs_ic_interval_1d(3.0, 3.0 - 1e-9, &lc, &dc, pts, &n, err, 256),
+            SCS_OK)
+      << err;
+  ASSERT_EQ(n, 2);
+  EXPECT_EQ(pts[0], 3.0 - 1e-9);
+  EXPECT_NEAR(pts[1], 3.0 + 1e-9, 1e-15);
+
+  ASSERT_EQ(scs_ic_interval_1d(3.0, 3.0, &lc, &dc, pts, &n, err, 256), SCS_OK)
+      << err;
+  ASSERT_EQ(n, 1);
+  EXPECT_EQ(pts[0], 3.0);
+}
+
+TEST(CApi_IcInterval1d, InvalidSettingsAreAnError) {
+  static double w1[1] = {1.0};
+  SCS_DistanceConfig dc{};
+  dc.distance_type = SCS_DIST_EUCLIDEAN;
+  dc.order_p = 2.0;
+  dc.salience_weights = w1;
+  dc.n_weights = 1;
+  double pts[2] = {0.0, 0.0};
+  int n = 0;
+  char err[256] = {};
+  SCS_LossConfig lc = make_linear(-1.0);
+  EXPECT_EQ(scs_ic_interval_1d(0.0, 1.0, &lc, &dc, pts, &n, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_STREQ(err,
+               "ic_interval_1d: sensitivity is -1, but linear loss needs a "
+               "sensitivity that is finite and greater than 0.");
+
+  lc = make_linear();
+  err[0] = '\0';
+  dc.distance_type = static_cast<SCS_DistanceType>(99);
+  EXPECT_EQ(scs_ic_interval_1d(0.0, 1.0, &lc, &dc, pts, &n, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_STREQ(err, "scs_ic_interval_1d: unknown distance type");
+
+  err[0] = '\0';
+  dc.distance_type = SCS_DIST_MINKOWSKI;
+  dc.order_p = 0.5;
+  EXPECT_EQ(scs_ic_interval_1d(0.0, 1.0, &lc, &dc, pts, &n, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(err[0], '\0');
 }
 
 // ---------------------------------------------------------------------------
@@ -513,6 +631,44 @@ static SCS_DistanceConfig make_euclidean_2d() {
   dc.salience_weights = w;
   dc.n_weights = 2;
   return dc;
+}
+
+// Fix package F09 (review finding S02a-004): with Gaussian loss a reference
+// point 7 away used to be an error, and one 6 away gave radius 6.0036.
+TEST(CApi_IcPolygon2d, GaussianCurveIsExactForFarReferencePoints) {
+  SCS_LossConfig lc = make_gaussian();
+  SCS_DistanceConfig dc = make_euclidean_2d();
+  constexpr int N = 64;
+  for (double d : {6.0, 7.0, 50.0}) {
+    double xy[2 * N] = {};
+    int out_n = 0;
+    char err[256] = {};
+    ASSERT_EQ(scs_ic_polygon_2d(0.0, 0.0, d, 0.0, &lc, &dc, N, xy, N, &out_n,
+                                err, 256),
+              SCS_OK)
+        << "d = " << d << ": " << err;
+    ASSERT_EQ(out_n, N);
+    EXPECT_DOUBLE_EQ(xy[0], d);
+    EXPECT_DOUBLE_EQ(xy[1], 0.0);
+    for (int i = 0; i < N; ++i) {
+      EXPECT_NEAR(std::hypot(xy[2 * i], xy[2 * i + 1]), d, d * 1e-12)
+          << "d = " << d << ", vertex " << i;
+    }
+  }
+}
+
+TEST(CApi_IcPolygon2d, InvalidLossSettingsAreAnError) {
+  SCS_LossConfig lc = make_gaussian(1.0, 0.0);
+  SCS_DistanceConfig dc = make_euclidean_2d();
+  double xy[2 * 8] = {};
+  int out_n = 0;
+  char err[256] = {};
+  EXPECT_EQ(scs_ic_polygon_2d(0.0, 0.0, 1.0, 0.0, &lc, &dc, 8, xy, 8, &out_n,
+                              err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_STREQ(err,
+               "ic_polygon_2d: steepness is 0, but Gaussian loss needs a "
+               "steepness that is finite and greater than 0.");
 }
 
 TEST(CApi_IcPolygon2d, EuclideanCircleMatchesLevelSetPath) {
