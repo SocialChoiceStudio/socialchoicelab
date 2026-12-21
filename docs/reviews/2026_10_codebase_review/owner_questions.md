@@ -1150,7 +1150,7 @@ What is the source for each formula? (The reviewer will add the papers to the in
   legislative roll call analysis", American Journal of Political Science, equation (2),
   p. 361: utility = β exp(−ω² d² / 2). Carroll, Lewis, Lo, Poole and Rosenthal (2013),
   American Journal of Political Science 57(4), p. 1012, print the same formula and fix
-  ω = 0.5. Both PDFs are in `references/social_choice/core/`; the formulas were read
+  ω = 0.5. Both PDFs are in `references/social_choice/loss_functions/`; the formulas were read
   from the page images.
 - **The code matches it.** The code's loss is α(1 − e^(−βd²)) and utility is the
   negative of loss, so the code's utility is the published utility minus the constant α.
