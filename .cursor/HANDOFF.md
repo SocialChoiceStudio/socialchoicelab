@@ -1,7 +1,7 @@
 # Handoff
 
 **Date:** 2026-12-21
-**State:** F01 to F08 are finished. F08 is saved in the main folder (f803d66 and the record step after it). Check with `git status` whether it has been uploaded: if the folder is ahead of GitHub, the owner has not yet approved the upload (see "Next"). The leftover separate copy and its two branches were removed on 2026-12-21.
+**State:** `main` on GitHub holds F01 to F08. F08 (f803d66 and its record, 86f935d) was uploaded on 2026-12-21 after the full check passed on this computer. The leftover separate copy and its two branches were removed on 2026-12-21.
 
 ## What is going on
 
@@ -27,7 +27,7 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 
 ## Next
 
-**Before anything else: the F08 upload.** The owner said "go ahead and do F08" on 2026-12-21 after a description of the fix. The work differs from that description in two ways (the repeated corner is not added in the first place, instead of being removed afterwards; four extra tests: one site, three sites on a line, five irregular sites, a site outside the box). The owner was asked before the upload. If `git status` shows the folder ahead of GitHub, ask the owner again and upload on their yes; then read the GitHub checks.
+**F08 upload:** the work differed from the description the owner approved in two ways (the repeated corner is not added in the first place, instead of being removed afterwards; four extra tests). The owner was asked and said "Upload it" on 2026-12-21. The next session reads the GitHub checks for that upload first.
 
 **F09: indifference curves for Gaussian loss, and level sets that report bad settings.** Rated P1, size M, so it is a large package: propose it alone, and show the owner the results before the upload. C++ core, C API, R and Python. No owner decision is needed first (Q19 and Q21 are open but no finding in F09 depends on them). It changes the 1D result from empty to an error for bad settings.
 
