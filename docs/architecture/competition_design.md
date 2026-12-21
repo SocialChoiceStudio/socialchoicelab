@@ -179,6 +179,10 @@ initialization without implementing adaptation yet.
 - The initial seat-conversion rules are:
   - plurality top-`k`;
   - Hare largest remainder.
+- Hare largest remainder compares remainders exactly (in whole numbers). Equal
+  remainders go to the competitor with more votes, and then to the competitor
+  listed first. See `aggregation_design.md`, Section 8a, for the source
+  (Pukelsheim 2017) and the full tie order.
 - Hare largest remainder uses a deterministic fallback when total votes are all
   zero: seats are distributed as evenly as possible, breaking remaining ties by
   ascending competitor index.

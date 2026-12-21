@@ -4,8 +4,13 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <string>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "socialchoicelab/core/rng/prng.h"
@@ -456,6 +461,198 @@ TEST_F(StreamManagerTest, ResetForRunDifferentIndicesDifferentSequences) {
   EXPECT_NE(v0, v1);
   EXPECT_NE(v1, v2);
   EXPECT_NE(v0, v2);
+}
+
+// ---------------------------------------------------------------------------
+// Run seeds (review package F06; findings S02a-002, S04a-002)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// The run seed for (master, run_index), read back through master_seed().
+uint64_t run_seed_of(uint64_t master, uint64_t run_index) {
+  StreamManager manager(0);
+  manager.reset_for_run(master, run_index);
+  return manager.master_seed();
+}
+
+std::unordered_set<uint64_t> run_seeds_of(uint64_t master, uint64_t runs) {
+  std::unordered_set<uint64_t> seeds;
+  for (uint64_t run = 0; run < runs; ++run) {
+    seeds.insert(run_seed_of(master, run));
+  }
+  return seeds;
+}
+
+std::size_t shared_run_seeds(uint64_t master_a, uint64_t master_b,
+                             uint64_t runs) {
+  const auto seeds_a = run_seeds_of(master_a, runs);
+  const auto seeds_b = run_seeds_of(master_b, runs);
+  std::size_t shared = 0;
+  for (uint64_t seed : seeds_a) shared += seeds_b.count(seed);
+  return shared;
+}
+
+}  // namespace
+
+TEST_F(StreamManagerTest, ResetForRunSetsMasterSeedToTheRunSeed) {
+  StreamManager manager(k_default_master_seed);
+  manager.get_stream("voters");
+  manager.reset_for_run(42, 0);
+  EXPECT_EQ(manager.master_seed(), 10996452266160306281ULL);
+  EXPECT_EQ(manager.size(), 0u) << "reset_for_run clears existing streams";
+}
+
+// Expected values computed outside the library, with a short Python version
+// of the formula in the combine_seed comment:
+//   run_seed = F(F(master) + (run_index + 1) * 0x9E3779B97F4A7C15)
+// The first row is the well-known first SplitMix64 output for seed 0
+// (0xE220A8397B1DCDAF).
+TEST_F(StreamManagerTest, RunSeedsMatchValuesComputedIndependently) {
+  struct Case {
+    uint64_t master;
+    uint64_t run_index;
+    uint64_t expected;
+  };
+  const uint64_t kMax = std::numeric_limits<uint64_t>::max();
+  const std::vector<Case> cases = {
+    {0ULL, 0ULL, 16294208416658607535ULL},
+    {0ULL, 1ULL, 7960286522194355700ULL},
+    {1ULL, 0ULL, 13830413928045401970ULL},
+    {1ULL, 1ULL, 6869446166584666695ULL},
+    {42ULL, 0ULL, 10996452266160306281ULL},
+    {42ULL, 99ULL, 11183215854859576128ULL},
+    {2026ULL, 7ULL, 15976909891486089235ULL},
+    {12345ULL, 0ULL, 9202820341700851064ULL},
+    {kMax, 0ULL, 11923130667873509210ULL},
+    {kMax, kMax, 5476333178966447588ULL},
+  };
+  EXPECT_EQ(cases[0].expected, 0xE220A8397B1DCDAFULL);
+  for (const Case& c : cases) {
+    EXPECT_EQ(run_seed_of(c.master, c.run_index), c.expected)
+        << "master " << c.master << ", run " << c.run_index;
+  }
+}
+
+// With the earlier formula, run_seed(0, 1) equalled run_seed(1, 0), and
+// masters 1 and 2 shared all of their first 100 run seeds.
+TEST_F(StreamManagerTest, NearbyMasterSeedsShareNoRunSeeds) {
+  EXPECT_NE(run_seed_of(0, 1), run_seed_of(1, 0));
+
+  const std::vector<std::pair<uint64_t, uint64_t>> pairs = {
+    {0, 1},       {1, 2},         {42, 43},
+    {2026, 2027}, {100, 200},     {12345, 54321},
+    {7, 7 ^ 1},   {7, 7 ^ 0x100}, {7, 7 ^ (uint64_t{1} << 40)},
+  };
+  for (const auto& [master_a, master_b] : pairs) {
+    for (uint64_t runs : {uint64_t{100}, uint64_t{1000}}) {
+      EXPECT_EQ(shared_run_seeds(master_a, master_b, runs), 0u)
+          << "masters " << master_a << " and " << master_b << ", " << runs
+          << " runs";
+    }
+  }
+}
+
+TEST_F(StreamManagerTest, ManyMasterSeedsAndRunsGiveDistinctRunSeeds) {
+  std::unordered_set<uint64_t> seeds;
+  for (uint64_t master = 0; master < 50; ++master) {
+    for (uint64_t run = 0; run < 1000; ++run) {
+      seeds.insert(run_seed_of(master, run));
+    }
+  }
+  EXPECT_EQ(seeds.size(), 50u * 1000u);
+}
+
+TEST_F(StreamManagerTest, RunIndicesUnderOneMasterGiveDistinctRunSeeds) {
+  EXPECT_EQ(run_seeds_of(42, 20000).size(), 20000u);
+}
+
+// ---------------------------------------------------------------------------
+// StreamManager promises that had no test (finding S04a-012)
+// ---------------------------------------------------------------------------
+
+TEST_F(StreamManagerTest, StreamSeedDoesNotDependOnCreationOrder) {
+  StreamManager first(k_default_master_seed);
+  const uint64_t voters_a = first.get_stream("voters").master_seed();
+  const uint64_t candidates_a = first.get_stream("candidates").master_seed();
+
+  StreamManager second(k_default_master_seed);
+  const uint64_t candidates_b = second.get_stream("candidates").master_seed();
+  second.get_stream("tiebreak");
+  const uint64_t voters_b = second.get_stream("voters").master_seed();
+
+  EXPECT_EQ(voters_a, voters_b);
+  EXPECT_EQ(candidates_a, candidates_b);
+  EXPECT_NE(voters_a, candidates_a);
+
+  // The draws agree as well, whatever was drawn from other streams first.
+  (void)second.get_stream("candidates").uniform_int(0, 1000000);
+  EXPECT_EQ(first.get_stream("voters").uniform_int(0, 1000000),
+            second.get_stream("voters").uniform_int(0, 1000000));
+}
+
+// Expected values computed outside the library with a short Python version
+// of the rule: FNV-1a (64-bit) over the name, combined with the master seed,
+// then the SplitMix64 finalizer.
+TEST_F(StreamManagerTest, StreamSeedsMatchValuesComputedIndependently) {
+  struct Case {
+    uint64_t master;
+    const char* name;
+    uint64_t expected;
+  };
+  const std::vector<Case> cases = {
+    {12345ULL, "voters", 3881449688172554474ULL},
+    {12345ULL, "candidates", 8354302383114038252ULL},
+    {12345ULL, "tiebreak", 4754060703855037852ULL},
+    {2026ULL, "voters", 8704852140197220785ULL},
+    {2026ULL, "candidates", 15934842888118417796ULL},
+    {2026ULL, "tiebreak", 12535445985347467256ULL},
+  };
+  for (const Case& c : cases) {
+    StreamManager manager(c.master);
+    EXPECT_EQ(manager.get_stream(c.name).master_seed(), c.expected)
+        << "master " << c.master << ", stream " << c.name;
+  }
+}
+
+TEST_F(StreamManagerTest, ResetAllAndResetForRunKeepTheRegisteredNames) {
+  StreamManager manager(k_default_master_seed);
+  manager.register_streams({"voters"});
+
+  manager.reset_all(54321);
+  EXPECT_NO_THROW(manager.get_stream("voters"));
+  EXPECT_THROW(manager.get_stream("votres"), std::invalid_argument);
+
+  manager.reset_for_run(54321, 3);
+  EXPECT_NO_THROW(manager.get_stream("voters"));
+  EXPECT_THROW(manager.get_stream("votres"), std::invalid_argument);
+}
+
+// has_stream, remove_stream and stream_names report on the streams that
+// exist. They do not consult the list of registered names and never throw
+// for a name outside it.
+TEST_F(StreamManagerTest, HasRemoveAndNamesIgnoreTheRegisteredNames) {
+  StreamManager manager(k_default_master_seed);
+  manager.get_stream("early");  // created before any names are registered
+  manager.register_streams({"voters", "candidates"});
+
+  // Registered but not yet created: not a stream yet.
+  EXPECT_FALSE(manager.has_stream("voters"));
+  // Outside the registered names: no throw, in either direction.
+  EXPECT_NO_THROW(EXPECT_FALSE(manager.has_stream("votres")));
+  EXPECT_TRUE(manager.has_stream("early"));
+  EXPECT_EQ(manager.stream_names(), (std::vector<std::string>{"early"}));
+
+  manager.get_stream("voters");
+  auto names = manager.stream_names();
+  std::sort(names.begin(), names.end());
+  EXPECT_EQ(names, (std::vector<std::string>{"early", "voters"}));
+
+  EXPECT_NO_THROW(manager.remove_stream("votres"));
+  EXPECT_EQ(manager.size(), 2u);
+  EXPECT_NO_THROW(manager.remove_stream("early"));
+  EXPECT_FALSE(manager.has_stream("early"));
+  EXPECT_EQ(manager.size(), 1u);
 }
 
 TEST_F(StreamManagerTest, GlobalStreamManager) {

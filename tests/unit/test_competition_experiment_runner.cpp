@@ -4,6 +4,8 @@
 #include <gtest/gtest.h>
 #include <socialchoicelab/competition/experiment_runner.h>
 
+#include <cstdint>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -80,6 +82,43 @@ TEST(CompetitionExperimentRunner, SerialExperimentReturnsRunSummariesAndMeans) {
   EXPECT_DOUBLE_EQ(result.summary.mean_rounds_completed, 3.0);
   EXPECT_DOUBLE_EQ(result.summary.mean_final_vote_shares[0], 2.0 / 3.0);
   EXPECT_DOUBLE_EQ(result.summary.mean_final_seat_shares[0], 1.0);
+}
+
+// The reported run seeds are the ones StreamManager::reset_for_run derives.
+// Expected values computed outside the library (see test_prng.cpp,
+// RunSeedsMatchValuesComputedIndependently).
+TEST(CompetitionExperimentRunner, ReportedRunSeedsMatchIndependentValues) {
+  const auto config = experiment_config();  // master seed 2026, 3 runs
+  const auto result = run_competition_experiment(config);
+
+  ASSERT_EQ(result.run_summaries.size(), 3u);
+  EXPECT_EQ(result.run_summaries[0].run_seed, 15966651630623008361ULL);
+  EXPECT_EQ(result.run_summaries[1].run_seed, 11890794667826845289ULL);
+  EXPECT_EQ(result.run_summaries[2].run_seed, 3825581794246715107ULL);
+}
+
+// Review finding S02a-002: two experiments whose master seeds differ by one
+// used to run the same set of run seeds.
+TEST(CompetitionExperimentRunner, NearbyMasterSeedsRunDifferentSeeds) {
+  auto config_a = experiment_config();
+  auto config_b = experiment_config();
+  config_a.num_runs = 100;
+  config_b.num_runs = 100;
+  config_a.master_seed = 1;
+  config_b.master_seed = 2;
+
+  const auto result_a = run_competition_experiment(config_a);
+  const auto result_b = run_competition_experiment(config_b);
+
+  std::set<uint64_t> seeds_a;
+  for (const auto& summary : result_a.run_summaries) {
+    seeds_a.insert(summary.run_seed);
+  }
+  EXPECT_EQ(seeds_a.size(), 100u);
+  for (const auto& summary : result_b.run_summaries) {
+    EXPECT_EQ(seeds_a.count(summary.run_seed), 0u)
+        << "run seed " << summary.run_seed << " is used under both masters";
+  }
 }
 
 TEST(CompetitionExperimentRunner, TraceRetentionKeepsPerRunTraces) {

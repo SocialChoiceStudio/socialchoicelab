@@ -127,6 +127,10 @@ class StreamManager {
    * run is independently replayable and run N does not depend on draws from
    * run N-1. Use this at the start of each simulation run.
    *
+   * Different run indices under one master seed always give different run
+   * seeds, and nearby master seeds give unrelated run seeds (see
+   * combine_seed). After the call, master_seed() returns the run seed.
+   *
    * @warning Invalidates all references previously returned by get_stream().
    *
    * @param global_master_seed Experiment-level master seed
@@ -247,21 +251,33 @@ class StreamManager {
   /**
    * @brief Combine a master seed and a run index into a single run seed
    *
-   * Uses FNV-1a mixing plus SplitMix64-style finalizer so adjacent run
-   * indices produce well-mixed, unrelated seeds.
+   * The master seed is mixed first, the run index is then added in steps of
+   * the 64-bit golden-ratio constant, and the sum is mixed again:
+   *
+   *   run_seed = F(F(master_seed) + (run_index + 1) * 0x9E3779B97F4A7C15)
+   *
+   * where F is finalize_splitmix64 and the arithmetic wraps at 2^64. This is
+   * the SplitMix64 sequence started from the state F(master_seed), so the
+   * run seeds of one master are the successive outputs of that generator.
+   *
+   * Properties:
+   *  - For one master seed, different run indices always give different run
+   *    seeds (F and the addition are both one-to-one on 64-bit values).
+   *  - Nearby master seeds (1 and 2, or 42 and 43) give unrelated sets of
+   *    run seeds, because the master is mixed before the run index is added.
+   *    An earlier version combined the two with XOR before any mixing, so
+   *    masters 1 and 2 shared all of their first 100 run seeds.
+   *
+   * Deterministic and portable: 64-bit unsigned integer arithmetic only.
    *
    * @param master_seed Experiment-level seed
    * @param run_index Zero-based run index
    * @return Deterministic seed for this run
    */
   static uint64_t combine_seed(uint64_t master_seed, uint64_t run_index) {
-    constexpr uint64_t kFnvPrime = 1099511628211ULL;
-    uint64_t h = master_seed;
-    h ^= run_index;
-    h *= kFnvPrime;
-    h ^= (run_index >> 17);
-    h *= kFnvPrime;
-    return finalize_splitmix64(h);
+    constexpr uint64_t kGoldenGamma = 0x9E3779B97F4A7C15ULL;
+    const uint64_t state = finalize_splitmix64(master_seed);
+    return finalize_splitmix64(state + (run_index + 1) * kGoldenGamma);
   }
 
   /**
