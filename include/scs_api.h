@@ -78,6 +78,39 @@ extern "C" {
 /** A handle construction or internal heap allocation failed. (C0.2) */
 #define SCS_ERROR_OUT_OF_MEMORY 4
 
+// ---------------------------------------------------------------------------
+// Counts
+// ---------------------------------------------------------------------------
+//
+// A count argument says how many entries an array holds. Every function
+// checks its counts before it uses them and returns SCS_ERROR_INVALID_ARGUMENT
+// (or NULL, for a function that returns a handle) with a message that names
+// the argument, the value and the allowed range. These limits hold for every
+// function, whether or not its own comment repeats them:
+//
+//   n_voters       >= 1  (>= 2 for scs_yolk_2d)
+//   n_alts         >= 1
+//   n_points       >= 1
+//   n_sites        >= 1
+//   n_competitors  >= 1
+//   n_dims         >= 1  (some functions accept only 2; see their comments)
+//   num_runs       >= 1
+//   n_weights      >= 1  (score weights of the scoring-rule functions)
+//   n_veto         >= 0  (0 = no veto players)
+//   n_names        >= 0  (0 = clear the allowlist)
+//
+// Upper limits: a count of points, voters, alternatives, sites or veto
+// players that are given as interleaved (x, y) pairs must be at most
+// INT_MAX / 2 (1073741823), so that the array length fits in an int. Where a
+// function works with a product of counts (n_alts * n_alts, n_voters * n_alts,
+// n_competitors * n_dims, n_voters * n_dims, num_runs * n_competitors *
+// n_dims, grid_resolution * grid_resolution), the product must be at most
+// INT_MAX (2147483647).
+//
+// The library cannot see the real length of an array. A count that is in
+// range but larger than the array the caller passes still makes the library
+// read past that array; passing the true count is the caller's duty.
+
 /**
  * @brief Free a pointer returned by a heap-style `scs_*` export helper.
  * NULL is a no-op.

@@ -762,3 +762,49 @@ def test_geometric_mean_2d_negative_coords_raises():
 def test_geometric_mean_2d_empty_raises():
     with pytest.raises(SCSInvalidArgumentError):
         scl.geometric_mean_2d(np.array([]))
+
+
+# Fix package F12: a count of 0 is an error wherever at least 1 is needed
+# (review finding S03b-009). Before F12 these calls returned None, an empty
+# profile or zeros.
+_F12_ALTS = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+_F12_VOTERS = [0.0, 0.0, 1.0, 1.0, 2.0, 0.0]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: scl.condorcet_winner_2d([], _F12_VOTERS),
+        lambda: scl.has_condorcet_winner_2d([], _F12_VOTERS),
+        lambda: scl.uncovered_set_2d([], _F12_VOTERS),
+        lambda: scl.copeland_scores_2d([], _F12_VOTERS),
+        lambda: scl.copeland_winner_2d([], _F12_VOTERS),
+        lambda: scl.profile_build_spatial([], _F12_VOTERS),
+        lambda: scl.approval_scores_spatial([], _F12_VOTERS, 1.0),
+        lambda: scl.approval_all_winners_spatial([], _F12_VOTERS, 1.0),
+    ],
+)
+def test_no_alternatives_is_an_error(call):
+    with pytest.raises(scl.SCSError, match=r"n_alts must be from 1 to \d+, but got 0"):
+        call()
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: scl.condorcet_winner_2d(_F12_ALTS, []),
+        lambda: scl.has_condorcet_winner_2d(_F12_ALTS, []),
+        lambda: scl.uncovered_set_2d(_F12_ALTS, []),
+        lambda: scl.copeland_scores_2d(_F12_ALTS, []),
+        lambda: scl.copeland_winner_2d(_F12_ALTS, []),
+        lambda: scl.profile_build_spatial(_F12_ALTS, []),
+        lambda: scl.approval_scores_spatial(_F12_ALTS, [], 1.0),
+        lambda: scl.approval_all_winners_spatial(_F12_ALTS, [], 1.0),
+        lambda: scl.core_2d([]),
+        lambda: scl.winset_2d(0.0, 0.0, []),
+        lambda: scl.majority_prefers_2d(0.0, 0.0, 1.0, 1.0, []),
+    ],
+)
+def test_no_voters_is_an_error(call):
+    with pytest.raises(scl.SCSError, match=r"n_voters must be from 1 to \d+, but got 0"):
+        call()

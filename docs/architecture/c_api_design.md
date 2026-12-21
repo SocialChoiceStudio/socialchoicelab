@@ -93,6 +93,29 @@ required to tolerate non-finite input; validation is done once in the wrappers.
 
 ---
 
+### Counts
+
+Every function checks its count arguments before it does any arithmetic with
+them, with two shared helpers in `src/c_api/scs_api.cpp`:
+
+- `check_count` requires `min <= count <= INT_MAX / per_item`, where
+  `per_item` is 2 for a count of interleaved `(x, y)` pairs and 1 otherwise.
+- `check_count_product` requires a product of counts (`n_alts * n_alts`,
+  `n_voters * n_alts`, `n_competitors * n_dims`, `n_voters * n_dims`,
+  `num_runs * n_competitors * n_dims`, `grid_resolution * grid_resolution`) to
+  be at most `INT_MAX`.
+
+A count outside its range returns `SCS_ERROR_INVALID_ARGUMENT` (or `NULL` from
+a function that returns a handle) with a message that names the function, the
+argument, the value and the range. The minimum is 1 for voters, alternatives,
+points, sites, competitors, dimensions, runs and score weights (2 voters for
+the Yolk) and 0 for veto players and stream names. The full list is in the
+"Counts" section at the top of `include/scs_api.h`. A new function that takes
+a count must call `check_count` as its first statement.
+
+The library cannot see the real length of a caller's array, so a count that is
+in range but larger than the array still reads past it.
+
 ## Thread Safety / Reentrancy
 
 The public contract should be explicit rather than inferred from the C++

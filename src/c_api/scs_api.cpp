@@ -42,10 +42,13 @@
 
 #include <Eigen/Dense>
 #include <algorithm>
+#include <climits>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
 #include <numbers>
 #include <sstream>
@@ -136,6 +139,59 @@ bool validate_finite_doubles(const double* p, int count, const char* context,
     }
   }
   return true;
+}
+
+// --- Count checks (review findings SCP-003, S03a-004, S03a-005, S03a-009,
+// S03b-002, S03b-009, S03c-004) ---
+//
+// A count sizes an array the caller owns: n_voters voters are 2 * n_voters
+// doubles. The length must be worked out only after the count is known to be
+// in range, or `count * per_item` overflows int and the length check that
+// follows is skipped or reads past the array. Call check_count at the start
+// of an entry point, before any arithmetic on the count.
+
+// True when min_value <= value <= INT_MAX / per_item, so that
+// value * per_item fits in int. Otherwise writes the message and returns
+// false.
+bool check_count(const char* fn, const char* name, int value, int min_value,
+                 int per_item, char* err_buf, int err_buf_len) {
+  const int max_value = INT_MAX / per_item;
+  if (value >= min_value && value <= max_value) return true;
+  set_error(err_buf, err_buf_len,
+            (std::string(fn) + ": " + name + " must be from " +
+             std::to_string(min_value) + " to " + std::to_string(max_value) +
+             ", but got " + std::to_string(value) + ".")
+                .c_str());
+  return false;
+}
+
+// True when the product of the counts fits in int. Every count must already
+// have passed check_count (so none is negative). `what` names the product,
+// for example "n_alts * n_alts".
+bool check_count_product(const char* fn, const char* what,
+                         std::initializer_list<int> counts, char* err_buf,
+                         int err_buf_len) {
+  std::int64_t product = 1;
+  bool fits = true;
+  for (int c : counts) {
+    product *= static_cast<std::int64_t>(c);
+    if (product > INT_MAX) {
+      fits = false;
+      break;
+    }
+  }
+  if (fits) return true;
+  std::string values;
+  for (int c : counts) {
+    if (!values.empty()) values += " * ";
+    values += std::to_string(c);
+  }
+  set_error(err_buf, err_buf_len,
+            (std::string(fn) + ": " + what + " must be at most " +
+             std::to_string(INT_MAX) + ", but got " + values +
+             ". Use smaller counts.")
+                .c_str());
+  return false;
 }
 
 // Checks a level set handed to scs_level_set_to_polygon. A level set that
@@ -610,7 +666,7 @@ int copy_positions(
   const int n_competitors = static_cast<int>(competitors.size());
   const int n_dims =
       n_competitors == 0 ? 0 : static_cast<int>(competitors[0].position.size());
-  const int needed = n_competitors * n_dims;
+  const std::int64_t needed = static_cast<std::int64_t>(n_competitors) * n_dims;
   if (!out_positions) {
     set_error(err_buf, err_buf_len, "positions output buffer must not be null");
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -1196,6 +1252,10 @@ extern "C" int scs_ic_polygon_2d(double ideal_x, double ideal_y, double sq_x,
 extern "C" int scs_convex_hull_2d(const double* points, int n_points,
                                   double* out_xy, int* out_n, char* err_buf,
                                   int err_buf_len) {
+  if (!check_count("scs_convex_hull_2d", "n_points", n_points, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   try {
     if (points == nullptr || out_xy == nullptr || out_n == nullptr) {
       set_error(err_buf, err_buf_len,
@@ -1204,13 +1264,6 @@ extern "C" int scs_convex_hull_2d(const double* points, int n_points,
     }
     if (!validate_finite_doubles(points, n_points * 2, "points", err_buf,
                                  err_buf_len)) {
-      return SCS_ERROR_INVALID_ARGUMENT;
-    }
-    if (n_points < 1) {
-      set_error(err_buf, err_buf_len,
-                ("scs_convex_hull_2d: n_points must be >= 1 (got " +
-                 std::to_string(n_points) + ").")
-                    .c_str());
       return SCS_ERROR_INVALID_ARGUMENT;
     }
     std::vector<socialchoicelab::core::types::Point2d> pts;
@@ -1247,16 +1300,13 @@ extern "C" int scs_majority_prefers_2d(double point_a_x, double point_a_y,
                                        const SCS_DistanceConfig* dist_cfg,
                                        int k, int* out, char* err_buf,
                                        int err_buf_len) {
+  if (!check_count("scs_majority_prefers_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !out) {
     set_error(err_buf, err_buf_len,
               "scs_majority_prefers_2d: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_majority_prefers_2d: n_voters must be >= 1 (got " +
-               std::to_string(n_voters) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (!validate_finite_doubles(voter_ideals_xy, n_voters * 2, "voter_ideals_xy",
@@ -1300,23 +1350,21 @@ extern "C" int scs_pairwise_matrix_2d(const double* alt_xy, int n_alts,
                                       SCS_PairwiseResult* out_matrix,
                                       int out_len, char* err_buf,
                                       int err_buf_len) {
+  if (!check_count("scs_pairwise_matrix_2d", "n_alts", n_alts, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_pairwise_matrix_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count_product("scs_pairwise_matrix_2d", "n_alts * n_alts",
+                           {n_alts, n_alts}, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_matrix) {
     set_error(err_buf, err_buf_len,
               "scs_pairwise_matrix_2d: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_alts < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_pairwise_matrix_2d: n_alts must be >= 1 (got " +
-               std::to_string(n_alts) + ")")
-                  .c_str());
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_pairwise_matrix_2d: n_voters must be >= 1 (got " +
-               std::to_string(n_voters) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   const int required = n_alts * n_alts;
@@ -1378,16 +1426,13 @@ extern "C" int scs_weighted_majority_prefers_2d(
     const double* voter_ideals_xy, int n_voters, const double* weights,
     const SCS_DistanceConfig* dist_cfg, double threshold, int* out,
     char* err_buf, int err_buf_len) {
+  if (!check_count("scs_weighted_majority_prefers_2d", "n_voters", n_voters, 1,
+                   2, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !weights || !out) {
     set_error(err_buf, err_buf_len,
               "scs_weighted_majority_prefers_2d: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_weighted_majority_prefers_2d: n_voters must be >= 1 (got " +
-               std::to_string(n_voters) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (!validate_finite_doubles(voter_ideals_xy, n_voters * 2, "voter_ideals_xy",
@@ -1435,17 +1480,15 @@ extern "C" int scs_weighted_majority_prefers_2d(
 // ---------------------------------------------------------------------------
 
 // Shared null/size/finite validation used by all three winset factories.
-static bool validate_winset_inputs(const double* voter_ideals_xy, int n_voters,
+static bool validate_winset_inputs(const char* fn,
+                                   const double* voter_ideals_xy, int n_voters,
                                    int num_samples, char* err_buf,
                                    int err_buf_len) {
   if (!voter_ideals_xy) {
     set_error(err_buf, err_buf_len, "voter_ideals_xy must not be null");
     return false;
   }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("n_voters must be >= 1 (got " + std::to_string(n_voters) + ")")
-                  .c_str());
+  if (!check_count(fn, "n_voters", n_voters, 1, 2, err_buf, err_buf_len)) {
     return false;
   }
   if (num_samples < 4) {
@@ -1468,8 +1511,8 @@ extern "C" SCS_Winset* scs_winset_2d(double status_quo_x, double status_quo_y,
                                      const SCS_DistanceConfig* dist_cfg, int k,
                                      int num_samples, char* err_buf,
                                      int err_buf_len) {
-  if (!validate_winset_inputs(voter_ideals_xy, n_voters, num_samples, err_buf,
-                              err_buf_len))
+  if (!validate_winset_inputs("scs_winset_2d", voter_ideals_xy, n_voters,
+                              num_samples, err_buf, err_buf_len))
     return nullptr;
   if (!std::isfinite(status_quo_x) || !std::isfinite(status_quo_y)) {
     set_error(err_buf, err_buf_len,
@@ -1497,8 +1540,8 @@ extern "C" SCS_Winset* scs_weighted_winset_2d(
     double status_quo_x, double status_quo_y, const double* voter_ideals_xy,
     int n_voters, const double* weights, const SCS_DistanceConfig* dist_cfg,
     double threshold, int num_samples, char* err_buf, int err_buf_len) {
-  if (!validate_winset_inputs(voter_ideals_xy, n_voters, num_samples, err_buf,
-                              err_buf_len))
+  if (!validate_winset_inputs("scs_weighted_winset_2d", voter_ideals_xy,
+                              n_voters, num_samples, err_buf, err_buf_len))
     return nullptr;
   if (!weights) {
     set_error(err_buf, err_buf_len, "weights must not be null");
@@ -1539,16 +1582,16 @@ extern "C" SCS_Winset* scs_winset_with_veto_2d(
     int n_voters, const SCS_DistanceConfig* dist_cfg,
     const double* veto_ideals_xy, int n_veto, int k, int num_samples,
     char* err_buf, int err_buf_len) {
-  if (!validate_winset_inputs(voter_ideals_xy, n_voters, num_samples, err_buf,
-                              err_buf_len))
+  if (!validate_winset_inputs("scs_winset_with_veto_2d", voter_ideals_xy,
+                              n_voters, num_samples, err_buf, err_buf_len))
     return nullptr;
   if (n_veto > 0 && !veto_ideals_xy) {
     set_error(err_buf, err_buf_len,
               "veto_ideals_xy must not be null when n_veto > 0");
     return nullptr;
   }
-  if (n_veto < 0) {
-    set_error(err_buf, err_buf_len, "n_veto must be >= 0");
+  if (!check_count("scs_winset_with_veto_2d", "n_veto", n_veto, 0, 2, err_buf,
+                   err_buf_len)) {
     return nullptr;
   }
   if (n_veto > 0 &&
@@ -1793,14 +1836,13 @@ extern "C" int scs_winset_interval_1d(const double* voter_x, int n_voters,
                                       double seat_x, double* out_lo,
                                       double* out_hi, char* err_buf,
                                       int err_buf_len) {
+  if (!check_count("scs_winset_interval_1d", "n_voters", n_voters, 1, 1,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_x || !out_lo || !out_hi) {
     set_error(err_buf, err_buf_len,
               "scs_winset_interval_1d: null required argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              "scs_winset_interval_1d: n_voters must be >= 1");
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   try {
@@ -1860,6 +1902,10 @@ static bool validate_voronoi_inputs(const double* sites_xy, int n_sites,
                                     double bbox_min_x, double bbox_min_y,
                                     double bbox_max_x, double bbox_max_y,
                                     char* err_buf, int err_buf_len) {
+  if (!check_count("voronoi_cells_2d", "n_sites", n_sites, 1, 2, err_buf,
+                   err_buf_len)) {
+    return false;
+  }
   if (!validate_finite_doubles(sites_xy, n_sites * 2, "voronoi_cells_2d sites",
                                err_buf, err_buf_len)) {
     return false;
@@ -2115,15 +2161,12 @@ extern "C" SCS_Winset* scs_winset_clone(const SCS_Winset* ws, char* err_buf,
 extern "C" int scs_yolk_2d(const double* voter_ideals_xy, int n_voters,
                            const SCS_DistanceConfig* dist_cfg, int k,
                            SCS_Yolk2d* out, char* err_buf, int err_buf_len) {
-  if (!voter_ideals_xy || !out) {
-    set_error(err_buf, err_buf_len, "scs_yolk_2d: null pointer argument");
+  if (!check_count("scs_yolk_2d", "n_voters", n_voters, 2, 2, err_buf,
+                   err_buf_len)) {
     return SCS_ERROR_INVALID_ARGUMENT;
   }
-  if (n_voters < 2) {
-    set_error(err_buf, err_buf_len,
-              ("scs_yolk_2d: n_voters must be >= 2 (got " +
-               std::to_string(n_voters) + ")")
-                  .c_str());
+  if (!voter_ideals_xy || !out) {
+    set_error(err_buf, err_buf_len, "scs_yolk_2d: null pointer argument");
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (!validate_finite_doubles(voter_ideals_xy, n_voters * 2, "voter_ideals_xy",
@@ -2236,16 +2279,17 @@ extern "C" int scs_copeland_scores_2d(const double* alt_xy, int n_alts,
                                       const SCS_DistanceConfig* dist_cfg, int k,
                                       int* out_scores, int out_len,
                                       char* err_buf, int err_buf_len) {
+  if (!check_count("scs_copeland_scores_2d", "n_alts", n_alts, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_copeland_scores_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_scores) {
     set_error(err_buf, err_buf_len,
               "scs_copeland_scores_2d: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_alts < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_copeland_scores_2d: n_alts must be >= 1 (got " +
-               std::to_string(n_alts) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (out_len < n_alts) {
@@ -2288,16 +2332,17 @@ extern "C" int scs_copeland_winner_2d(const double* alt_xy, int n_alts,
                                       const SCS_DistanceConfig* dist_cfg, int k,
                                       int* out_winner_idx, char* err_buf,
                                       int err_buf_len) {
+  if (!check_count("scs_copeland_winner_2d", "n_alts", n_alts, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_copeland_winner_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_winner_idx) {
     set_error(err_buf, err_buf_len,
               "scs_copeland_winner_2d: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_alts < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_copeland_winner_2d: n_alts must be >= 1 (got " +
-               std::to_string(n_alts) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (!validate_finite_doubles(alt_xy, n_alts * 2, "alt_xy", err_buf,
@@ -2339,6 +2384,14 @@ extern "C" int scs_has_condorcet_winner_2d(const double* alt_xy, int n_alts,
                                            const SCS_DistanceConfig* dist_cfg,
                                            int k, int* out_found, char* err_buf,
                                            int err_buf_len) {
+  if (!check_count("scs_has_condorcet_winner_2d", "n_alts", n_alts, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_has_condorcet_winner_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_found) {
     set_error(err_buf, err_buf_len,
               "scs_has_condorcet_winner_2d: null pointer argument");
@@ -2374,6 +2427,14 @@ extern "C" int scs_condorcet_winner_2d(
     const double* alt_xy, int n_alts, const double* voter_ideals_xy,
     int n_voters, const SCS_DistanceConfig* dist_cfg, int k, int* out_found,
     int* out_winner_idx, char* err_buf, int err_buf_len) {
+  if (!check_count("scs_condorcet_winner_2d", "n_alts", n_alts, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_condorcet_winner_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_found || !out_winner_idx) {
     set_error(err_buf, err_buf_len,
               "scs_condorcet_winner_2d: null pointer argument");
@@ -2415,6 +2476,10 @@ extern "C" int scs_core_2d(const double* voter_ideals_xy, int n_voters,
                            const SCS_DistanceConfig* dist_cfg, int k,
                            int* out_found, double* out_x, double* out_y,
                            char* err_buf, int err_buf_len) {
+  if (!check_count("scs_core_2d", "n_voters", n_voters, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !out_found || !out_x || !out_y) {
     set_error(err_buf, err_buf_len, "scs_core_2d: null pointer argument");
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2460,6 +2525,14 @@ extern "C" int scs_uncovered_set_2d(const double* alt_xy, int n_alts,
                                     int* out_indices, int out_capacity,
                                     int* out_n, char* err_buf,
                                     int err_buf_len) {
+  if (!check_count("scs_uncovered_set_2d", "n_alts", n_alts, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_uncovered_set_2d", "n_voters", n_voters, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_n) {
     set_error(err_buf, err_buf_len,
               "scs_uncovered_set_2d: null pointer argument");
@@ -2526,6 +2599,16 @@ extern "C" int scs_uncovered_set_boundary_2d(const double* voter_ideals_xy,
                                              double* out_xy, int out_capacity,
                                              int* out_n, char* err_buf,
                                              int err_buf_len) {
+  if (!check_count("scs_uncovered_set_boundary_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (grid_resolution > 0 &&
+      !check_count_product(
+          "scs_uncovered_set_boundary_2d", "grid_resolution * grid_resolution",
+          {grid_resolution, grid_resolution}, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !out_n) {
     set_error(err_buf, err_buf_len,
               "scs_uncovered_set_boundary_2d: null pointer argument");
@@ -2567,6 +2650,17 @@ extern "C" int scs_uncovered_set_boundary_2d_heap(
   }
   *out_xy = nullptr;
   *out_n_pairs = 0;
+  if (!check_count("scs_uncovered_set_boundary_2d_heap", "n_voters", n_voters,
+                   1, 2, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (grid_resolution > 0 &&
+      !check_count_product("scs_uncovered_set_boundary_2d_heap",
+                           "grid_resolution * grid_resolution",
+                           {grid_resolution, grid_resolution}, err_buf,
+                           err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!validate_finite_doubles(voter_ideals_xy, n_voters * 2, "voter_ideals_xy",
                                err_buf, err_buf_len)) {
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2620,6 +2714,14 @@ extern "C" int scs_heart_2d(const double* alt_xy, int n_alts,
                             const SCS_DistanceConfig* dist_cfg, int k,
                             int* out_indices, int out_capacity, int* out_n,
                             char* err_buf, int err_buf_len) {
+  if (!check_count("scs_heart_2d", "n_alts", n_alts, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_heart_2d", "n_voters", n_voters, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_n) {
     set_error(err_buf, err_buf_len, "scs_heart_2d: null pointer argument");
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2667,6 +2769,16 @@ extern "C" int scs_heart_boundary_size_2d(const double* voter_ideals_xy,
                                           int grid_resolution, int k,
                                           int* out_xy_pairs, char* err_buf,
                                           int err_buf_len) {
+  if (!check_count("scs_heart_boundary_size_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (grid_resolution > 0 &&
+      !check_count_product(
+          "scs_heart_boundary_size_2d", "grid_resolution * grid_resolution",
+          {grid_resolution, grid_resolution}, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !out_xy_pairs) {
     set_error(err_buf, err_buf_len,
               "scs_heart_boundary_size_2d: null pointer argument");
@@ -2702,6 +2814,16 @@ extern "C" int scs_heart_boundary_2d(const double* voter_ideals_xy,
                                      int grid_resolution, int k, double* out_xy,
                                      int out_capacity, int* out_n,
                                      char* err_buf, int err_buf_len) {
+  if (!check_count("scs_heart_boundary_2d", "n_voters", n_voters, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (grid_resolution > 0 &&
+      !check_count_product(
+          "scs_heart_boundary_2d", "grid_resolution * grid_resolution",
+          {grid_resolution, grid_resolution}, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !out_n) {
     set_error(err_buf, err_buf_len,
               "scs_heart_boundary_2d: null pointer argument");
@@ -2739,6 +2861,18 @@ extern "C" SCS_Profile* scs_profile_build_spatial(
     const double* alt_xy, int n_alts, const double* voter_ideals_xy,
     int n_voters, const SCS_DistanceConfig* dist_cfg, char* err_buf,
     int err_buf_len) {
+  if (!check_count("scs_profile_build_spatial", "n_alts", n_alts, 1, 2, err_buf,
+                   err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_profile_build_spatial", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_profile_build_spatial", "n_voters * n_alts",
+                           {n_voters, n_alts}, err_buf, err_buf_len)) {
+    return nullptr;
+  }
   if (!alt_xy || !voter_ideals_xy) {
     set_error(err_buf, err_buf_len,
               "scs_profile_build_spatial: null pointer argument");
@@ -2776,15 +2910,22 @@ extern "C" SCS_Profile* scs_profile_from_utility_matrix(const double* utilities,
                                                         int n_alts,
                                                         char* err_buf,
                                                         int err_buf_len) {
+  if (!check_count("scs_profile_from_utility_matrix", "n_voters", n_voters, 1,
+                   1, err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_profile_from_utility_matrix", "n_alts", n_alts, 1, 1,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_profile_from_utility_matrix",
+                           "n_voters * n_alts", {n_voters, n_alts}, err_buf,
+                           err_buf_len)) {
+    return nullptr;
+  }
   if (!utilities) {
     set_error(err_buf, err_buf_len,
               "scs_profile_from_utility_matrix: null pointer argument");
-    return nullptr;
-  }
-  if (n_voters < 1 || n_alts < 1) {
-    set_error(err_buf, err_buf_len,
-              "scs_profile_from_utility_matrix: n_voters and n_alts must be "
-              ">= 1");
     return nullptr;
   }
   if (!validate_finite_doubles(utilities, n_voters * n_alts, "utilities",
@@ -2819,6 +2960,18 @@ extern "C" SCS_Profile* scs_profile_impartial_culture(int n_voters, int n_alts,
                                                       const char* stream_name,
                                                       char* err_buf,
                                                       int err_buf_len) {
+  if (!check_count("scs_profile_impartial_culture", "n_voters", n_voters, 1, 1,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_profile_impartial_culture", "n_alts", n_alts, 1, 1,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_profile_impartial_culture", "n_voters * n_alts",
+                           {n_voters, n_alts}, err_buf, err_buf_len)) {
+    return nullptr;
+  }
   if (!mgr || !stream_name) {
     set_error(err_buf, err_buf_len,
               "scs_profile_impartial_culture: null pointer argument");
@@ -2847,6 +3000,18 @@ extern "C" SCS_Profile* scs_profile_uniform_spatial(
     int n_voters, int n_alts, int n_dims, double lo, double hi,
     const SCS_DistanceConfig* dist_cfg, SCS_StreamManager* mgr,
     const char* stream_name, char* err_buf, int err_buf_len) {
+  if (!check_count("scs_profile_uniform_spatial", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_profile_uniform_spatial", "n_alts", n_alts, 1, 2,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_profile_uniform_spatial", "n_voters * n_alts",
+                           {n_voters, n_alts}, err_buf, err_buf_len)) {
+    return nullptr;
+  }
   if (!mgr || !stream_name) {
     set_error(err_buf, err_buf_len,
               "scs_profile_uniform_spatial: null pointer argument");
@@ -2904,6 +3069,18 @@ extern "C" SCS_Profile* scs_profile_gaussian_spatial(
     int n_voters, int n_alts, int n_dims, double mean, double stddev,
     const SCS_DistanceConfig* dist_cfg, SCS_StreamManager* mgr,
     const char* stream_name, char* err_buf, int err_buf_len) {
+  if (!check_count("scs_profile_gaussian_spatial", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_profile_gaussian_spatial", "n_alts", n_alts, 1, 2,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_profile_gaussian_spatial", "n_voters * n_alts",
+                           {n_voters, n_alts}, err_buf, err_buf_len)) {
+    return nullptr;
+  }
   if (!mgr || !stream_name) {
     set_error(err_buf, err_buf_len,
               "scs_profile_gaussian_spatial: null pointer argument");
@@ -2967,6 +3144,10 @@ extern "C" int scs_draw_voters(int n_voters, int n_dims,
                                SCS_StreamManager* mgr, const char* stream_name,
                                double* out_xy, int out_len, char* err_buf,
                                int err_buf_len) {
+  if (!check_count("scs_draw_voters", "n_voters", n_voters, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!config || !mgr || !stream_name || !out_xy) {
     set_error(err_buf, err_buf_len, "scs_draw_voters: null pointer argument");
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -2975,13 +3156,6 @@ extern "C" int scs_draw_voters(int n_voters, int n_dims,
     set_error(err_buf, err_buf_len,
               ("scs_draw_voters: only n_dims == 2 is supported (got " +
                std::to_string(n_dims) + ")")
-                  .c_str());
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_draw_voters: n_voters must be >= 1 (got " +
-               std::to_string(n_voters) + ")")
                   .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
@@ -3090,7 +3264,8 @@ extern "C" int scs_profile_export_rankings(const SCS_Profile* p,
               "scs_profile_export_rankings: null pointer argument");
     return SCS_ERROR_INVALID_ARGUMENT;
   }
-  const int required = p->profile.n_voters * p->profile.n_alts;
+  const std::int64_t required =
+      static_cast<std::int64_t>(p->profile.n_voters) * p->profile.n_alts;
   if (out_len < required) {
     set_error(err_buf, err_buf_len,
               ("scs_profile_export_rankings: out_len must be >= n_voters * "
@@ -3447,6 +3622,10 @@ extern "C" int scs_scoring_rule_scores(const SCS_Profile* p,
                                        int n_weights, double* out_scores,
                                        int out_len, char* err_buf,
                                        int err_buf_len) {
+  if (!check_count("scs_scoring_rule_scores", "n_weights", n_weights, 1, 1,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!p || !score_weights || !out_scores) {
     set_error(err_buf, err_buf_len,
               "scs_scoring_rule_scores: null pointer argument");
@@ -3483,6 +3662,10 @@ extern "C" int scs_scoring_rule_all_winners(const SCS_Profile* p,
                                             int n_weights, int* out_winners,
                                             int out_capacity, int* out_n,
                                             char* err_buf, int err_buf_len) {
+  if (!check_count("scs_scoring_rule_all_winners", "n_weights", n_weights, 1, 1,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!p || !score_weights || !out_n) {
     set_error(err_buf, err_buf_len,
               "scs_scoring_rule_all_winners: null pointer argument");
@@ -3511,6 +3694,10 @@ extern "C" int scs_scoring_rule_one_winner(
     const SCS_Profile* p, const double* score_weights, int n_weights,
     SCS_TieBreak tie_break, SCS_StreamManager* mgr, const char* stream_name,
     int* out_winner, char* err_buf, int err_buf_len) {
+  if (!check_count("scs_scoring_rule_one_winner", "n_weights", n_weights, 1, 1,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!p || !score_weights || !out_winner) {
     set_error(err_buf, err_buf_len,
               "scs_scoring_rule_one_winner: null pointer argument");
@@ -3548,6 +3735,14 @@ extern "C" int scs_approval_scores_spatial(const double* alt_xy, int n_alts,
                                            const SCS_DistanceConfig* dist_cfg,
                                            int* out_scores, int out_len,
                                            char* err_buf, int err_buf_len) {
+  if (!check_count("scs_approval_scores_spatial", "n_alts", n_alts, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_approval_scores_spatial", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_scores) {
     set_error(err_buf, err_buf_len,
               "scs_approval_scores_spatial: null pointer argument");
@@ -3595,6 +3790,14 @@ extern "C" int scs_approval_all_winners_spatial(
     int n_voters, double threshold, const SCS_DistanceConfig* dist_cfg,
     int* out_winners, int out_capacity, int* out_n, char* err_buf,
     int err_buf_len) {
+  if (!check_count("scs_approval_all_winners_spatial", "n_alts", n_alts, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count("scs_approval_all_winners_spatial", "n_voters", n_voters, 1,
+                   2, err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!alt_xy || !voter_ideals_xy || !out_n) {
     set_error(err_buf, err_buf_len,
               "scs_approval_all_winners_spatial: null pointer argument");
@@ -3725,6 +3928,10 @@ extern "C" void scs_stream_manager_destroy(SCS_StreamManager* mgr) {
 extern "C" int scs_register_streams(SCS_StreamManager* mgr, const char** names,
                                     int n_names, char* err_buf,
                                     int err_buf_len) {
+  if (!check_count("scs_register_streams", "n_names", n_names, 0, 1, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!mgr) {
     set_error(err_buf, err_buf_len, "scs_register_streams: mgr is null");
     return SCS_ERROR_INVALID_ARGUMENT;
@@ -3924,16 +4131,13 @@ extern "C" int scs_rank_by_scores(const double* scores, int n_alts,
                                   SCS_StreamManager* mgr,
                                   const char* stream_name, int* out_ranking,
                                   int out_len, char* err_buf, int err_buf_len) {
+  if (!check_count("scs_rank_by_scores", "n_alts", n_alts, 1, 1, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!scores || !out_ranking) {
     set_error(err_buf, err_buf_len,
               "scs_rank_by_scores: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_alts < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_rank_by_scores: n_alts must be >= 1 (got " +
-               std::to_string(n_alts) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (out_len < n_alts) {
@@ -3974,16 +4178,18 @@ extern "C" int scs_pairwise_ranking_from_matrix(
     const SCS_PairwiseResult* pairwise_matrix, int n_alts,
     SCS_TieBreak tie_break, SCS_StreamManager* mgr, const char* stream_name,
     int* out_ranking, int out_len, char* err_buf, int err_buf_len) {
+  if (!check_count("scs_pairwise_ranking_from_matrix", "n_alts", n_alts, 1, 1,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
+  if (!check_count_product("scs_pairwise_ranking_from_matrix",
+                           "n_alts * n_alts", {n_alts, n_alts}, err_buf,
+                           err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!pairwise_matrix || !out_ranking) {
     set_error(err_buf, err_buf_len,
               "scs_pairwise_ranking_from_matrix: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_alts < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_pairwise_ranking_from_matrix: n_alts must be >= 1 (got " +
-               std::to_string(n_alts) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (out_len < n_alts) {
@@ -4163,16 +4369,13 @@ extern "C" int scs_marginal_median_2d(const double* voter_ideals_xy,
                                       int n_voters, double* out_x,
                                       double* out_y, char* err_buf,
                                       int err_buf_len) {
+  if (!check_count("scs_marginal_median_2d", "n_voters", n_voters, 1, 2,
+                   err_buf, err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !out_x || !out_y) {
     set_error(err_buf, err_buf_len,
               "scs_marginal_median_2d: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_marginal_median_2d: n_voters must be >= 1 (got " +
-               std::to_string(n_voters) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (!validate_finite_doubles(voter_ideals_xy, n_voters * 2, "voter_ideals_xy",
@@ -4197,15 +4400,12 @@ extern "C" int scs_marginal_median_2d(const double* voter_ideals_xy,
 extern "C" int scs_centroid_2d(const double* voter_ideals_xy, int n_voters,
                                double* out_x, double* out_y, char* err_buf,
                                int err_buf_len) {
-  if (!voter_ideals_xy || !out_x || !out_y) {
-    set_error(err_buf, err_buf_len, "scs_centroid_2d: null pointer argument");
+  if (!check_count("scs_centroid_2d", "n_voters", n_voters, 1, 2, err_buf,
+                   err_buf_len)) {
     return SCS_ERROR_INVALID_ARGUMENT;
   }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_centroid_2d: n_voters must be >= 1 (got " +
-               std::to_string(n_voters) + ")")
-                  .c_str());
+  if (!voter_ideals_xy || !out_x || !out_y) {
+    set_error(err_buf, err_buf_len, "scs_centroid_2d: null pointer argument");
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (!validate_finite_doubles(voter_ideals_xy, n_voters * 2, "voter_ideals_xy",
@@ -4230,16 +4430,13 @@ extern "C" int scs_centroid_2d(const double* voter_ideals_xy, int n_voters,
 extern "C" int scs_geometric_mean_2d(const double* voter_ideals_xy,
                                      int n_voters, double* out_x, double* out_y,
                                      char* err_buf, int err_buf_len) {
+  if (!check_count("scs_geometric_mean_2d", "n_voters", n_voters, 1, 2, err_buf,
+                   err_buf_len)) {
+    return SCS_ERROR_INVALID_ARGUMENT;
+  }
   if (!voter_ideals_xy || !out_x || !out_y) {
     set_error(err_buf, err_buf_len,
               "scs_geometric_mean_2d: null pointer argument");
-    return SCS_ERROR_INVALID_ARGUMENT;
-  }
-  if (n_voters < 1) {
-    set_error(err_buf, err_buf_len,
-              ("scs_geometric_mean_2d: n_voters must be >= 1 (got " +
-               std::to_string(n_voters) + ")")
-                  .c_str());
     return SCS_ERROR_INVALID_ARGUMENT;
   }
   if (!validate_finite_doubles(voter_ideals_xy, n_voters * 2, "voter_ideals_xy",
@@ -4267,16 +4464,30 @@ extern "C" SCS_CompetitionTrace* scs_competition_run(
     int n_voters, int n_dims, const SCS_DistanceConfig* dist_cfg,
     const SCS_CompetitionEngineConfig* engine_cfg, SCS_StreamManager* mgr,
     char* err_buf, int err_buf_len) {
+  if (!check_count("scs_competition_run", "n_competitors", n_competitors, 1, 1,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_competition_run", "n_voters", n_voters, 1, 1, err_buf,
+                   err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_competition_run", "n_dims", n_dims, 1, 1, err_buf,
+                   err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_competition_run", "n_competitors * n_dims",
+                           {n_competitors, n_dims}, err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_competition_run", "n_voters * n_dims",
+                           {n_voters, n_dims}, err_buf, err_buf_len)) {
+    return nullptr;
+  }
   if (!competitor_positions || !strategy_kinds || !voter_ideals || !dist_cfg ||
       !engine_cfg) {
     set_error(err_buf, err_buf_len,
               "scs_competition_run: null pointer argument");
-    return nullptr;
-  }
-  if (n_competitors < 1 || n_voters < 1 || n_dims < 1) {
-    set_error(err_buf, err_buf_len,
-              "scs_competition_run: n_competitors, n_voters, and n_dims must "
-              "all be >= 1");
     return nullptr;
   }
   if (!validate_finite_doubles(competitor_positions, n_competitors * n_dims,
@@ -4571,15 +4782,41 @@ extern "C" SCS_CompetitionExperiment* scs_competition_run_experiment(
     int n_voters, int n_dims, const SCS_DistanceConfig* dist_cfg,
     const SCS_CompetitionEngineConfig* engine_cfg, uint64_t master_seed,
     int num_runs, int retain_traces, char* err_buf, int err_buf_len) {
+  if (!check_count("scs_competition_run_experiment", "n_competitors",
+                   n_competitors, 1, 1, err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_competition_run_experiment", "n_voters", n_voters, 1, 1,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_competition_run_experiment", "n_dims", n_dims, 1, 1,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count("scs_competition_run_experiment", "num_runs", num_runs, 1, 1,
+                   err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_competition_run_experiment",
+                           "n_competitors * n_dims", {n_competitors, n_dims},
+                           err_buf, err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product("scs_competition_run_experiment",
+                           "n_voters * n_dims", {n_voters, n_dims}, err_buf,
+                           err_buf_len)) {
+    return nullptr;
+  }
+  if (!check_count_product(
+          "scs_competition_run_experiment", "num_runs * n_competitors * n_dims",
+          {num_runs, n_competitors, n_dims}, err_buf, err_buf_len)) {
+    return nullptr;
+  }
   if (!competitor_positions || !strategy_kinds || !voter_ideals || !dist_cfg ||
       !engine_cfg) {
     set_error(err_buf, err_buf_len,
               "scs_competition_run_experiment: null pointer argument");
-    return nullptr;
-  }
-  if (n_competitors < 1 || n_voters < 1 || n_dims < 1 || num_runs < 1) {
-    set_error(err_buf, err_buf_len,
-              "scs_competition_run_experiment: invalid dimensions or num_runs");
     return nullptr;
   }
   try {
@@ -4788,7 +5025,7 @@ extern "C" int scs_competition_experiment_run_final_vote_shares(
           ? 0
           : static_cast<int>(
                 experiment->result.run_summaries[0].final_vote_shares.size());
-  const int needed = n_runs * n_competitors;
+  const std::int64_t needed = static_cast<std::int64_t>(n_runs) * n_competitors;
   if (out_len < needed) {
     set_error(err_buf, err_buf_len,
               "scs_competition_experiment_run_final_vote_shares: output buffer "
@@ -4819,7 +5056,7 @@ extern "C" int scs_competition_experiment_run_final_seat_shares(
           ? 0
           : static_cast<int>(
                 experiment->result.run_summaries[0].final_seat_shares.size());
-  const int needed = n_runs * n_competitors;
+  const std::int64_t needed = static_cast<std::int64_t>(n_runs) * n_competitors;
   if (out_len < needed) {
     set_error(err_buf, err_buf_len,
               "scs_competition_experiment_run_final_seat_shares: output buffer "
@@ -4855,7 +5092,8 @@ extern "C" int scs_competition_experiment_run_final_positions(
           ? 0
           : static_cast<int>(
                 experiment->result.run_summaries[0].final_positions[0].size());
-  const int needed = n_runs * n_competitors * n_dims;
+  const std::int64_t needed =
+      static_cast<std::int64_t>(n_runs) * n_competitors * n_dims;
   if (out_len < needed) {
     set_error(err_buf, err_buf_len,
               "scs_competition_experiment_run_final_positions: output buffer "

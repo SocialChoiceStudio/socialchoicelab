@@ -498,3 +498,40 @@ test_that("Gaussian ic_polygon_2d works for a reference point 7 away", {
   expect_equal(sqrt(poly[, 1]^2 + poly[, 2]^2), rep(7, 64L), tolerance = 1e-12)
   expect_equal(unname(poly[1, ]), c(7, 0), tolerance = 1e-12)
 })
+
+# Fix package F12: a count of 0 is an error wherever at least 1 is needed
+# (review finding S03b-009). Before F12 these calls returned NA, an empty
+# profile or zeros.
+
+test_that("no alternatives is an error", {
+  skip_without_lib()
+  v <- c(0, 0, 1, 1, 2, 0)
+  none <- numeric(0)
+  msg <- "n_alts must be from 1 to [0-9]+, but got 0"
+  expect_error(condorcet_winner_2d(none, v), msg)
+  expect_error(has_condorcet_winner_2d(none, v), msg)
+  expect_error(uncovered_set_2d(none, v), msg)
+  expect_error(copeland_scores_2d(none, v), msg)
+  expect_error(copeland_winner_2d(none, v), msg)
+  expect_error(profile_build_spatial(none, v), msg)
+  expect_error(approval_scores_spatial(none, v, 1), msg)
+  expect_error(approval_all_winners_spatial(none, v, 1), msg)
+})
+
+test_that("no voters is an error", {
+  skip_without_lib()
+  a <- c(0, 0, 1, 0, 0, 1)
+  none <- numeric(0)
+  msg <- "n_voters must be from 1 to [0-9]+, but got 0"
+  expect_error(condorcet_winner_2d(a, none), msg)
+  expect_error(has_condorcet_winner_2d(a, none), msg)
+  expect_error(uncovered_set_2d(a, none), msg)
+  expect_error(copeland_scores_2d(a, none), msg)
+  expect_error(copeland_winner_2d(a, none), msg)
+  expect_error(profile_build_spatial(a, none), msg)
+  expect_error(approval_scores_spatial(a, none, 1), msg)
+  expect_error(approval_all_winners_spatial(a, none, 1), msg)
+  expect_error(core_2d(none), msg)
+  expect_error(winset_2d(c(0, 0), none), msg)
+  expect_error(majority_prefers_2d(c(0, 0), c(1, 1), none), msg)
+})

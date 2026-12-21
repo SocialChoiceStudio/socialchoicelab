@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <string>
 #include <utility>
@@ -4763,4 +4764,589 @@ TEST(CApi_Competition, StationaryRunUnderCycleStopReportsConverged) {
   EXPECT_EQ(terminated_early, 1);
   EXPECT_EQ(reason, SCS_COMPETITION_TERM_CONVERGED);
   scs_competition_trace_destroy(run.trace);
+}
+
+// ---------------------------------------------------------------------------
+// F12: every entry point checks its counts before it multiplies them
+// (review findings SCP-003, S03a-004, S03a-005, S03a-009, S03b-002, S03b-009,
+// S03c-004, S03c-008, S04e-001, S04f-005)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Small real arrays. A count that is refused is never used to read them.
+double f12_xy[8] = {0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0};
+double f12_w[4] = {1.0, 1.0, 1.0, 1.0};
+
+SCS_DistanceConfig f12_dist() {
+  static double weights[2] = {1.0, 1.0};
+  SCS_DistanceConfig dc{};
+  dc.distance_type = SCS_DIST_EUCLIDEAN;
+  dc.order_p = 2.0;
+  dc.salience_weights = weights;
+  dc.n_weights = 2;
+  return dc;
+}
+
+// One call with one bad count. Returns true when the call was refused: an
+// int function returned SCS_ERROR_INVALID_ARGUMENT, a handle function
+// returned NULL.
+using F12Call = std::function<bool(int n, char* err)>;
+
+struct F12Case {
+  const char* function;
+  const char* argument;
+  int min_value;  // the smallest allowed count
+  bool pairs;     // true: the count is of (x, y) pairs, limit INT_MAX / 2
+  F12Call call;
+};
+
+bool f12_refused(int rc) { return rc == SCS_ERROR_INVALID_ARGUMENT; }
+
+std::vector<F12Case> f12_cases() {
+  static SCS_DistanceConfig dc = f12_dist();
+  static int iout[16];
+  static double dout[32];
+  static SCS_PairwiseResult pout[16];
+  static const double* xy = f12_xy;
+  std::vector<F12Case> c;
+  c.push_back({"scs_convex_hull_2d", "n_points", 1, true, [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(
+                     scs_convex_hull_2d(xy, n, dout, &k, e, 256));
+               }});
+  c.push_back(
+      {"scs_majority_prefers_2d", "n_voters", 1, true, [](int n, char* e) {
+         int o = 0;
+         return f12_refused(
+             scs_majority_prefers_2d(0, 0, 1, 1, xy, n, &dc, -1, &o, e, 256));
+       }});
+  c.push_back({"scs_pairwise_matrix_2d", "n_alts", 1, true, [](int n, char* e) {
+                 return f12_refused(scs_pairwise_matrix_2d(
+                     xy, n, xy, 3, &dc, -1, pout, 16, e, 256));
+               }});
+  c.push_back(
+      {"scs_pairwise_matrix_2d", "n_voters", 1, true, [](int n, char* e) {
+         return f12_refused(
+             scs_pairwise_matrix_2d(xy, 3, xy, n, &dc, -1, pout, 16, e, 256));
+       }});
+  c.push_back({"scs_weighted_majority_prefers_2d", "n_voters", 1, true,
+               [](int n, char* e) {
+                 int o = 0;
+                 return f12_refused(scs_weighted_majority_prefers_2d(
+                     0, 0, 1, 1, xy, n, f12_w, &dc, 0.5, &o, e, 256));
+               }});
+  c.push_back({"scs_winset_2d", "n_voters", 1, true, [](int n, char* e) {
+                 return scs_winset_2d(0, 0, xy, n, &dc, -1, 16, e, 256) ==
+                        nullptr;
+               }});
+  c.push_back(
+      {"scs_weighted_winset_2d", "n_voters", 1, true, [](int n, char* e) {
+         return scs_weighted_winset_2d(0, 0, xy, n, f12_w, &dc, 0.5, 16, e,
+                                       256) == nullptr;
+       }});
+  c.push_back(
+      {"scs_winset_with_veto_2d", "n_voters", 1, true, [](int n, char* e) {
+         return scs_winset_with_veto_2d(0, 0, xy, n, &dc, nullptr, 0, -1, 16, e,
+                                        256) == nullptr;
+       }});
+  c.push_back(
+      {"scs_winset_with_veto_2d", "n_veto", 0, true, [](int n, char* e) {
+         return scs_winset_with_veto_2d(0, 0, xy, 3, &dc, xy, n, -1, 16, e,
+                                        256) == nullptr;
+       }});
+  c.push_back(
+      {"scs_winset_interval_1d", "n_voters", 1, false, [](int n, char* e) {
+         double lo = 0, hi = 0;
+         return f12_refused(
+             scs_winset_interval_1d(xy, n, 0.5, &lo, &hi, e, 256));
+       }});
+  c.push_back({"voronoi_cells_2d", "n_sites", 1, true, [](int n, char* e) {
+                 int a = 0, b = 0;
+                 return f12_refused(scs_voronoi_cells_2d_size(
+                     xy, n, -1, -1, 2, 2, &a, &b, e, 256));
+               }});
+  c.push_back({"voronoi_cells_2d", "n_sites", 1, true, [](int n, char* e) {
+                 int a = 0;
+                 return f12_refused(scs_voronoi_cells_2d(
+                     xy, n, -1, -1, 2, 2, dout, 16, &a, iout, 16, e, 256));
+               }});
+  c.push_back({"voronoi_cells_2d", "n_sites", 1, true, [](int n, char* e) {
+                 SCS_VoronoiCellsHeap h{};
+                 return f12_refused(scs_voronoi_cells_2d_heap(xy, n, -1, -1, 2,
+                                                              2, &h, e, 256));
+               }});
+  c.push_back({"scs_yolk_2d", "n_voters", 2, true, [](int n, char* e) {
+                 SCS_Yolk2d y{};
+                 return f12_refused(scs_yolk_2d(xy, n, &dc, -1, &y, e, 256));
+               }});
+  c.push_back({"scs_copeland_scores_2d", "n_alts", 1, true, [](int n, char* e) {
+                 return f12_refused(scs_copeland_scores_2d(
+                     xy, n, xy, 3, &dc, -1, iout, 16, e, 256));
+               }});
+  c.push_back(
+      {"scs_copeland_scores_2d", "n_voters", 1, true, [](int n, char* e) {
+         return f12_refused(
+             scs_copeland_scores_2d(xy, 3, xy, n, &dc, -1, iout, 16, e, 256));
+       }});
+  c.push_back({"scs_copeland_winner_2d", "n_alts", 1, true, [](int n, char* e) {
+                 int w = 0;
+                 return f12_refused(
+                     scs_copeland_winner_2d(xy, n, xy, 3, &dc, -1, &w, e, 256));
+               }});
+  c.push_back(
+      {"scs_copeland_winner_2d", "n_voters", 1, true, [](int n, char* e) {
+         int w = 0;
+         return f12_refused(
+             scs_copeland_winner_2d(xy, 3, xy, n, &dc, -1, &w, e, 256));
+       }});
+  c.push_back(
+      {"scs_has_condorcet_winner_2d", "n_alts", 1, true, [](int n, char* e) {
+         int f = 0;
+         return f12_refused(
+             scs_has_condorcet_winner_2d(xy, n, xy, 3, &dc, -1, &f, e, 256));
+       }});
+  c.push_back(
+      {"scs_has_condorcet_winner_2d", "n_voters", 1, true, [](int n, char* e) {
+         int f = 0;
+         return f12_refused(
+             scs_has_condorcet_winner_2d(xy, 3, xy, n, &dc, -1, &f, e, 256));
+       }});
+  c.push_back(
+      {"scs_condorcet_winner_2d", "n_alts", 1, true, [](int n, char* e) {
+         int f = 0, w = 0;
+         return f12_refused(
+             scs_condorcet_winner_2d(xy, n, xy, 3, &dc, -1, &f, &w, e, 256));
+       }});
+  c.push_back(
+      {"scs_condorcet_winner_2d", "n_voters", 1, true, [](int n, char* e) {
+         int f = 0, w = 0;
+         return f12_refused(
+             scs_condorcet_winner_2d(xy, 3, xy, n, &dc, -1, &f, &w, e, 256));
+       }});
+  c.push_back({"scs_core_2d", "n_voters", 1, true, [](int n, char* e) {
+                 int f = 0;
+                 double x = 0, y = 0;
+                 return f12_refused(
+                     scs_core_2d(xy, n, &dc, -1, &f, &x, &y, e, 256));
+               }});
+  c.push_back({"scs_uncovered_set_2d", "n_alts", 1, true, [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(scs_uncovered_set_2d(xy, n, xy, 3, &dc, -1,
+                                                         iout, 16, &k, e, 256));
+               }});
+  c.push_back({"scs_uncovered_set_2d", "n_voters", 1, true, [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(scs_uncovered_set_2d(xy, 3, xy, n, &dc, -1,
+                                                         iout, 16, &k, e, 256));
+               }});
+  c.push_back({"scs_uncovered_set_boundary_2d", "n_voters", 1, true,
+               [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(scs_uncovered_set_boundary_size_2d(
+                     xy, n, &dc, 5, -1, &k, e, 256));
+               }});
+  c.push_back({"scs_uncovered_set_boundary_2d", "n_voters", 1, true,
+               [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(scs_uncovered_set_boundary_2d(
+                     xy, n, &dc, 5, -1, dout, 16, &k, e, 256));
+               }});
+  c.push_back({"scs_uncovered_set_boundary_2d_heap", "n_voters", 1, true,
+               [](int n, char* e) {
+                 double* out = f12_xy;  // must come back as NULL
+                 int k = -1;
+                 const bool refused =
+                     f12_refused(scs_uncovered_set_boundary_2d_heap(
+                         xy, n, &dc, 5, -1, &out, &k, e, 256));
+                 return refused && out == nullptr && k == 0;
+               }});
+  c.push_back({"scs_heart_2d", "n_alts", 1, true, [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(
+                     scs_heart_2d(xy, n, xy, 3, &dc, -1, iout, 16, &k, e, 256));
+               }});
+  c.push_back({"scs_heart_2d", "n_voters", 1, true, [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(
+                     scs_heart_2d(xy, 3, xy, n, &dc, -1, iout, 16, &k, e, 256));
+               }});
+  c.push_back(
+      {"scs_heart_boundary_size_2d", "n_voters", 1, true, [](int n, char* e) {
+         int k = 0;
+         return f12_refused(
+             scs_heart_boundary_size_2d(xy, n, &dc, 5, -1, &k, e, 256));
+       }});
+  c.push_back(
+      {"scs_heart_boundary_2d", "n_voters", 1, true, [](int n, char* e) {
+         int k = 0;
+         return f12_refused(
+             scs_heart_boundary_2d(xy, n, &dc, 5, -1, dout, 16, &k, e, 256));
+       }});
+  c.push_back(
+      {"scs_profile_build_spatial", "n_alts", 1, true, [](int n, char* e) {
+         return scs_profile_build_spatial(xy, n, xy, 3, &dc, e, 256) == nullptr;
+       }});
+  c.push_back(
+      {"scs_profile_build_spatial", "n_voters", 1, true, [](int n, char* e) {
+         return scs_profile_build_spatial(xy, 3, xy, n, &dc, e, 256) == nullptr;
+       }});
+  c.push_back({"scs_profile_from_utility_matrix", "n_voters", 1, false,
+               [](int n, char* e) {
+                 return scs_profile_from_utility_matrix(xy, n, 2, e, 256) ==
+                        nullptr;
+               }});
+  c.push_back({"scs_profile_from_utility_matrix", "n_alts", 1, false,
+               [](int n, char* e) {
+                 return scs_profile_from_utility_matrix(xy, 2, n, e, 256) ==
+                        nullptr;
+               }});
+  c.push_back(
+      {"scs_approval_scores_spatial", "n_alts", 1, true, [](int n, char* e) {
+         return f12_refused(scs_approval_scores_spatial(xy, n, xy, 3, 1.0, &dc,
+                                                        iout, 16, e, 256));
+       }});
+  c.push_back(
+      {"scs_approval_scores_spatial", "n_voters", 1, true, [](int n, char* e) {
+         return f12_refused(scs_approval_scores_spatial(xy, 3, xy, n, 1.0, &dc,
+                                                        iout, 16, e, 256));
+       }});
+  c.push_back({"scs_approval_all_winners_spatial", "n_alts", 1, true,
+               [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(scs_approval_all_winners_spatial(
+                     xy, n, xy, 3, 1.0, &dc, iout, 16, &k, e, 256));
+               }});
+  c.push_back({"scs_approval_all_winners_spatial", "n_voters", 1, true,
+               [](int n, char* e) {
+                 int k = 0;
+                 return f12_refused(scs_approval_all_winners_spatial(
+                     xy, 3, xy, n, 1.0, &dc, iout, 16, &k, e, 256));
+               }});
+  c.push_back({"scs_rank_by_scores", "n_alts", 1, false, [](int n, char* e) {
+                 return f12_refused(
+                     scs_rank_by_scores(xy, n, SCS_TIEBREAK_SMALLEST_INDEX,
+                                        nullptr, nullptr, iout, 16, e, 256));
+               }});
+  c.push_back({"scs_pairwise_ranking_from_matrix", "n_alts", 1, false,
+               [](int n, char* e) {
+                 return f12_refused(scs_pairwise_ranking_from_matrix(
+                     pout, n, SCS_TIEBREAK_SMALLEST_INDEX, nullptr, nullptr,
+                     iout, 16, e, 256));
+               }});
+  c.push_back(
+      {"scs_marginal_median_2d", "n_voters", 1, true, [](int n, char* e) {
+         double x = 0, y = 0;
+         return f12_refused(scs_marginal_median_2d(xy, n, &x, &y, e, 256));
+       }});
+  c.push_back({"scs_centroid_2d", "n_voters", 1, true, [](int n, char* e) {
+                 double x = 0, y = 0;
+                 return f12_refused(scs_centroid_2d(xy, n, &x, &y, e, 256));
+               }});
+  c.push_back(
+      {"scs_geometric_mean_2d", "n_voters", 1, true, [](int n, char* e) {
+         double x = 0, y = 0;
+         return f12_refused(scs_geometric_mean_2d(xy, n, &x, &y, e, 256));
+       }});
+  return c;
+}
+
+void f12_expect_refused(const F12Case& c, int n) {
+  SCOPED_TRACE(std::string(c.function) + " " + c.argument + " = " +
+               std::to_string(n));
+  char err[256] = {};
+  EXPECT_TRUE(c.call(n, err)) << "not refused; message: " << err;
+  const std::string msg(err);
+  const std::string want = std::string(c.function) + ": " + c.argument +
+                           " must be from " + std::to_string(c.min_value) +
+                           " to ";
+  EXPECT_NE(msg.find(want), std::string::npos) << msg;
+  EXPECT_NE(msg.find("but got " + std::to_string(n) + "."), std::string::npos)
+      << msg;
+}
+
+}  // namespace
+
+TEST(CApi_Counts, NegativeCountsAreRefusedBeforeAnyArithmetic) {
+  // -1073741825 * 2 wraps to a large positive int: before F12 the library
+  // then read about 2 billion doubles past the array.
+  for (const F12Case& c : f12_cases()) {
+    f12_expect_refused(c, -1);
+    f12_expect_refused(c, -1073741825);
+    f12_expect_refused(c, INT_MIN);
+  }
+}
+
+TEST(CApi_Counts, CountsBelowTheMinimumAreRefused) {
+  for (const F12Case& c : f12_cases()) {
+    for (int n = 0; n < c.min_value; ++n) f12_expect_refused(c, n);
+  }
+}
+
+TEST(CApi_Counts, CountsOfPairsAboveHalfIntMaxAreRefused) {
+  // INT_MAX / 2 + 1 = 1073741824: times 2 no longer fits in an int.
+  for (const F12Case& c : f12_cases()) {
+    if (!c.pairs) continue;
+    f12_expect_refused(c, INT_MAX / 2 + 1);
+    f12_expect_refused(c, INT_MAX);
+  }
+}
+
+TEST(CApi_Counts, TheSmallestAllowedCountIsStillAccepted) {
+  // Guards against an off-by-one in the helper: the functions that take
+  // (x, y) pairs must accept their documented minimum.
+  SCS_DistanceConfig dc = f12_dist();
+  char err[256] = {};
+  double out[16];
+  int n = 0;
+  EXPECT_EQ(scs_convex_hull_2d(f12_xy, 1, out, &n, err, 256), SCS_OK) << err;
+  int pref = 0;
+  EXPECT_EQ(
+      scs_majority_prefers_2d(0, 0, 1, 1, f12_xy, 1, &dc, -1, &pref, err, 256),
+      SCS_OK)
+      << err;
+  int found = 0, winner = -1;
+  EXPECT_EQ(scs_condorcet_winner_2d(f12_xy, 1, f12_xy, 1, &dc, -1, &found,
+                                    &winner, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_EQ(found, 1);
+  SCS_Winset* ws = scs_winset_with_veto_2d(0.5, 0.5, f12_xy, 3, &dc, nullptr, 0,
+                                           -1, 16, err, 256);
+  EXPECT_NE(ws, nullptr) << err;
+  scs_winset_destroy(ws);
+}
+
+TEST(CApi_Counts, ProductsOfCountsThatOverflowAreRefused) {
+  SCS_DistanceConfig dc = f12_dist();
+  char err[256] = {};
+  // 46341 * 46341 > INT_MAX: before F12 the product wrapped and a buffer of
+  // 1 result passed the size check.
+  SCS_PairwiseResult one[1];
+  EXPECT_EQ(scs_pairwise_matrix_2d(f12_xy, 46341, f12_xy, 3, &dc, -1, one, 1,
+                                   err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("n_alts * n_alts must be at most 2147483647"),
+            std::string::npos)
+      << err;
+  // 46340 * 46340 fits; the small buffer is then reported as too small.
+  EXPECT_EQ(scs_pairwise_matrix_2d(f12_xy, 46340, f12_xy, 3, &dc, -1, one, 1,
+                                   err, 256),
+            SCS_ERROR_BUFFER_TOO_SMALL);
+
+  int rank[4];
+  err[0] = '\0';
+  EXPECT_EQ(
+      scs_pairwise_ranking_from_matrix(one, 46341, SCS_TIEBREAK_SMALLEST_INDEX,
+                                       nullptr, nullptr, rank, 4, err, 256),
+      SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("n_alts * n_alts"), std::string::npos) << err;
+
+  err[0] = '\0';
+  EXPECT_EQ(scs_profile_from_utility_matrix(f12_xy, 65536, 65536, err, 256),
+            nullptr);
+  EXPECT_NE(std::string(err).find("n_voters * n_alts"), std::string::npos)
+      << err;
+  err[0] = '\0';
+  EXPECT_EQ(
+      scs_profile_build_spatial(f12_xy, 65536, f12_xy, 65536, &dc, err, 256),
+      nullptr);
+  EXPECT_NE(std::string(err).find("n_voters * n_alts"), std::string::npos)
+      << err;
+
+  // The grid of the boundary functions has grid_resolution squared points.
+  int n = 0;
+  double out[16];
+  err[0] = '\0';
+  EXPECT_EQ(scs_uncovered_set_boundary_2d(f12_xy, 3, &dc, 46341, -1, out, 8, &n,
+                                          err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("grid_resolution * grid_resolution"),
+            std::string::npos)
+      << err;
+  err[0] = '\0';
+  EXPECT_EQ(
+      scs_heart_boundary_2d(f12_xy, 3, &dc, 46341, -1, out, 8, &n, err, 256),
+      SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("grid_resolution * grid_resolution"),
+            std::string::npos)
+      << err;
+}
+
+TEST(CApi_Counts, GeneratorsAndSamplerRefuseBadCounts) {
+  SCS_DistanceConfig dc = f12_dist();
+  char err[256] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(7, err, 256);
+  ASSERT_NE(mgr, nullptr) << err;
+  const char* names[1] = {"s"};
+  ASSERT_EQ(scs_register_streams(mgr, names, 1, err, 256), SCS_OK) << err;
+
+  for (int bad : {-1, 0, -1073741825}) {
+    SCOPED_TRACE(bad);
+    err[0] = '\0';
+    EXPECT_EQ(scs_profile_impartial_culture(bad, 3, mgr, "s", err, 256),
+              nullptr);
+    EXPECT_NE(std::string(err).find("n_voters must be from 1"),
+              std::string::npos)
+        << err;
+    err[0] = '\0';
+    EXPECT_EQ(scs_profile_impartial_culture(3, bad, mgr, "s", err, 256),
+              nullptr);
+    EXPECT_NE(std::string(err).find("n_alts must be from 1"), std::string::npos)
+        << err;
+    err[0] = '\0';
+    EXPECT_EQ(scs_profile_uniform_spatial(bad, 3, 2, -1.0, 1.0, &dc, mgr, "s",
+                                          err, 256),
+              nullptr);
+    EXPECT_NE(std::string(err).find("n_voters must be from 1"),
+              std::string::npos)
+        << err;
+    err[0] = '\0';
+    EXPECT_EQ(scs_profile_uniform_spatial(3, bad, 2, -1.0, 1.0, &dc, mgr, "s",
+                                          err, 256),
+              nullptr);
+    EXPECT_NE(std::string(err).find("n_alts must be from 1"), std::string::npos)
+        << err;
+    err[0] = '\0';
+    EXPECT_EQ(scs_profile_gaussian_spatial(bad, 3, 2, 0.0, 1.0, &dc, mgr, "s",
+                                           err, 256),
+              nullptr);
+    EXPECT_NE(std::string(err).find("n_voters must be from 1"),
+              std::string::npos)
+        << err;
+    err[0] = '\0';
+    EXPECT_EQ(scs_profile_gaussian_spatial(3, bad, 2, 0.0, 1.0, &dc, mgr, "s",
+                                           err, 256),
+              nullptr);
+    EXPECT_NE(std::string(err).find("n_alts must be from 1"), std::string::npos)
+        << err;
+    SCS_VoterSamplerConfig cfg{SCS_VOTER_SAMPLER_UNIFORM, -1.0, 1.0};
+    double out[4];
+    err[0] = '\0';
+    EXPECT_EQ(scs_draw_voters(bad, 2, &cfg, mgr, "s", out, 4, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("n_voters must be from 1"),
+              std::string::npos)
+        << err;
+  }
+  // 2^30 voters times 2 wrapped negative before F12, so a buffer of 2 passed.
+  SCS_VoterSamplerConfig cfg{SCS_VOTER_SAMPLER_UNIFORM, -1.0, 1.0};
+  double out[2];
+  err[0] = '\0';
+  EXPECT_EQ(scs_draw_voters(1073741824, 2, &cfg, mgr, "s", out, 2, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("n_voters must be from 1 to 1073741823"),
+            std::string::npos)
+      << err;
+  err[0] = '\0';
+  EXPECT_EQ(scs_draw_voters(1073741823, 2, &cfg, mgr, "s", out, 2, err, 256),
+            SCS_ERROR_BUFFER_TOO_SMALL);
+
+  // Stream names: 0 clears the list, a negative count is refused.
+  err[0] = '\0';
+  EXPECT_EQ(scs_register_streams(mgr, nullptr, -1, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_NE(std::string(err).find("n_names must be from 0"), std::string::npos)
+      << err;
+  EXPECT_EQ(scs_register_streams(mgr, names, -1, err, 256),
+            SCS_ERROR_INVALID_ARGUMENT);
+  EXPECT_EQ(scs_register_streams(mgr, nullptr, 0, err, 256), SCS_OK) << err;
+  scs_stream_manager_destroy(mgr);
+}
+
+TEST(CApi_Counts, ScoringRulesRefuseBadWeightCounts) {
+  const double util[6] = {3.0, 2.0, 1.0, 1.0, 2.0, 3.0};
+  char err[256] = {};
+  SCS_Profile* p = scs_profile_from_utility_matrix(util, 2, 3, err, 256);
+  ASSERT_NE(p, nullptr) << err;
+  const double w[3] = {2.0, 1.0, 0.0};
+  for (int bad : {-1, 0, INT_MIN}) {
+    SCOPED_TRACE(bad);
+    double scores[3];
+    int winners[3];
+    int n = 0, one = -1;
+    err[0] = '\0';
+    EXPECT_EQ(scs_scoring_rule_scores(p, w, bad, scores, 3, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("n_weights must be from 1"),
+              std::string::npos)
+        << err;
+    err[0] = '\0';
+    EXPECT_EQ(scs_scoring_rule_all_winners(p, w, bad, winners, 3, &n, err, 256),
+              SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("n_weights must be from 1"),
+              std::string::npos)
+        << err;
+    err[0] = '\0';
+    EXPECT_EQ(
+        scs_scoring_rule_one_winner(p, w, bad, SCS_TIEBREAK_SMALLEST_INDEX,
+                                    nullptr, nullptr, &one, err, 256),
+        SCS_ERROR_INVALID_ARGUMENT);
+    EXPECT_NE(std::string(err).find("n_weights must be from 1"),
+              std::string::npos)
+        << err;
+  }
+  scs_profile_destroy(p);
+}
+
+TEST(CApi_Counts, CompetitionRefusesBadCountsAndProducts) {
+  SCS_DistanceConfig dc = f12_dist();
+  SCS_CompetitionEngineConfig cfg{};
+  const int kinds[2] = {SCS_COMPETITION_STRATEGY_STICKER,
+                        SCS_COMPETITION_STRATEGY_STICKER};
+  char err[256] = {};
+  SCS_StreamManager* mgr = scs_stream_manager_create(7, err, 256);
+  ASSERT_NE(mgr, nullptr) << err;
+  struct Bad {
+    int n_competitors, n_voters, n_dims, num_runs;
+    const char* needle;
+  };
+  const Bad bad[] = {
+    {0, 3, 2, 2, "n_competitors must be from 1"},
+    {-1, 3, 2, 2, "n_competitors must be from 1"},
+    {-1073741825, 3, 2, 2, "n_competitors must be from 1"},
+    {2, 0, 2, 2, "n_voters must be from 1"},
+    {2, -1073741825, 2, 2, "n_voters must be from 1"},
+    {2, 3, 0, 2, "n_dims must be from 1"},
+    {2, 3, -1, 2, "n_dims must be from 1"},
+    {65536, 3, 65536, 2, "n_competitors * n_dims must be at most"},
+    {2, 65536, 65536, 2, "n_voters * n_dims must be at most"},
+    {1073741824, 3, 2, 2, "n_competitors * n_dims must be at most"},
+    {2, 1073741824, 2, 2, "n_voters * n_dims must be at most"},
+  };
+  for (const Bad& b : bad) {
+    SCOPED_TRACE(b.needle);
+    err[0] = '\0';
+    EXPECT_EQ(
+        scs_competition_run(f12_xy, nullptr, kinds, b.n_competitors, f12_xy,
+                            b.n_voters, b.n_dims, &dc, &cfg, mgr, err, 256),
+        nullptr);
+    EXPECT_NE(std::string(err).find(b.needle), std::string::npos) << err;
+    err[0] = '\0';
+    EXPECT_EQ(scs_competition_run_experiment(
+                  f12_xy, nullptr, kinds, b.n_competitors, f12_xy, b.n_voters,
+                  b.n_dims, &dc, &cfg, 7, b.num_runs, 0, err, 256),
+              nullptr);
+    EXPECT_NE(std::string(err).find(b.needle), std::string::npos) << err;
+  }
+  for (int runs : {0, -1, INT_MIN}) {
+    err[0] = '\0';
+    EXPECT_EQ(
+        scs_competition_run_experiment(f12_xy, nullptr, kinds, 2, f12_xy, 3, 2,
+                                       &dc, &cfg, 7, runs, 0, err, 256),
+        nullptr);
+    EXPECT_NE(std::string(err).find("num_runs must be from 1"),
+              std::string::npos)
+        << err;
+  }
+  // 2 competitors * 2 dimensions fit, but times 2^30 runs does not.
+  err[0] = '\0';
+  EXPECT_EQ(
+      scs_competition_run_experiment(f12_xy, nullptr, kinds, 2, f12_xy, 3, 2,
+                                     &dc, &cfg, 7, 1073741824, 0, err, 256),
+      nullptr);
+  EXPECT_NE(std::string(err).find("num_runs * n_competitors * n_dims"),
+            std::string::npos)
+      << err;
+  scs_stream_manager_destroy(mgr);
 }
