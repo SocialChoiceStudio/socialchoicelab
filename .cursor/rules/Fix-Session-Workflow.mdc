@@ -77,4 +77,15 @@ The message that closes a package has two parts only, in this order:
 1. **Needs your decision.** Each item is a question the owner can answer. If there are none, say "Nothing".
 2. **Stored, no action needed.** Each item names the file where it is written down.
 
+Noting a technical point that came up during the work, or a point where the work had to differ from the proposal, is wanted. Each such note must let the owner judge it without asking a follow-up question. A note has four parts, in this order:
+
+1. **What changed,** in one sentence.
+2. **Why it follows,** in plain words: the mechanism that connects the change to its effect.
+3. **The consequence for a user:** what a user who does X now gets, compared with before.
+4. **Whether it matters, and the reason.** Say "this does not matter because ..." or "this matters because ...". Decide this before writing the note, and do not change the verdict later unless a fact changes.
+
+Example: "An Aggregator makes no step-size draw. The random stream for a seed hands out numbers in order, so compared with a run with the same seed before this change, Hunters and Predators get different random step lengths. The proposal did not spell this out. This does not matter: no results from any run have been published or shared, and the code still hands out random step sizes as intended."
+
+If the consequence sentence cannot be written ("a user who does X gets Y"), the point goes in the pull request description only.
+
 Nothing goes in the closing message without one of those two labels. A list of things skipped, changed or left unchecked, with no label and no storage place, is not allowed.
