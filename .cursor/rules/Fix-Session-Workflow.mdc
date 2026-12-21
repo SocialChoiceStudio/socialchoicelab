@@ -24,6 +24,15 @@ These steps apply to every code change, including every fix package from the Oct
 - Stop and ask in the middle only when something outside the proposal comes up: a design choice, a failing check that is not plainly a slip in the new code, or a reviewer comment that needs a decision.
 - This section is the standing approval that `Approval-Before-Implementing.mdc` requires for the upload and merge steps. It does not cover anything the proposal did not describe.
 
+## Differences from the proposal
+
+The finished work must match the approved proposal. A difference is never decided alone and reported afterwards.
+
+- **Stop and ask before the upload** when the work would differ from the proposal in a way that (a) changes any result a user can get, (b) leaves out something the proposal promised (a fix, a test, a document), or (c) adds something the proposal did not describe. Say what the proposal said, what the work would do instead, and why. Wait for the answer.
+- A difference that is none of those (a renamed helper, a test moved to another file) needs no stop, but is still written down.
+- **Every pull request description has a section headed "Differences from the proposal".** It lists each difference and, for the ones that needed the owner, the owner's answer. If there are none, the section says "None".
+- Before reporting a failing test or another problem met along the way, look it up in `findings_ledger.md` and `docs/status/follow_up_queue.md`. If it is already there, report it with its finding number. If it is new, add it to `follow_up_queue.md` in the same pull request.
+
 ## Grouping packages
 
 - Go in F order.
@@ -62,3 +71,10 @@ The record is part of the pull request, not a step after the merge.
 ## Talking to the owner
 
 The owner works alone and does not want git terms. Say "save", "upload to GitHub", "separate copy". Keep proposals short for small packages: the problem, the fix, the tests, what users will see.
+
+The message that closes a package has two parts only, in this order:
+
+1. **Needs your decision.** Each item is a question the owner can answer. If there are none, say "Nothing".
+2. **Stored, no action needed.** Each item names the file where it is written down.
+
+Nothing goes in the closing message without one of those two labels. A list of things skipped, changed or left unchecked, with no label and no storage place, is not allowed.
