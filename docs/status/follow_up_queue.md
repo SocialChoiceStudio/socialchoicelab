@@ -14,6 +14,7 @@
 ## Next sitting
 
 - [ ] Build-verify `app/Dockerfile`.
+- [ ] Demo `r/competition_2D_demo_3Cand.R` line 20 calls `make_voter_sampler("uniform", lo = -.75, .75)`. The unnamed `.75` goes to `mean`, so `hi` stays 1 and the voters are drawn from -0.75 to 1 instead of -0.75 to 0.75. Write `hi = .75`. Seen during F17; it only changes that demo's picture.
 - [ ] Decide: hosting provider for the web app.
 - [ ] Decide: when and how to run the user pilot.
 - [ ] Decide: how to handle the 31 scenarios with no status quo point (let users click one, or add real ones from the literature). See `docs/architecture/hosted_mvp_design.md` § "Expanding scenario coverage".

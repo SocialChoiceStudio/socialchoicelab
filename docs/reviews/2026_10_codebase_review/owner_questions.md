@@ -1409,6 +1409,18 @@ Options: (a) accept an n x 2 matrix in both languages and read it by rows; (b) r
 matrix in both languages with an error that says to pass a flat vector.
 
 **Answer:**
+**Decision (owner, 2026-12-22): option (a).** An n by 2 matrix is accepted in both
+languages and read by rows; the flat vector `x0, y0, x1, y1, ...` stays accepted and means
+the same points. The owner's words: "accept n by 2 matrices everywhere".
+
+- **Why:** one row per point is the natural shape in both languages, and the project's own
+  results (`convex_hull_2d`, `final_positions`, `round_positions`) already have it, so a
+  result can be passed on without reshaping. Reading by rows costs R one copy, which is
+  negligible next to the work each function does.
+- **Carried out:** package F17 (3d7b3dc, 87aa844) for every computing function that takes
+  points, including the competition functions. The plot functions are still to do in F35.
+- **Limit:** a 2 by 2 matrix given the wrong way round cannot be told apart from a correct
+  one. Every other wrong shape is an error.
 
 ### Q39. Do layer functions change the figure they are given?
 In R, `layer_ic(fig, ...)` returns a new figure and leaves `fig` as it was. In Python the
@@ -1771,3 +1783,7 @@ matrix of utilities; (b) it applies to the plot functions only, and every other 
 rejects a matrix with an error that says to pass a flat vector.
 
 **Answer:**
+**Decision (owner, 2026-12-22): option (a).** The Q38 answer applies to every R and Python
+function that takes points or a matrix of utilities. Carried out in package F17 (3d7b3dc)
+for the computing functions; `profile_from_utility_matrix` already read a matrix by rows in
+R since F03, and Python now checks its shape. The plot functions remain for F35.
