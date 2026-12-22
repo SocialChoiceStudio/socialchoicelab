@@ -53,7 +53,11 @@ def test_valid_seeds_give_the_same_first_draw_as_in_r():
 
 def test_uniform_choice_large_n_and_bad_n():
     sm = StreamManager(1)
-    assert sm.uniform_choice("c", 3e9) == 2940058780
+    # No exact value is expected: until the whole-number draw is a
+    # project-owned algorithm (owner's answer Q4), its values differ between
+    # Linux and macOS.
+    x = sm.uniform_choice("c", 3e9)
+    assert isinstance(x, int) and 0 <= x < 3e9
     draws = [sm.uniform_choice("c", 3e9) for _ in range(500)]
     assert all(isinstance(d, int) and 0 <= d < 3e9 for d in draws)
     for n in [2.7, 0, -1, None, NAN, 2**53, "3", True, [2, 3]]:

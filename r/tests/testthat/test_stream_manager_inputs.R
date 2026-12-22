@@ -34,7 +34,9 @@ test_that("uniform_choice returns a whole-number double and never wraps", {
   sm <- StreamManager$new(1)
   x <- sm$uniform_choice("c", 3e9)
   expect_type(x, "double")
-  expect_equal(x, 2940058780)
+  # No exact value is expected: until the whole-number draw is a project-owned
+  # algorithm (owner's answer Q4), its values differ between Linux and macOS.
+  expect_true(x >= 0 && x < 3e9 && x == floor(x))
   draws <- vapply(1:500, function(i) sm$uniform_choice("c", 3e9), numeric(1))
   expect_true(all(draws >= 0 & draws < 3e9 & draws == floor(draws)))
   for (n in list(2.7, 0, -1, NA, NaN, 2^53, "3", TRUE, c(2, 3))) {

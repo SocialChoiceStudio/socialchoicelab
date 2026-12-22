@@ -48,7 +48,7 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 
 **Left by F14, on purpose:** reading the round-by-round record of each run of an experiment is a future feature (`docs/status/ROADMAP.md`). The core checks the step values that the selected step rule uses; a value the rule does not use (for example `jitter` under the random-uniform rule) is not read and not checked. The test with finite but extreme coordinates that S04f-013 asked for waits for S03a-007 (F64).
 
-**GitHub checks:** the checks of the F10, F11 and F12 uploads passed on Linux and macOS. The check of the F13 and F14 upload passed on Linux and macOS. The check of the F15 upload has not been read.
+**GitHub checks:** the checks of the F10, F11 and F12 uploads passed on Linux and macOS. The check of the F13 and F14 upload passed on Linux and macOS. The check of the F15 upload (79faa2b) failed on Linux in the R and Python jobs: two F15 tests expected `uniform_choice("c", 3e9)` with seed 1 to return 2940058780, which is the macOS value. The whole-number draw uses `std::uniform_int_distribution`, whose values differ between Linux and macOS until Q4's project-owned algorithm replaces it, so a test must not expect an exact value from `uniform_int` or `uniform_choice` (exact `uniform_real` values did pass on both). The two tests were repaired on 2026-12-22; the check of that repair upload has not been read.
 
 **Left by F10, on purpose:** `scs_heart_2d` still finds indices by looking points up by coordinates, so it repeats an index for two alternatives at the same point; the Heart is removed in F40. The meaning of `is_majority_consistent` waits for Q28 (F30); the F10 tests on a cycle profile record today's meaning and are rewritten there if the meaning changes.
 
