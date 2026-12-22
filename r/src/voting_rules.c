@@ -18,7 +18,7 @@
 static const char *resolve_stream_name(SEXP sname, SCS_StreamManager *mgr) {
     if (!mgr) return NULL;
     if (XLENGTH(sname) < 1) return NULL;
-    return CHAR(STRING_ELT(sname, 0));
+    return scs_r_stream_name(sname);
 }
 
 /* Common preamble shared by profile-based wrappers. */

@@ -20,7 +20,8 @@ competition_run_experiment(
 
 \item{dist_config, engine_config}{See \code{\link{competition_run}}.}
 
-\item{master_seed}{Numeric scalar used to derive per-run seeds.}
+\item{master_seed}{Seed used to derive per-run seeds: a single whole
+number from 0 to 2^53 - 1.}
 
 \item{num_runs}{Integer number of replications.}
 }

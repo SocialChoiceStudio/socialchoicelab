@@ -31,7 +31,7 @@ rank_by_scores <- function(scores,
   .check_tie_break_args(tie_break, stream_manager, stream_name)
   tb  <- .resolve_tie_break(tie_break)
   mgr <- if (is.null(stream_manager)) NULL else .sm_ptr(stream_manager)
-  sn  <- if (is.null(stream_name)) character(0L) else as.character(stream_name)
+  sn  <- if (is.null(stream_name)) character(0L) else .check_stream_name(stream_name)
   .Call("r_scs_rank_by_scores", as.double(scores), tb, mgr, sn,
       PACKAGE = "socialchoicelab")
 }
@@ -67,7 +67,7 @@ pairwise_ranking_from_matrix <- function(matrix,
   .check_tie_break_args(tie_break, stream_manager, stream_name)
   tb  <- .resolve_tie_break(tie_break)
   mgr <- if (is.null(stream_manager)) NULL else .sm_ptr(stream_manager)
-  sn  <- if (is.null(stream_name)) character(0L) else as.character(stream_name)
+  sn  <- if (is.null(stream_name)) character(0L) else .check_stream_name(stream_name)
   fn <- "pairwise_ranking_from_matrix"
   if (!is.matrix(matrix) || !is.numeric(matrix) ||
       nrow(matrix) != ncol(matrix) || nrow(matrix) < 1L) {
@@ -236,7 +236,7 @@ is_majority_consistent <- function(profile, alt) {
 #'
 #' Equivalent to \code{StreamManager$new(master_seed, stream_names)}.
 #'
-#' @param master_seed Integer or double. Master seed.
+#' @param master_seed Master seed: a single whole number from 0 to 2^53 - 1.
 #' @param stream_names Optional character vector of stream names to register
 #'   immediately.
 #' @return A \code{\link{StreamManager}} object.

@@ -7,7 +7,7 @@
 stream_manager(master_seed, stream_names = NULL)
 }
 \arguments{
-\item{master_seed}{Integer or double. Master seed.}
+\item{master_seed}{Master seed: a single whole number from 0 to 2^53 - 1.}
 
 \item{stream_names}{Optional character vector of stream names to register
 immediately.}

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from socialchoicelab._checks import check_stream_name
 from socialchoicelab._error import SCSError, _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._types import DistanceConfig, _to_cffi_dist, _c_double_array
@@ -258,7 +259,7 @@ def profile_impartial_culture(
     err = new_err_buf()
     ptr = _lib.scs_profile_impartial_culture(
         int(n_voters), int(n_alts),
-        stream_manager._handle(), stream_name.encode(),
+        stream_manager._handle(), check_stream_name(stream_name),
         err, _ERR_BUF_SIZE,
     )
     if ptr == _ffi.NULL:
@@ -308,7 +309,7 @@ def profile_uniform_spatial(
     err = new_err_buf()
     ptr = _lib.scs_profile_uniform_spatial(
         int(n_voters), int(n_alts), 2, float(lo), float(hi),
-        cfg, stream_manager._handle(), stream_name.encode(),
+        cfg, stream_manager._handle(), check_stream_name(stream_name),
         err, _ERR_BUF_SIZE,
     )
     if ptr == _ffi.NULL:
@@ -358,7 +359,7 @@ def profile_gaussian_spatial(
     err = new_err_buf()
     ptr = _lib.scs_profile_gaussian_spatial(
         int(n_voters), int(n_alts), 2, float(mean), float(stddev),
-        cfg, stream_manager._handle(), stream_name.encode(),
+        cfg, stream_manager._handle(), check_stream_name(stream_name),
         err, _ERR_BUF_SIZE,
     )
     if ptr == _ffi.NULL:
@@ -480,7 +481,7 @@ def draw_voters(
     _check(
         _lib.scs_draw_voters(
             int(n), int(n_dims), cfg,
-            stream_manager._handle(), stream_name.encode(),
+            stream_manager._handle(), check_stream_name(stream_name),
             out, out_len, err, _ERR_BUF_SIZE,
         ),
         err,

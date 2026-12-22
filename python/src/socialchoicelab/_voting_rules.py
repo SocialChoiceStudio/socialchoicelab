@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from socialchoicelab._checks import check_stream_name
 from socialchoicelab._error import _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._types import DistanceConfig, _c_double_array, _to_cffi_dist
@@ -52,12 +53,13 @@ def _resolve_tb(tie_break: str, stream_manager, stream_name):
         raise ValueError(
             f"tie_break must be 'smallest_index' or 'random', got {tie_break!r}."
         )
+    sn = None if stream_name is None else check_stream_name(stream_name)
     if tb == 0:  # random
         if stream_manager is None:
             raise ValueError("tie_break='random' requires a StreamManager instance.")
         if stream_name is None:
             raise ValueError("tie_break='random' requires a stream_name.")
-        return tb, stream_manager._handle(), stream_name.encode()
+        return tb, stream_manager._handle(), sn
     return tb, _ffi.NULL, _ffi.NULL
 
 

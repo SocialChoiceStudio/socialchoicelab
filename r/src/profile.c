@@ -43,7 +43,7 @@ SEXP r_scs_draw_voters(SEXP n_voters_s, SEXP n_dims_s, SEXP sampler_cfg,
 
     scs_check(
         scs_draw_voters(n_voters, n_dims, &cfg, mgr,
-                        CHAR(STRING_ELT(stream_name_s, 0)),
+                        scs_r_stream_name(stream_name_s),
                         REAL(result), out_len, err, SCS_ERR_BUF_SIZE),
         err);
 
@@ -117,7 +117,7 @@ SEXP r_scs_profile_impartial_culture(SEXP n_voters_s, SEXP n_alts_s,
     char err[SCS_ERR_BUF_SIZE] = {0};
     SCS_Profile *p = scs_profile_impartial_culture(
         asInteger(n_voters_s), asInteger(n_alts_s), mgr,
-        CHAR(STRING_ELT(stream_name, 0)), err, SCS_ERR_BUF_SIZE);
+        scs_r_stream_name(stream_name), err, SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
 }
 
@@ -132,7 +132,7 @@ SEXP r_scs_profile_uniform_spatial(SEXP n_voters_s, SEXP n_alts_s, SEXP lo_s,
     /* Only 2D is supported in the current binding scope. */
     SCS_Profile *p = scs_profile_uniform_spatial(
         asInteger(n_voters_s), asInteger(n_alts_s), 2, asReal(lo_s),
-        asReal(hi_s), &dc, mgr, CHAR(STRING_ELT(stream_name, 0)), err,
+        asReal(hi_s), &dc, mgr, scs_r_stream_name(stream_name), err,
         SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
 }
@@ -148,7 +148,7 @@ SEXP r_scs_profile_gaussian_spatial(SEXP n_voters_s, SEXP n_alts_s,
     char err[SCS_ERR_BUF_SIZE] = {0};
     SCS_Profile *p = scs_profile_gaussian_spatial(
         asInteger(n_voters_s), asInteger(n_alts_s), 2, asReal(mean_s),
-        asReal(stddev_s), &dc, mgr, CHAR(STRING_ELT(stream_name, 0)), err,
+        asReal(stddev_s), &dc, mgr, scs_r_stream_name(stream_name), err,
         SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
 }

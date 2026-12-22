@@ -561,8 +561,9 @@ SEXP r_scs_competition_run_experiment(SEXP competitor_positions,
     SCS_CompetitionExperiment *experiment = scs_competition_run_experiment(
         REAL(competitor_positions), heading_ptr, INTEGER(strategy_kinds),
         n_competitors, REAL(voter_ideals), n_voters, n_dims, &dc, &cfg,
-        (uint64_t)asReal(master_seed_s), asInteger(num_runs_s), err,
-        SCS_ERR_BUF_SIZE);
+        (uint64_t)scs_r_whole(master_seed_s, "competition_run_experiment",
+                              "master_seed", 0.0, SCS_R_MAX_WHOLE),
+        asInteger(num_runs_s), err, SCS_ERR_BUF_SIZE);
     return wrap_competition_experiment(experiment, err);
 }
 

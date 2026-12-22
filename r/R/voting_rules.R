@@ -16,7 +16,7 @@
   list(
     tb   = .resolve_tie_break(tie_break),
     mgr  = if (is.null(stream_manager)) NULL else .sm_ptr(stream_manager),
-    sn   = if (is.null(stream_name)) character(0L) else as.character(stream_name)
+    sn   = if (is.null(stream_name)) character(0L) else .check_stream_name(stream_name)
   )
 }
 

@@ -597,3 +597,67 @@ make_competition_engine_config <- function(
     paste0("unknown(", code, ")")
   )
 }
+
+# ---------------------------------------------------------------------------
+# Seeds, whole numbers and stream names (review package F15)
+#
+# R stores numbers as doubles, which hold every whole number exactly only up
+# to 2^53. A seed, a skip count and the bounds of a whole-number draw are
+# therefore limited to that range, in R and in Python alike, so that a value
+# recorded in one language means the same in the other. The sentences below
+# are the same as in python/src/socialchoicelab/_checks.py.
+# ---------------------------------------------------------------------------
+
+.SCS_MAX_WHOLE <- 9007199254740991  # 2^53 - 1
+
+# Short text form of a value for an error message.
+.show_value <- function(x) {
+  s <- paste(deparse(x), collapse = "")
+  if (nchar(s) > 60L) s <- paste0(substr(s, 1L, 57L), "...")
+  s
+}
+
+.is_whole_in <- function(x, lo, hi) {
+  is.numeric(x) && length(x) == 1L && is.finite(x) && x == floor(x) &&
+    x >= lo && x <= hi
+}
+
+# A seed: one whole number from 0 to 2^53 - 1. Returns it as a double.
+.check_seed <- function(x, fn, arg) {
+  if (!.is_whole_in(x, 0, .SCS_MAX_WHOLE)) {
+    stop(fn, ": ", arg, " is ", .show_value(x), ", but a seed must be a ",
+         "single whole number from 0 to 9007199254740991 (2^53 - 1). ",
+         "Pass a seed in that range, for example 42.", call. = FALSE)
+  }
+  as.double(x)
+}
+
+# One whole number from lo to hi. Returns it as a double.
+.check_whole <- function(x, fn, arg, lo, hi) {
+  if (!.is_whole_in(x, lo, hi)) {
+    stop(fn, ": ", arg, " is ", .show_value(x), ", but it must be a single ",
+         "whole number from ", format(lo, scientific = FALSE), " to ",
+         format(hi, scientific = FALSE), ".", call. = FALSE)
+  }
+  as.double(x)
+}
+
+# A stream name: one non-empty string. Returns it encoded as UTF-8, so the
+# same name selects the same stream whatever encoding R stored it in.
+.check_stream_name <- function(x) {
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) {
+    stop("stream_name is ", .show_value(x), ", but a stream name must be a ",
+         "single non-empty string, for example \"voters\".", call. = FALSE)
+  }
+  enc2utf8(x)
+}
+
+# The names passed to register(): one or more non-empty strings.
+.check_stream_names <- function(x) {
+  if (!is.character(x) || length(x) < 1L || anyNA(x) || !all(nzchar(x))) {
+    stop("stream_names is ", .show_value(x), ", but it must be one or more ",
+         "non-empty strings, for example c(\"voters\", \"ties\").",
+         call. = FALSE)
+  }
+  enc2utf8(x)
+}

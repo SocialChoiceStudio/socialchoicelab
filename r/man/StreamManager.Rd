@@ -11,7 +11,13 @@ StreamManager: reproducible pseudo-random number streams
 \details{
 Wraps the \code{SCS_StreamManager} C handle. All PRNG calls go through
 named streams derived from a single master seed, enabling full
-reproducibility. Register stream names before drawing from them.
+reproducibility. Registering the stream names first protects against a
+mistyped name; see \code{register}.
+
+A seed is a single whole number from 0 to 2^53 - 1 (9007199254740991),
+the same range as in the Python package. A stream name is a single
+non-empty string; it is passed to the library as UTF-8. Anything else
+stops with an error that states the value that was passed.
 }
 \examples{
 \dontrun{
@@ -48,11 +54,11 @@ Create a new StreamManager.
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{master_seed}}{Integer or double. Master seed (values up to 2^53
-are represented exactly).}
+\item{\code{master_seed}}{Master seed: a single whole number from 0 to
+2^53 - 1.}
 
 \item{\code{stream_names}}{Optional character vector. Stream names to register
-immediately after creation.}
+immediately after creation. \code{NULL} (the default) registers none.}
 }
 \if{html}{\out{</div>}}
 }
@@ -66,7 +72,8 @@ registered, every function that takes a stream name (the draw
 methods, profile generators, voter sampling and
 \code{tie_break = "random"}) accepts only registered names, and any
 other name stops with an error that names it. If no names are
-registered, any name is accepted.
+registered, any name is accepted. Each call replaces the names
+registered before.
 \subsection{Usage}{
 \if{html}{\out{<div class="r">}}\preformatted{StreamManager$register(stream_names)}\if{html}{\out{</div>}}
 }
@@ -74,7 +81,9 @@ registered, any name is accepted.
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{stream_names}}{Character vector of stream names.}
+\item{\code{stream_names}}{Character vector of one or more non-empty stream
+names. An empty vector is an error, so the registered names cannot
+be removed by accident.}
 }
 \if{html}{\out{</div>}}
 }
@@ -94,7 +103,8 @@ Reset all streams with a new master seed.
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{master_seed}}{New master seed.}
+\item{\code{master_seed}}{New master seed: a single whole number from 0 to
+2^53 - 1.}
 }
 \if{html}{\out{</div>}}
 }
@@ -116,7 +126,8 @@ Reset a single named stream to a new seed.
 \describe{
 \item{\code{stream_name}}{Character. The stream to reset.}
 
-\item{\code{seed}}{New seed for this stream.}
+\item{\code{seed}}{New seed for this stream: a single whole number from 0 to
+2^53 - 1.}
 }
 \if{html}{\out{</div>}}
 }
@@ -138,7 +149,8 @@ Skip (discard) \code{n} values in a named stream.
 \describe{
 \item{\code{stream_name}}{Character.}
 
-\item{\code{n}}{Number of values to skip.}
+\item{\code{n}}{Number of values to skip: a single whole number from 0 to
+2^53 - 1.}
 }
 \if{html}{\out{</div>}}
 }
@@ -226,7 +238,8 @@ Draw a uniform integer in \code{[min, max]}.
 \describe{
 \item{\code{stream_name}}{Character.}
 
-\item{\code{min, max}}{Integer range (inclusive).}
+\item{\code{min, max}}{Range (inclusive): single whole numbers from
+-(2^53 - 1) to 2^53 - 1, with \code{min <= max}.}
 }
 \if{html}{\out{</div>}}
 }
@@ -248,12 +261,14 @@ Draw a uniform choice index in \code{[0, n)} (0-based).
 \describe{
 \item{\code{stream_name}}{Character.}
 
-\item{\code{n}}{Number of choices.}
+\item{\code{n}}{Number of choices: a single whole number from 1 to 2^53 - 1.}
 }
 \if{html}{\out{</div>}}
 }
 \subsection{Returns}{
-Integer scalar (0-based index).
+Scalar double holding a whole number (0-based index). It is a
+double, as for \code{uniform_int}, because \code{n} may exceed R's
+32-bit integer.
 }
 }
 \if{html}{\out{<hr>}}

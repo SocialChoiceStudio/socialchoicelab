@@ -188,7 +188,7 @@ profile_impartial_culture <- function(n_voters, n_alts,
   Profile$new(.Call("r_scs_profile_impartial_culture",
                     as.integer(n_voters), as.integer(n_alts),
                     .sm_ptr(stream_manager),
-                    as.character(stream_name),
+                    .check_stream_name(stream_name),
       PACKAGE = "socialchoicelab"))
 }
 
@@ -224,7 +224,7 @@ profile_uniform_spatial <- function(n_voters, n_alts,
                     as.double(lo), as.double(hi),
                     dist_config,
                     .sm_ptr(stream_manager),
-                    as.character(stream_name),
+                    .check_stream_name(stream_name),
       PACKAGE = "socialchoicelab"))
 }
 
@@ -259,6 +259,6 @@ profile_gaussian_spatial <- function(n_voters, n_alts,
                     as.double(mean), as.double(stddev),
                     dist_config,
                     .sm_ptr(stream_manager),
-                    as.character(stream_name),
+                    .check_stream_name(stream_name),
       PACKAGE = "socialchoicelab"))
 }

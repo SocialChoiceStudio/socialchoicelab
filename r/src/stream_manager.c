@@ -27,8 +27,9 @@ static void stream_manager_finalizer(SEXP ptr) {
 
 SEXP r_scs_stream_manager_create(SEXP seed_sexp) {
     char err[SCS_ERR_BUF_SIZE] = {0};
-    /* R has no native uint64; represent seeds as double (exact up to 2^53). */
-    uint64_t seed = (uint64_t)asReal(seed_sexp);
+    /* R has no native uint64; a seed is a whole-number double up to 2^53 - 1. */
+    uint64_t seed = (uint64_t)scs_r_whole(seed_sexp, "StreamManager",
+                                          "master_seed", 0.0, SCS_R_MAX_WHOLE);
     SCS_StreamManager *mgr =
         scs_stream_manager_create(seed, err, SCS_ERR_BUF_SIZE);
     if (!mgr)
@@ -48,9 +49,27 @@ SEXP r_scs_register_streams(SEXP ptr, SEXP names_sexp) {
     SCS_StreamManager *mgr = (SCS_StreamManager *)get_extptr(ptr);
     if (!mgr)
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
+    if (TYPEOF(names_sexp) != STRSXP || XLENGTH(names_sexp) < 1 ||
+        XLENGTH(names_sexp) > INT_MAX) {
+        Rf_error(
+            "register: stream_names must be one or more non-empty strings, "
+            "but got an object of type '%s' and length %.0f. Pass for "
+            "example c(\"voters\", \"ties\").",
+            Rf_type2char(TYPEOF(names_sexp)), (double)XLENGTH(names_sexp));
+    }
     int n = (int)XLENGTH(names_sexp);
     const char **names = (const char **)R_alloc(n, sizeof(char *));
-    for (int i = 0; i < n; i++) names[i] = CHAR(STRING_ELT(names_sexp, i));
+    for (int i = 0; i < n; i++) {
+        SEXP e = STRING_ELT(names_sexp, i);
+        if (e == NA_STRING || CHAR(e)[0] == '\0') {
+            Rf_error(
+                "register: stream_names[%d] is NA or empty, but every stream "
+                "name must be a non-empty string. Remove or replace that "
+                "element.",
+                i + 1);
+        }
+        names[i] = translateCharUTF8(e);
+    }
     char err[SCS_ERR_BUF_SIZE] = {0};
     scs_check(scs_register_streams(mgr, names, n, err, SCS_ERR_BUF_SIZE), err);
     return R_NilValue;
@@ -62,7 +81,11 @@ SEXP r_scs_reset_all(SEXP ptr, SEXP seed_sexp) {
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     scs_check(
-        scs_reset_all(mgr, (uint64_t)asReal(seed_sexp), err, SCS_ERR_BUF_SIZE),
+        scs_reset_all(mgr,
+                      (uint64_t)scs_r_whole(seed_sexp, "reset_all",
+                                            "master_seed", 0.0,
+                                            SCS_R_MAX_WHOLE),
+                      err, SCS_ERR_BUF_SIZE),
         err);
     return R_NilValue;
 }
@@ -72,9 +95,11 @@ SEXP r_scs_reset_stream(SEXP ptr, SEXP name_sexp, SEXP seed_sexp) {
     if (!mgr)
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
-    scs_check(scs_reset_stream(mgr, CHAR(STRING_ELT(name_sexp, 0)),
-                               (uint64_t)asReal(seed_sexp), err,
-                               SCS_ERR_BUF_SIZE),
+    scs_check(scs_reset_stream(mgr, scs_r_stream_name(name_sexp),
+                               (uint64_t)scs_r_whole(seed_sexp, "reset_stream",
+                                                     "seed", 0.0,
+                                                     SCS_R_MAX_WHOLE),
+                               err, SCS_ERR_BUF_SIZE),
               err);
     return R_NilValue;
 }
@@ -84,8 +109,10 @@ SEXP r_scs_skip(SEXP ptr, SEXP name_sexp, SEXP n_sexp) {
     if (!mgr)
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
-    scs_check(scs_skip(mgr, CHAR(STRING_ELT(name_sexp, 0)),
-                       (uint64_t)asReal(n_sexp), err, SCS_ERR_BUF_SIZE),
+    scs_check(scs_skip(mgr, scs_r_stream_name(name_sexp),
+                       (uint64_t)scs_r_whole(n_sexp, "skip", "n", 0.0,
+                                             SCS_R_MAX_WHOLE),
+                       err, SCS_ERR_BUF_SIZE),
               err);
     return R_NilValue;
 }
@@ -100,7 +127,7 @@ SEXP r_scs_uniform_real(SEXP ptr, SEXP name, SEXP min_s, SEXP max_s) {
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     double out;
-    scs_check(scs_uniform_real(mgr, CHAR(STRING_ELT(name, 0)), asReal(min_s),
+    scs_check(scs_uniform_real(mgr, scs_r_stream_name(name), asReal(min_s),
                                asReal(max_s), &out, err, SCS_ERR_BUF_SIZE),
               err);
     return ScalarReal(out);
@@ -112,7 +139,7 @@ SEXP r_scs_normal(SEXP ptr, SEXP name, SEXP mean_s, SEXP sd_s) {
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     double out;
-    scs_check(scs_normal(mgr, CHAR(STRING_ELT(name, 0)), asReal(mean_s),
+    scs_check(scs_normal(mgr, scs_r_stream_name(name), asReal(mean_s),
                          asReal(sd_s), &out, err, SCS_ERR_BUF_SIZE),
               err);
     return ScalarReal(out);
@@ -124,7 +151,7 @@ SEXP r_scs_bernoulli(SEXP ptr, SEXP name, SEXP prob_s) {
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
-    scs_check(scs_bernoulli(mgr, CHAR(STRING_ELT(name, 0)), asReal(prob_s),
+    scs_check(scs_bernoulli(mgr, scs_r_stream_name(name), asReal(prob_s),
                             &out, err, SCS_ERR_BUF_SIZE),
               err);
     return ScalarLogical(out);
@@ -136,8 +163,13 @@ SEXP r_scs_uniform_int(SEXP ptr, SEXP name, SEXP min_s, SEXP max_s) {
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     int64_t out;
-    scs_check(scs_uniform_int(mgr, CHAR(STRING_ELT(name, 0)),
-                              (int64_t)asReal(min_s), (int64_t)asReal(max_s),
+    scs_check(scs_uniform_int(mgr, scs_r_stream_name(name),
+                              (int64_t)scs_r_whole(min_s, "uniform_int", "min",
+                                                   -SCS_R_MAX_WHOLE,
+                                                   SCS_R_MAX_WHOLE),
+                              (int64_t)scs_r_whole(max_s, "uniform_int", "max",
+                                                   -SCS_R_MAX_WHOLE,
+                                                   SCS_R_MAX_WHOLE),
                               &out, err, SCS_ERR_BUF_SIZE),
               err);
     /* Return as double to avoid int64 truncation (R integers are 32-bit). */
@@ -150,10 +182,13 @@ SEXP r_scs_uniform_choice(SEXP ptr, SEXP name, SEXP n_s) {
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     int64_t out;
-    scs_check(scs_uniform_choice(mgr, CHAR(STRING_ELT(name, 0)),
-                                 (int64_t)asReal(n_s), &out, err,
-                                 SCS_ERR_BUF_SIZE),
+    scs_check(scs_uniform_choice(mgr, scs_r_stream_name(name),
+                                 (int64_t)scs_r_whole(n_s, "uniform_choice",
+                                                      "n", 1.0,
+                                                      SCS_R_MAX_WHOLE),
+                                 &out, err, SCS_ERR_BUF_SIZE),
               err);
-    /* Return 0-based index; the R wrapper translates to 1-based as needed. */
-    return ScalarInteger((int)out);
+    /* 0-based index, returned as a double: n may exceed R's 32-bit integer,
+     * and every value below 2^53 is exact in a double. */
+    return ScalarReal((double)out);
 }

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from socialchoicelab._checks import check_seed
 from socialchoicelab._error import SCSError, _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._types import (
@@ -674,6 +675,7 @@ def competition_run_experiment(
     master_seed: int = 1,
     num_runs: int = 10,
 ) -> CompetitionExperiment:
+    master_seed = check_seed(master_seed, "competition_run_experiment", "master_seed")
     if dist_config is None:
         dist_config = DistanceConfig(salience_weights=[1.0])
     if engine_config is None:
@@ -708,7 +710,7 @@ def competition_run_experiment(
         int(n_dims),
         dist_cfg,
         engine_cfg,
-        int(master_seed),
+        master_seed,
         int(num_runs),
         err,
         _ERR,

@@ -373,7 +373,8 @@ competition_run <- function(competitor_positions,
 #' @param competitor_positions,strategy_kinds,voter_ideals,competitor_headings
 #'   See \code{\link{competition_run}}.
 #' @param dist_config,engine_config See \code{\link{competition_run}}.
-#' @param master_seed Numeric scalar used to derive per-run seeds.
+#' @param master_seed Seed used to derive per-run seeds: a single whole
+#'   number from 0 to 2^53 - 1.
 #' @param num_runs Integer number of replications.
 #' @return A \code{\link{CompetitionExperiment}} object.
 #' @export
@@ -410,7 +411,7 @@ competition_run_experiment <- function(
     as.double(voter_ideals),
     dist_config,
     engine_config,
-    as.double(master_seed),
+    .check_seed(master_seed, "competition_run_experiment", "master_seed"),
     as.integer(num_runs),
     PACKAGE = "socialchoicelab"
   ))

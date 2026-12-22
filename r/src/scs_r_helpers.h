@@ -11,6 +11,8 @@
  *   scs_cfg_*()         — checked reads of one element of a configuration list
  *   scs_check_real_len() — check a numeric vector's type and length
  *   scs_int_product(), scs_len_div() — counts that must fit in a C int
+ *   scs_r_whole()       — one whole number in a stated range, as a double
+ *   scs_r_stream_name() — one stream name, as UTF-8
  *
  * Every pointer handed to the C API has a length the C API cannot see. The
  * glue must check that length here before the call (review finding S05b-003).
@@ -19,6 +21,7 @@
 #pragma once
 
 #include <limits.h>
+#include <math.h>
 
 #include <R.h>
 #include <Rinternals.h>
@@ -199,4 +202,57 @@ static inline SCS_LossConfig build_loss_config(SEXP lcfg) {
 static inline void *get_extptr(SEXP ptr) {
     if (ptr == R_NilValue) return NULL;
     return R_ExternalPtrAddr(ptr);
+}
+
+/* ---------------------------------------------------------------------------
+ * Seeds, whole numbers and stream names (review findings S05b-006, S05b-010)
+ *
+ * The R functions check these arguments first and give the end-user message.
+ * The checks here are the backstop for a direct .Call(): converting a double
+ * that is negative, NaN or out of range to a 64-bit integer is undefined in
+ * C, so the conversion must never see such a value.
+ * --------------------------------------------------------------------------- */
+
+/* Largest whole number a double holds exactly together with its neighbours:
+ * 2^53 - 1. Seeds and whole-number arguments are limited to it. */
+#define SCS_R_MAX_WHOLE 9007199254740991.0
+
+/* scs_r_whole — read one whole number in [lo, hi] from an integer or double
+ * vector of length 1. The result converts exactly to int64_t or uint64_t. */
+static inline double scs_r_whole(SEXP x, const char *fn, const char *arg,
+                                 double lo, double hi) {
+    double v = NA_REAL;
+    int ok = (TYPEOF(x) == REALSXP || TYPEOF(x) == INTSXP) && XLENGTH(x) == 1;
+    if (ok) {
+        if (TYPEOF(x) == REALSXP) {
+            v = REAL(x)[0];
+        } else if (INTEGER(x)[0] != NA_INTEGER) {
+            v = (double)INTEGER(x)[0];
+        }
+    }
+    if (!ok || !R_FINITE(v) || v != floor(v) || v < lo || v > hi) {
+        Rf_error(
+            "%s: %s must be a single whole number from %.0f to %.0f, but got "
+            "an object of type '%s' and length %.0f%s. Pass one whole number "
+            "in that range.",
+            fn, arg, lo, hi, Rf_type2char(TYPEOF(x)), (double)XLENGTH(x),
+            ok ? " whose value is outside it" : "");
+    }
+    return v;
+}
+
+/* scs_r_stream_name — read one stream name. The library derives the stream
+ * from the bytes of the name, so the name is always passed as UTF-8: the
+ * same name then selects the same stream whatever encoding R stored it in,
+ * and the same stream as in Python. */
+static inline const char *scs_r_stream_name(SEXP x) {
+    if (TYPEOF(x) != STRSXP || XLENGTH(x) != 1 ||
+        STRING_ELT(x, 0) == NA_STRING || CHAR(STRING_ELT(x, 0))[0] == '\0') {
+        Rf_error(
+            "stream_name must be a single non-empty string (not NA), but got "
+            "an object of type '%s' and length %.0f. Pass one stream name, "
+            "for example \"voters\".",
+            Rf_type2char(TYPEOF(x)), (double)XLENGTH(x));
+    }
+    return translateCharUTF8(STRING_ELT(x, 0));
 }

@@ -95,6 +95,6 @@ draw_voters <- function(n, sampler, stream_manager, stream_name,
         as.integer(n_dims),
         sampler,
         .sm_ptr(stream_manager),
-        as.character(stream_name),
+        .check_stream_name(stream_name),
         PACKAGE = "socialchoicelab")
 }
