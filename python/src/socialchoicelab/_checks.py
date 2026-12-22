@@ -1,4 +1,4 @@
-"""Checks for seeds, whole numbers and stream names (review package F15).
+"""Checks for seeds, whole numbers, flags and stream names (review packages F15, F16).
 
 R stores numbers as doubles, which hold every whole number exactly only up
 to 2**53. A seed, a skip count and the bounds of a whole-number draw are
@@ -66,6 +66,41 @@ def check_whole(x, fn: str, arg: str, lo: int, hi: int) -> int:
             f"whole number from {lo} to {hi}."
         )
     return v
+
+
+INT_MAX = 2147483647
+
+
+def check_count(x, where: str, name: str) -> int:
+    """A whole-number setting that fits the library's 32-bit counts.
+
+    The sentence is the one R gives from ``.check_count`` in ``r/R/utils.R``.
+    A negative value is left to the library, which names the setting and the
+    allowed range.
+    """
+    v = _whole_in(x, -INT_MAX, INT_MAX)
+    if v is None:
+        raise ValueError(
+            f"{where}: {name} must be a single whole number, but got "
+            f"{_show_value(x)}. Supply one whole number, for example "
+            f"{name} = 1."
+        )
+    return v
+
+
+def check_flag(x, where: str, name: str) -> bool:
+    """A flag: ``True`` or ``False`` and nothing else.
+
+    ``bool()`` would read ``"False"``, ``1`` or NaN as true. The sentence is
+    the one R gives from ``.check_flag``, with Python's spelling of the two
+    values.
+    """
+    if not (isinstance(x, bool) or type(x).__name__ in ("bool_", "bool")):
+        raise ValueError(
+            f"{where}: {name} must be True or False, but got "
+            f"{_show_value(x)}. Supply {name} = True or {name} = False."
+        )
+    return bool(x)
 
 
 def _is_name(x) -> bool:

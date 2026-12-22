@@ -26,7 +26,7 @@ import socialchoicelab.plots as sclp
 # IC load: 20 voters × 1 seat × 201 frames = 4020 intervals.
 # ---------------------------------------------------------------------------
 rng       = np.random.default_rng(123)
-voters_1d = rng.normal(0.0, 0.5, (20, 1))  # shape (20, 1) — required by competition_run
+voters_1d = rng.normal(0.0, 0.5, (20, 1))  # shape (20, 1): one row per voter (a flat vector works too)
 
 print(f"voters (1D): {voters_1d.shape[0]} ideal points")
 print(f"range: [{voters_1d.min():.3f}, {voters_1d.max():.3f}]")

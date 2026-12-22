@@ -9,14 +9,15 @@ competition_run(
   strategy_kinds,
   voter_ideals,
   competitor_headings = NULL,
-  dist_config = make_dist_config(n_dims = 1L),
+  dist_config = NULL,
   engine_config = make_competition_engine_config(),
   stream_manager = NULL
 )
 }
 \arguments{
 \item{competitor_positions}{Numeric vector of length
-\code{n_competitors * n_dims}, row-major by competitor.}
+\code{n_competitors * n_dims}, row-major by competitor: one number per
+competitor for one dimension, or \code{x1, y1, x2, y2, ...} for two.}
 
 \item{strategy_kinds}{Character vector. Entries are \code{"sticker"},
 \code{"hunter"}, \code{"aggregator"}, or \code{"predator"}. An
@@ -25,12 +26,19 @@ voters who currently support it (Laver 2005; Fowler and Laver 2008; Laver
 and Sergenti 2012, ch. 3). The step size does not apply to it. An
 aggregator with no supporters stays where it is.}
 
-\item{voter_ideals}{Numeric vector of length \code{n_voters * n_dims}.}
+\item{voter_ideals}{Numeric vector of length \code{n_voters * n_dims}, in
+the same order. The output of \code{\link{draw_voters}} can be passed
+as it is.}
 
 \item{competitor_headings}{Optional numeric vector of the same length as
 \code{competitor_positions}, or \code{NULL}.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from
+\code{\link{make_dist_config}}, or \code{NULL} (the default) for
+Euclidean distance with a weight of 1 on every dimension. A
+configuration must carry exactly one weight per dimension of the data;
+for one-dimensional data build it with
+\code{make_dist_config(n_dims = 1L)}.}
 
 \item{engine_config}{Competition engine configuration from
 \code{\link{make_competition_engine_config}}.}
@@ -42,7 +50,8 @@ strategies and step policies.}
 A \code{\link{CompetitionTrace}} object.
 }
 \description{
-The number of competitors is \code{length(strategy_kinds)} and the number
-of dimensions is the number of weights in \code{dist_config}. Every other
-vector must have the matching length; a mismatch is an error.
+The number of competitors is \code{length(strategy_kinds)}. The number of
+dimensions follows the data: it is the number of values in
+\code{competitor_positions} per competitor, and must be 1 or 2. Every
+other vector must fit that number of dimensions; a mismatch is an error.
 }

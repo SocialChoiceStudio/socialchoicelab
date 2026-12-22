@@ -9,7 +9,7 @@ competition_run_experiment(
   strategy_kinds,
   voter_ideals,
   competitor_headings = NULL,
-  dist_config = make_dist_config(n_dims = 1L),
+  dist_config = NULL,
   engine_config = make_competition_engine_config(),
   master_seed = 1,
   num_runs = 10L
@@ -18,12 +18,14 @@ competition_run_experiment(
 \arguments{
 \item{competitor_positions, strategy_kinds, voter_ideals, competitor_headings}{See \code{\link{competition_run}}.}
 
-\item{dist_config, engine_config}{See \code{\link{competition_run}}.}
+\item{dist_config, engine_config}{See \code{\link{competition_run}}.
+\code{strategy_kinds} may not contain \code{"hunter_sticker"} here.}
 
 \item{master_seed}{Seed used to derive per-run seeds: a single whole
 number from 0 to 2^53 - 1.}
 
-\item{num_runs}{Integer number of replications.}
+\item{num_runs}{Number of replications: a single whole number of at
+least 1.}
 }
 \value{
 A \code{\link{CompetitionExperiment}} object.

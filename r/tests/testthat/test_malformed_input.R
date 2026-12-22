@@ -285,14 +285,14 @@ for (.name in names(.comp_runners)) {
       # Three strategy kinds but one position: used to return a trace whose
       # other starting positions were bytes from neighbouring memory.
       msg <- .err(run(0.1, c("sticker", "sticker", "sticker"), voters))
-      expect_match(msg, paste0(name, ": competitor_positions has length 1"),
+      expect_match(msg, paste0(name, ": competitor_positions has 1 values ",
+                               "for 3 competitors"),
                    fixed = TRUE)
-      expect_match(msg, "3 competitors", fixed = TRUE)
-      expect_match(msg, "need 3 values", fixed = TRUE)
+      expect_match(msg, "not 1 or 2 coordinates per competitor", fixed = TRUE)
       # Too many positions is refused as well.
       expect_match(
         .err(run(c(0.1, 0.5, 0.9), c("sticker", "sticker"), voters)),
-        "competitor_positions has length 3", fixed = TRUE
+        "competitor_positions has 3 values for 2 competitors", fixed = TRUE
       )
     })
 
@@ -301,12 +301,12 @@ for (.name in names(.comp_runners)) {
       expect_match(
         .err(run(c(0.1, 0.9), c("hunter", "hunter"), voters,
                  competitor_headings = numeric(0))),
-        "competitor_headings has length 0", fixed = TRUE
+        "competitor_headings has 0 values", fixed = TRUE
       )
       expect_match(
         .err(run(c(0.1, 0.9), c("hunter", "hunter"), voters,
                  competitor_headings = 1)),
-        "competitor_headings has length 1", fixed = TRUE
+        "competitor_headings has 1 values", fixed = TRUE
       )
     })
 
@@ -315,12 +315,12 @@ for (.name in names(.comp_runners)) {
       expect_match(
         .err(run(c(0, 0, 1, 1), c("sticker", "sticker"), c(0.2, 0.5, 0.8),
                  dist_config = make_dist_config(n_dims = 2L))),
-        "voter_ideals has length 3, which is not a whole number of voters",
+        "voter_ideals has 3 values, which is not a whole number of voters",
         fixed = TRUE
       )
       expect_match(
         .err(run(c(0.1, 0.9), c("sticker", "sticker"), numeric(0))),
-        "voter_ideals has length 0", fixed = TRUE
+        "voter_ideals has 0 values", fixed = TRUE
       )
     })
 
@@ -334,7 +334,7 @@ for (.name in names(.comp_runners)) {
       dc$weights <- numeric(0)
       expect_match(.err(run(c(0.1, 0.9), c("sticker", "sticker"), voters,
                             dist_config = dc)),
-                   "dist_config has no weights", fixed = TRUE)
+                   "dist_config has 0 weights", fixed = TRUE)
     })
   })
 }

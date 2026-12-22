@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from socialchoicelab._checks import check_seed
-from socialchoicelab._error import SCSError, _check, new_err_buf
+from socialchoicelab._checks import INT_MAX, check_count, check_flag, check_seed, check_whole
+from socialchoicelab._error import SCSError, _check, _ffi_string, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._types import (
     DistanceConfig,
@@ -29,13 +29,10 @@ __all__ = [
 
 _ERR = 512
 
-_STRATEGY_INT = {
-    "sticker": 0,
-    "hunter": 1,
-    "aggregator": 2,
-    "predator": 3,
-    "hunter_sticker": 4,
-}
+# Strategy names in the order of the library's numbers 0, 1, 2, ...
+# competition_run_experiment does not take "hunter_sticker" (as in R).
+_RUN_STRATEGIES = ("sticker", "hunter", "aggregator", "predator", "hunter_sticker")
+_EXPERIMENT_STRATEGIES = _RUN_STRATEGIES[:4]
 
 _STEP_POLICY_INT = {
     "fixed": 0,
@@ -157,14 +154,18 @@ def _to_cffi_step_config(cfg: CompetitionStepConfig):
 
 def _to_cffi_term_config(cfg: CompetitionTerminationConfig):
     out = _ffi.new("SCS_CompetitionTerminationConfig *")
-    out.stop_on_convergence = int(bool(cfg.stop_on_convergence))
     where = "CompetitionTerminationConfig"
+    out.stop_on_convergence = int(check_flag(cfg.stop_on_convergence, where, "stop_on_convergence"))
     out.position_epsilon = _number(cfg.position_epsilon, "position_epsilon", where)
-    out.stop_on_cycle = int(bool(cfg.stop_on_cycle))
-    out.cycle_memory = int(cfg.cycle_memory)
+    out.stop_on_cycle = int(check_flag(cfg.stop_on_cycle, where, "stop_on_cycle"))
+    out.cycle_memory = check_count(cfg.cycle_memory, where, "cycle_memory")
     out.signature_resolution = _number(cfg.signature_resolution, "signature_resolution", where)
-    out.stop_on_no_improvement = int(bool(cfg.stop_on_no_improvement))
-    out.no_improvement_window = int(cfg.no_improvement_window)
+    out.stop_on_no_improvement = int(
+        check_flag(cfg.stop_on_no_improvement, where, "stop_on_no_improvement")
+    )
+    out.no_improvement_window = check_count(
+        cfg.no_improvement_window, where, "no_improvement_window"
+    )
     out.objective_epsilon = _number(cfg.objective_epsilon, "objective_epsilon", where)
     return out
 
@@ -182,39 +183,159 @@ def _to_cffi_engine_config(cfg: CompetitionEngineConfig):
     out = _ffi.new("SCS_CompetitionEngineConfig *")
     step = _to_cffi_step_config(cfg.step_config)
     term = _to_cffi_term_config(cfg.termination)
-    out.seat_count = int(cfg.seat_count)
+    out.seat_count = check_count(cfg.seat_count, "CompetitionEngineConfig", "seat_count")
     out.seat_rule = _SEAT_RULE_INT[seat_rule]
     out.step_config = step[0]
     out.boundary_policy = _BOUNDARY_POLICY_INT[boundary_policy]
     out.objective_kind = _OBJECTIVE_INT[objective_kind]
-    out.max_rounds = int(cfg.max_rounds)
+    out.max_rounds = check_count(cfg.max_rounds, "CompetitionEngineConfig", "max_rounds")
     out.termination = term[0]
     return out, [step, term]
 
 
-def _strategy_buffer(strategy_kinds) -> tuple:
-    ints = []
-    for kind in strategy_kinds:
-        key = str(kind).lower()
-        if key not in _STRATEGY_INT:
-            raise ValueError(f"Unknown competition strategy kind {kind!r}.")
-        ints.append(_STRATEGY_INT[key])
-    return _c_int_array(ints)
-
-
-def _as_position_array(values, n_dims: int | None = None) -> tuple[np.ndarray, int, int]:
+def _points(values, arg: str, fn: str) -> np.ndarray:
     arr = np.asarray(values, dtype=np.float64)
-    if arr.ndim == 1:
-        if n_dims is None:
-            raise ValueError("Flat position arrays require an explicit n_dims.")
-        if len(arr) % n_dims != 0:
-            raise ValueError("Position array length must be divisible by n_dims.")
-        flat = arr
-        n_points = len(arr) // n_dims
-        return flat, n_points, n_dims
-    if arr.ndim == 2:
-        return arr.ravel(), arr.shape[0], arr.shape[1]
-    raise ValueError("Positions must be a 1D flat array or a 2D array.")
+    if arr.ndim not in (1, 2):
+        raise ValueError(
+            f"{fn}: {arg} must be a flat vector or a 2D array with one row per "
+            f"point, but got an array with {arr.ndim} dimensions. Supply a flat "
+            "vector or a 2D array."
+        )
+    return arr
+
+
+def _prepare_competition_args(
+    fn: str,
+    strategies: tuple,
+    competitor_positions,
+    strategy_kinds,
+    voter_ideals,
+    competitor_headings,
+    dist_config,
+    engine_config,
+) -> dict:
+    """Check the inputs shared by the two run functions and build the C buffers.
+
+    The shape rule (review package F16): the number of competitors is
+    ``len(strategy_kinds)``.  The number of dimensions follows the data: it is
+    the number of position values per competitor (or the number of columns of
+    a 2D array), and must be 1 or 2.  Every other input must fit it.
+    ``dist_config=None`` means a weight of 1 on every dimension; a
+    configuration that carries weights must carry one per dimension.  The
+    sentences are the same in the R binding (``.check_competition_shapes``),
+    apart from the checks on 2D arrays, which R does not take.
+    """
+    kinds = [strategy_kinds] if isinstance(strategy_kinds, str) else list(strategy_kinds)
+    n_competitors = len(kinds)
+    if n_competitors < 1:
+        raise ValueError(
+            f"{fn}: strategy_kinds is empty, so there are no competitors. Supply "
+            'one strategy kind per competitor, for example ["sticker", "hunter"].'
+        )
+    ints = []
+    for kind in kinds:
+        key = str(kind).lower()
+        if key not in strategies:
+            raise ValueError(
+                f"{fn}: unknown strategy kind '{kind}'. "
+                f"Choose from: {', '.join(strategies)}."
+            )
+        ints.append(strategies.index(key))
+
+    pos = _points(competitor_positions, "competitor_positions", fn)
+    if pos.ndim == 2 and pos.shape[0] != n_competitors:
+        raise ValueError(
+            f"{fn}: competitor_positions has {pos.shape[0]} rows, but "
+            f"strategy_kinds names {n_competitors} competitors. Supply one row "
+            "per competitor."
+        )
+    n_values = pos.size
+    n_dims = n_values // n_competitors
+    if n_values % n_competitors != 0 or n_dims not in (1, 2):
+        raise ValueError(
+            f"{fn}: competitor_positions has {n_values} values for "
+            f"{n_competitors} competitors (the length of strategy_kinds), which "
+            "is not 1 or 2 coordinates per competitor. Supply 1 coordinate per "
+            "competitor for one dimension or 2 for two dimensions."
+        )
+
+    if dist_config is None:
+        dist_config = DistanceConfig()
+    if dist_config.salience_weights is not None:
+        n_weights = len(dist_config.salience_weights)
+        if n_weights != n_dims:
+            raise ValueError(
+                f"{fn}: dist_config has {n_weights} weights, but the positions "
+                f"have {n_dims} dimensions ({n_values} values for "
+                f"{n_competitors} competitors). Supply one weight per dimension, "
+                "or leave dist_config out to use a weight of 1 on every dimension."
+            )
+
+    heading_ptr, heading_ka = _ffi.NULL, None
+    if competitor_headings is not None:
+        head = _points(competitor_headings, "competitor_headings", fn)
+        if head.size != n_values:
+            raise ValueError(
+                f"{fn}: competitor_headings has {head.size} values, but "
+                f"{n_competitors} competitors in {n_dims} dimensions need "
+                f"{n_values}. Supply {n_dims} heading coordinates per competitor, "
+                "or leave competitor_headings out."
+            )
+        if head.ndim == 2 and head.shape != (n_competitors, n_dims):
+            raise ValueError(
+                f"{fn}: competitor_headings has {head.shape[0]} rows and "
+                f"{head.shape[1]} columns, but {n_competitors} competitors in "
+                f"{n_dims} dimensions need {n_competitors} rows and {n_dims} "
+                "columns. Supply one row per competitor."
+            )
+        heading_ptr, heading_ka = _c_double_array(head)
+
+    voters = _points(voter_ideals, "voter_ideals", fn)
+    if voters.ndim == 2 and voters.shape[0] >= 1 and voters.shape[1] != n_dims:
+        raise ValueError(
+            f"{fn}: voter_ideals has {voters.shape[1]} columns, but the "
+            f"positions have {n_dims} dimensions. Supply {n_dims} coordinates "
+            "per voter."
+        )
+    if voters.size < n_dims or voters.size % n_dims != 0:
+        raise ValueError(
+            f"{fn}: voter_ideals has {voters.size} values, which is not a whole "
+            f"number of voters (at least one) in {n_dims} dimensions. Supply "
+            f"{n_dims} coordinates per voter."
+        )
+
+    if engine_config is None:
+        engine_config = CompetitionEngineConfig()
+    pos_buf, pos_ka = _c_double_array(pos)
+    strat_buf, strat_ka = _c_int_array(ints)
+    voter_buf, voter_ka = _c_double_array(voters)
+    dist_cfg, dist_ka = _to_cffi_dist(dist_config, n_dims=n_dims)
+    engine_cfg, engine_ka = _to_cffi_engine_config(engine_config)
+    return {
+        "positions": pos_buf,
+        "headings": heading_ptr,
+        "strategies": strat_buf,
+        "n_competitors": n_competitors,
+        "voters": voter_buf,
+        "n_voters": voters.size // n_dims,
+        "n_dims": n_dims,
+        "dist_cfg": dist_cfg,
+        "engine_cfg": engine_cfg,
+        # Everything the C buffers point into; must outlive the C call.
+        "keepalive": [pos_ka, heading_ka, strat_ka, voter_ka, dist_ka, engine_ka],
+    }
+
+
+def _round_index(round_index, n_rounds: int, fn: str) -> int:
+    """The 0-based round index of a trace with ``n_rounds`` rounds.
+
+    The sentence is the one ``check_whole`` gives; the error stays an
+    ``IndexError``, as before.
+    """
+    try:
+        return check_whole(round_index, fn, "round_index", 0, n_rounds - 1)
+    except ValueError as exc:
+        raise IndexError(str(exc)) from None
 
 
 class CompetitionTrace:
@@ -298,11 +419,16 @@ class CompetitionTrace:
             ),
             err,
         )
-        weights = list(
-            np.frombuffer(_ffi.buffer(weights_buf, n_weights * 8), dtype=np.float64)
-        )
+        weights = [float(weights_buf[i]) for i in range(n_weights)]
         dist_type_int = int(_ffi.cast("int", out_type[0]))
-        dist_type_str = _DIST_TYPE_STR.get(dist_type_int, "euclidean")
+        if dist_type_int not in _DIST_TYPE_STR:
+            raise SCSError(
+                f"CompetitionTrace.dist_config: the library reported distance type "
+                f"number {dist_type_int}, which this version of the Python package "
+                "does not know. Install matching versions of the library and the "
+                "package."
+            )
+        dist_type_str = _DIST_TYPE_STR[dist_type_int]
         return DistanceConfig(
             distance_type=dist_type_str,
             salience_weights=weights,
@@ -311,15 +437,12 @@ class CompetitionTrace:
 
     def round_positions(self, round_index: int) -> np.ndarray:
         n_rounds, n_competitors, n_dims = self.dims()
-        if round_index < 0 or round_index >= n_rounds:
-            raise IndexError(
-                f"round_positions: round index {round_index} is out of range [0, {n_rounds - 1}]."
-            )
+        round_index = _round_index(round_index, n_rounds, "round_positions")
         buf = _ffi.new("double[]", n_competitors * n_dims)
         err = new_err_buf()
         _check(
             _lib.scs_competition_trace_round_positions(
-                self._ptr, int(round_index), buf, n_competitors * n_dims, err, _ERR
+                self._ptr, round_index, buf, n_competitors * n_dims, err, _ERR
             ),
             err,
         )
@@ -343,15 +466,12 @@ class CompetitionTrace:
 
     def round_vote_shares(self, round_index: int) -> np.ndarray:
         n_rounds, n_competitors, _ = self.dims()
-        if round_index < 0 or round_index >= n_rounds:
-            raise IndexError(
-                f"round_vote_shares: round index {round_index} is out of range [0, {n_rounds - 1}]."
-            )
+        round_index = _round_index(round_index, n_rounds, "round_vote_shares")
         buf = _ffi.new("double[]", n_competitors)
         err = new_err_buf()
         _check(
             _lib.scs_competition_trace_round_vote_shares(
-                self._ptr, int(round_index), buf, n_competitors, err, _ERR
+                self._ptr, round_index, buf, n_competitors, err, _ERR
             ),
             err,
         )
@@ -359,15 +479,12 @@ class CompetitionTrace:
 
     def round_seat_shares(self, round_index: int) -> np.ndarray:
         n_rounds, n_competitors, _ = self.dims()
-        if round_index < 0 or round_index >= n_rounds:
-            raise IndexError(
-                f"round_seat_shares: round index {round_index} is out of range [0, {n_rounds - 1}]."
-            )
+        round_index = _round_index(round_index, n_rounds, "round_seat_shares")
         buf = _ffi.new("double[]", n_competitors)
         err = new_err_buf()
         _check(
             _lib.scs_competition_trace_round_seat_shares(
-                self._ptr, int(round_index), buf, n_competitors, err, _ERR
+                self._ptr, round_index, buf, n_competitors, err, _ERR
             ),
             err,
         )
@@ -375,15 +492,12 @@ class CompetitionTrace:
 
     def round_vote_totals(self, round_index: int) -> np.ndarray:
         n_rounds, n_competitors, _ = self.dims()
-        if round_index < 0 or round_index >= n_rounds:
-            raise IndexError(
-                f"round_vote_totals: round index {round_index} is out of range [0, {n_rounds - 1}]."
-            )
+        round_index = _round_index(round_index, n_rounds, "round_vote_totals")
         buf = _ffi.new("int[]", n_competitors)
         err = new_err_buf()
         _check(
             _lib.scs_competition_trace_round_vote_totals(
-                self._ptr, int(round_index), buf, n_competitors, err, _ERR
+                self._ptr, round_index, buf, n_competitors, err, _ERR
             ),
             err,
         )
@@ -391,15 +505,12 @@ class CompetitionTrace:
 
     def round_seat_totals(self, round_index: int) -> np.ndarray:
         n_rounds, n_competitors, _ = self.dims()
-        if round_index < 0 or round_index >= n_rounds:
-            raise IndexError(
-                f"round_seat_totals: round index {round_index} is out of range [0, {n_rounds - 1}]."
-            )
+        round_index = _round_index(round_index, n_rounds, "round_seat_totals")
         buf = _ffi.new("int[]", n_competitors)
         err = new_err_buf()
         _check(
             _lib.scs_competition_trace_round_seat_totals(
-                self._ptr, int(round_index), buf, n_competitors, err, _ERR
+                self._ptr, round_index, buf, n_competitors, err, _ERR
             ),
             err,
         )
@@ -429,8 +540,6 @@ class CompetitionTrace:
         )
         return np.frombuffer(_ffi.buffer(buf, n_competitors * 8), dtype=np.float64).copy()
 
-    _STRATEGY_LABELS = {0: "sticker", 1: "hunter", 2: "aggregator", 3: "predator", 4: "hunter_sticker"}
-
     def strategy_kinds(self) -> list[str]:
         """Return the strategy kind for each competitor as a list of strings."""
         _, n_competitors, _ = self.dims()
@@ -442,7 +551,18 @@ class CompetitionTrace:
             ),
             err,
         )
-        return [self._STRATEGY_LABELS.get(buf[i], "unknown") for i in range(n_competitors)]
+        kinds = []
+        for i in range(n_competitors):
+            code = int(buf[i])
+            if not 0 <= code < len(_RUN_STRATEGIES):
+                raise SCSError(
+                    f"CompetitionTrace.strategy_kinds: the library reported strategy "
+                    f"number {code}, which this version of the Python package does "
+                    "not know. Install matching versions of the library and the "
+                    "package."
+                )
+            kinds.append(_RUN_STRATEGIES[code])
+        return kinds
 
 
 class CompetitionExperiment:
@@ -601,6 +721,35 @@ class CompetitionExperiment:
         ).reshape(n_runs, n_competitors, n_dims).copy()
 
 
+_SHAPE_DOC = """
+    The number of competitors is ``len(strategy_kinds)``.  The number of
+    dimensions follows the data and must be 1 or 2.
+
+    Parameters
+    ----------
+    competitor_positions:
+        Either a flat sequence in row-major order (one number per competitor
+        for one dimension, ``[x1, y1, x2, y2, ...]`` for two), or a 2D array
+        with one row per competitor and one column per dimension.
+    strategy_kinds:
+        One strategy name per competitor.
+    voter_ideals:
+        A flat sequence with ``n_dims`` numbers per voter, or a 2D array with
+        one row per voter.  The output of ``draw_voters`` can be passed as it
+        is.
+    competitor_headings:
+        Optional starting directions, in the same form and size as
+        ``competitor_positions``.
+    dist_config:
+        A :class:`DistanceConfig`, or ``None`` (the default) for Euclidean
+        distance with a weight of 1 on every dimension.  If
+        ``salience_weights`` is given it must hold exactly one weight per
+        dimension of the data.
+    engine_config:
+        A :class:`CompetitionEngineConfig`; ``None`` uses the defaults.
+"""
+
+
 def competition_run(
     competitor_positions,
     strategy_kinds,
@@ -619,48 +768,18 @@ def competition_run(
     Sergenti 2012, ch. 3).  The step size does not apply to it.  An aggregator
     with no supporters stays where it is.
     """
-    if dist_config is None:
-        dist_config = DistanceConfig(salience_weights=[1.0])
-    if engine_config is None:
-        engine_config = CompetitionEngineConfig()
-    pos_flat, n_competitors, n_dims = _as_position_array(competitor_positions)
-    voters_flat, n_voters, voter_dims = _as_position_array(voter_ideals)
-    if voter_dims != n_dims:
-        raise ValueError("competitor_positions and voter_ideals must have the same dimension.")
-    if len(strategy_kinds) != n_competitors:
-        raise ValueError("strategy_kinds length must match the number of competitors.")
-    pos_buf, pos_ka = _c_double_array(pos_flat)
-    strat_buf, strat_ka = _strategy_buffer(strategy_kinds)
-    voter_buf, voter_ka = _c_double_array(voters_flat)
-    if competitor_headings is None:
-        heading_ptr = _ffi.NULL
-        heading_ka = None
-    else:
-        headings_flat, heading_points, heading_dims = _as_position_array(competitor_headings, n_dims=n_dims)
-        if heading_points != n_competitors or heading_dims != n_dims:
-            raise ValueError("competitor_headings must match competitor_positions shape.")
-        heading_ptr, heading_ka = _c_double_array(headings_flat)
-    dist_cfg, dist_ka = _to_cffi_dist(dist_config, n_dims=n_dims)
-    engine_cfg, engine_ka = _to_cffi_engine_config(engine_config)
+    a = _prepare_competition_args(
+        "competition_run", _RUN_STRATEGIES, competitor_positions, strategy_kinds,
+        voter_ideals, competitor_headings, dist_config, engine_config,
+    )
     mgr = _ffi.NULL if stream_manager is None else stream_manager._handle()
     err = new_err_buf()
     ptr = _lib.scs_competition_run(
-        pos_buf,
-        heading_ptr,
-        strat_buf,
-        int(n_competitors),
-        voter_buf,
-        int(n_voters),
-        int(n_dims),
-        dist_cfg,
-        engine_cfg,
-        mgr,
-        err,
-        _ERR,
+        a["positions"], a["headings"], a["strategies"], a["n_competitors"],
+        a["voters"], a["n_voters"], a["n_dims"], a["dist_cfg"], a["engine_cfg"],
+        mgr, err, _ERR,
     )
     if ptr == _ffi.NULL:
-        from socialchoicelab._error import _ffi_string
-
         raise SCSError(f"scs_competition_run failed: {_ffi_string(err)}")
     return CompetitionTrace(ptr)
 
@@ -675,48 +794,30 @@ def competition_run_experiment(
     master_seed: int = 1,
     num_runs: int = 10,
 ) -> CompetitionExperiment:
+    """Run the same competition several times, each with its own seed.
+
+    ``strategy_kinds`` entries are ``"sticker"``, ``"hunter"``,
+    ``"aggregator"`` or ``"predator"`` (``"hunter_sticker"`` is not available
+    here).  ``master_seed`` is a single whole number from 0 to 2^53 - 1, from
+    which the seed of each run is derived.  ``num_runs`` is a single whole
+    number of at least 1.
+    """
     master_seed = check_seed(master_seed, "competition_run_experiment", "master_seed")
-    if dist_config is None:
-        dist_config = DistanceConfig(salience_weights=[1.0])
-    if engine_config is None:
-        engine_config = CompetitionEngineConfig()
-    pos_flat, n_competitors, n_dims = _as_position_array(competitor_positions)
-    voters_flat, n_voters, voter_dims = _as_position_array(voter_ideals)
-    if voter_dims != n_dims:
-        raise ValueError("competitor_positions and voter_ideals must have the same dimension.")
-    if len(strategy_kinds) != n_competitors:
-        raise ValueError("strategy_kinds length must match the number of competitors.")
-    pos_buf, pos_ka = _c_double_array(pos_flat)
-    strat_buf, strat_ka = _strategy_buffer(strategy_kinds)
-    voter_buf, voter_ka = _c_double_array(voters_flat)
-    if competitor_headings is None:
-        heading_ptr = _ffi.NULL
-        heading_ka = None
-    else:
-        headings_flat, heading_points, heading_dims = _as_position_array(competitor_headings, n_dims=n_dims)
-        if heading_points != n_competitors or heading_dims != n_dims:
-            raise ValueError("competitor_headings must match competitor_positions shape.")
-        heading_ptr, heading_ka = _c_double_array(headings_flat)
-    dist_cfg, dist_ka = _to_cffi_dist(dist_config, n_dims=n_dims)
-    engine_cfg, engine_ka = _to_cffi_engine_config(engine_config)
+    num_runs = check_whole(num_runs, "competition_run_experiment", "num_runs", 1, INT_MAX)
+    a = _prepare_competition_args(
+        "competition_run_experiment", _EXPERIMENT_STRATEGIES, competitor_positions,
+        strategy_kinds, voter_ideals, competitor_headings, dist_config, engine_config,
+    )
     err = new_err_buf()
     ptr = _lib.scs_competition_run_experiment(
-        pos_buf,
-        heading_ptr,
-        strat_buf,
-        int(n_competitors),
-        voter_buf,
-        int(n_voters),
-        int(n_dims),
-        dist_cfg,
-        engine_cfg,
-        master_seed,
-        int(num_runs),
-        err,
-        _ERR,
+        a["positions"], a["headings"], a["strategies"], a["n_competitors"],
+        a["voters"], a["n_voters"], a["n_dims"], a["dist_cfg"], a["engine_cfg"],
+        master_seed, num_runs, err, _ERR,
     )
     if ptr == _ffi.NULL:
-        from socialchoicelab._error import _ffi_string
-
         raise SCSError(f"scs_competition_run_experiment failed: {_ffi_string(err)}")
     return CompetitionExperiment(ptr)
+
+
+competition_run.__doc__ += _SHAPE_DOC
+competition_run_experiment.__doc__ += _SHAPE_DOC

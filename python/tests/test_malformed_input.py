@@ -216,9 +216,9 @@ _RUNNER_IDS = [r[0] for r in _RUNNERS]
 
 @pytest.mark.parametrize("name,run", _RUNNERS, ids=_RUNNER_IDS)
 def test_competition_wrong_number_of_starting_positions_is_an_error(name, run):
-    with pytest.raises(ValueError, match="strategy_kinds length must match"):
+    with pytest.raises(ValueError, match="has 1 rows, but strategy_kinds names 3 competitors"):
         run(positions=np.array([[0.1]]), kinds=("sticker", "sticker", "sticker"))
-    with pytest.raises(ValueError, match="strategy_kinds length must match"):
+    with pytest.raises(ValueError, match="has 3 rows, but strategy_kinds names 2 competitors"):
         run(positions=np.array([[0.1], [0.5], [0.9]]), kinds=("sticker", "sticker"))
 
 
@@ -226,13 +226,13 @@ def test_competition_wrong_number_of_starting_positions_is_an_error(name, run):
 def test_competition_headings_of_the_wrong_length_are_an_error(name, run):
     with pytest.raises(ValueError):
         run(kinds=("hunter", "hunter"), competitor_headings=np.array([]))
-    with pytest.raises(ValueError, match="competitor_headings must match"):
+    with pytest.raises(ValueError, match="competitor_headings has 1 values"):
         run(kinds=("hunter", "hunter"), competitor_headings=np.array([[1.0]]))
 
 
 @pytest.mark.parametrize("name,run", _RUNNERS, ids=_RUNNER_IDS)
 def test_competition_voter_ideals_must_match_the_dimension(name, run):
-    with pytest.raises(ValueError, match="must have the same dimension"):
+    with pytest.raises(ValueError, match="voter_ideals has 1 columns"):
         run(positions=np.array([[0.0, 0.0], [1.0, 1.0]]), voters=_VOTERS_1D)
     with pytest.raises((ValueError, scl.SCSError)):
         run(voters=np.empty((0, 1)))

@@ -72,9 +72,6 @@ def test_draw_voters_usable_as_voter_ideals():
     )
     s = make_voter_sampler("gaussian", mean=0.0, stddev=0.4)
     voters = draw_voters(30, s, sm, "vs")
-    # Reshape to (n_voters, n_dims) for competition_run
-    voter_matrix = voters.reshape(-1, 2)
-
     competitors = np.array([[-0.5, -0.5], [0.5, 0.5]])
     headings = np.array([0.71, 0.71, -0.71, -0.71])
     cfg = scl.CompetitionEngineConfig(
@@ -86,8 +83,7 @@ def test_draw_voters_usable_as_voter_ideals():
     with scl.competition_run(
         competitors,
         ["hunter", "hunter"],
-        voter_matrix,
-        dist_config=scl.DistanceConfig(salience_weights=[1.0, 1.0]),
+        voters,  # the flat array, exactly as draw_voters returns it
         engine_config=cfg,
         stream_manager=sm,
     ) as trace:

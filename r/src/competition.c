@@ -113,6 +113,14 @@ static SCS_CompetitionEngineConfig build_competition_engine_config(SEXP cfg_s) {
     return cfg;
 }
 
+/* competition_round — the 0-based round index the R layer passes after its own
+ * check. Read as one whole number that fits a C int, never with asInteger(),
+ * which turns NA into INT_MIN and drops a fraction (review finding S05b-008). */
+static int competition_round(SEXP round_0based) {
+    return (int)scs_r_whole(round_0based, "CompetitionTrace", "round", 0.0,
+                            (double)INT_MAX);
+}
+
 static SEXP build_position_matrix(const double *values, int n_competitors,
                                   int n_dims) {
     SEXP result = PROTECT(allocMatrix(REALSXP, n_competitors, n_dims));
@@ -293,7 +301,7 @@ SEXP r_scs_competition_trace_round_positions(SEXP ptr, SEXP round_0based) {
     SEXP buffer = PROTECT(allocVector(REALSXP, scs_int_product(n_competitors, n_dims, "CompetitionTrace",
                                   "n_competitors * n_dims")));
     scs_check(scs_competition_trace_round_positions(
-                  trace, asInteger(round_0based), REAL(buffer),
+                  trace, competition_round(round_0based), REAL(buffer),
                   scs_int_product(n_competitors, n_dims, "CompetitionTrace",
                                   "n_competitors * n_dims"), err, SCS_ERR_BUF_SIZE),
               err);
@@ -340,7 +348,7 @@ SEXP r_scs_competition_trace_round_vote_shares(SEXP ptr, SEXP round_0based) {
               err);
     SEXP buffer = PROTECT(allocVector(REALSXP, n_competitors));
     scs_check(scs_competition_trace_round_vote_shares(
-                  trace, asInteger(round_0based), REAL(buffer), n_competitors,
+                  trace, competition_round(round_0based), REAL(buffer), n_competitors,
                   err, SCS_ERR_BUF_SIZE),
               err);
     SEXP result = build_named_share_vector(REAL(buffer), n_competitors);
@@ -362,7 +370,7 @@ SEXP r_scs_competition_trace_round_seat_shares(SEXP ptr, SEXP round_0based) {
               err);
     SEXP buffer = PROTECT(allocVector(REALSXP, n_competitors));
     scs_check(scs_competition_trace_round_seat_shares(
-                  trace, asInteger(round_0based), REAL(buffer), n_competitors,
+                  trace, competition_round(round_0based), REAL(buffer), n_competitors,
                   err, SCS_ERR_BUF_SIZE),
               err);
     SEXP result = build_named_share_vector(REAL(buffer), n_competitors);
@@ -384,7 +392,7 @@ SEXP r_scs_competition_trace_round_vote_totals(SEXP ptr, SEXP round_0based) {
               err);
     SEXP result = PROTECT(allocVector(INTSXP, n_competitors));
     scs_check(scs_competition_trace_round_vote_totals(
-                  trace, asInteger(round_0based), INTEGER(result), n_competitors,
+                  trace, competition_round(round_0based), INTEGER(result), n_competitors,
                   err, SCS_ERR_BUF_SIZE),
               err);
     SEXP names = PROTECT(allocVector(STRSXP, n_competitors));
@@ -412,7 +420,7 @@ SEXP r_scs_competition_trace_round_seat_totals(SEXP ptr, SEXP round_0based) {
               err);
     SEXP result = PROTECT(allocVector(INTSXP, n_competitors));
     scs_check(scs_competition_trace_round_seat_totals(
-                  trace, asInteger(round_0based), INTEGER(result), n_competitors,
+                  trace, competition_round(round_0based), INTEGER(result), n_competitors,
                   err, SCS_ERR_BUF_SIZE),
               err);
     SEXP names = PROTECT(allocVector(STRSXP, n_competitors));
@@ -563,7 +571,9 @@ SEXP r_scs_competition_run_experiment(SEXP competitor_positions,
         n_competitors, REAL(voter_ideals), n_voters, n_dims, &dc, &cfg,
         (uint64_t)scs_r_whole(master_seed_s, "competition_run_experiment",
                               "master_seed", 0.0, SCS_R_MAX_WHOLE),
-        asInteger(num_runs_s), err, SCS_ERR_BUF_SIZE);
+        (int)scs_r_whole(num_runs_s, "competition_run_experiment", "num_runs",
+                         1.0, (double)INT_MAX),
+        err, SCS_ERR_BUF_SIZE);
     return wrap_competition_experiment(experiment, err);
 }
 
