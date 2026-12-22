@@ -223,7 +223,7 @@ def _prepare_competition_args(
     ``dist_config=None`` means a weight of 1 on every dimension; a
     configuration that carries weights must carry one per dimension.  The
     sentences are the same in the R binding (``.check_competition_shapes``),
-    apart from the checks on 2D arrays, which R does not take.
+    which also reads a matrix by rows (review package F17).
     """
     kinds = [strategy_kinds] if isinstance(strategy_kinds, str) else list(strategy_kinds)
     n_competitors = len(kinds)

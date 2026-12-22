@@ -129,6 +129,7 @@ Winset <- R6::R6Class(
 #' @param status_quo Numeric vector of length 2: \code{c(x, y)}.
 #' @param voter_ideals Numeric vector \code{[x0, y0, x1, y1, ...]} of length
 #'   2 * n_voters.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param k Majority threshold: \code{"simple"} for ⌊n/2⌋ + 1 voters, or a
 #'   positive integer.
@@ -148,11 +149,14 @@ winset_2d <- function(status_quo,
                       dist_config = make_dist_config(),
                       k           = "simple",
                       n_samples   = 64L) {
-  sq <- as.double(status_quo)
-  vi <- as.double(voter_ideals)
+  fn <- "winset_2d"
+  sq <- .point_2d(status_quo, "status_quo", fn)
+  vi <- .points_2d(voter_ideals, "voter_ideals", fn)
+  n_samples <- .check_whole(n_samples, fn, "n_samples", 4,
+                            .Machine$integer.max)
   Winset$new(.Call("r_scs_winset_2d",
                    sq[1], sq[2], vi,
-                   .resolve_k(k),
+                   .resolve_k(k, fn),
                    as.integer(n_samples),
                    dist_config,
       PACKAGE = "socialchoicelab"))
@@ -166,6 +170,7 @@ winset_2d <- function(status_quo,
 #'
 #' @param status_quo Numeric vector of length 2.
 #' @param voter_ideals Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param weights Positive numeric vector of voter weights, exactly one per
 #'   voter. Any other length is an error.
 #' @param threshold Weight fraction in (0, 1] required for majority. Use 0.5
@@ -187,9 +192,12 @@ weighted_winset_2d <- function(status_quo,
                                threshold   = 0.5,
                                dist_config = make_dist_config(),
                                n_samples   = 64L) {
-  .check_weights_length(weights, voter_ideals, "weighted_winset_2d")
-  sq <- as.double(status_quo)
-  vi <- as.double(voter_ideals)
+  fn <- "weighted_winset_2d"
+  sq <- .point_2d(status_quo, "status_quo", fn)
+  vi <- .points_2d(voter_ideals, "voter_ideals", fn)
+  .check_weights_length(weights, vi, fn)
+  n_samples <- .check_whole(n_samples, fn, "n_samples", 4,
+                            .Machine$integer.max)
   w  <- as.double(weights)
   Winset$new(.Call("r_scs_weighted_winset_2d",
                    sq[1], sq[2], vi, w,
@@ -206,8 +214,10 @@ weighted_winset_2d <- function(status_quo,
 #'
 #' @param status_quo Numeric vector of length 2.
 #' @param voter_ideals Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param veto_ideals Numeric vector of veto player ideal points
 #'   \code{[x0, y0, ...]}, or \code{NULL} for no veto constraint.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param k Majority threshold: \code{"simple"} or a positive integer.
 #' @param n_samples Boundary quality (>= 4). Default: 64.
@@ -226,12 +236,19 @@ winset_with_veto_2d <- function(status_quo,
                                 dist_config = make_dist_config(),
                                 k           = "simple",
                                 n_samples   = 64L) {
-  sq   <- as.double(status_quo)
-  vi   <- as.double(voter_ideals)
-  veto <- if (is.null(veto_ideals)) double(0L) else as.double(veto_ideals)
+  fn   <- "winset_with_veto_2d"
+  sq   <- .point_2d(status_quo, "status_quo", fn)
+  vi   <- .points_2d(voter_ideals, "voter_ideals", fn)
+  veto <- if (is.null(veto_ideals)) {
+    double(0L)
+  } else {
+    .points_2d(veto_ideals, "veto_ideals", fn)
+  }
+  n_samples <- .check_whole(n_samples, fn, "n_samples", 4,
+                            .Machine$integer.max)
   Winset$new(.Call("r_scs_winset_with_veto_2d",
                    sq[1], sq[2], vi, veto,
-                   .resolve_k(k),
+                   .resolve_k(k, fn),
                    as.integer(n_samples),
                    dist_config,
       PACKAGE = "socialchoicelab"))

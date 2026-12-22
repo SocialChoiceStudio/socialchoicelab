@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from socialchoicelab._checks import check_choice, check_points_2d
 from socialchoicelab._error import _check, new_err_buf  # noqa: F401  re-exported
 from socialchoicelab._loader import _ffi, _lib
 
@@ -132,11 +133,7 @@ def make_dist_config(
     -------
     DistanceConfig
     """
-    dt = distance_type.lower()
-    if dt not in _DIST_TYPE_INT:
-        raise ValueError(
-            f"distance_type must be one of {list(_DIST_TYPE_INT)}, got {distance_type!r}."
-        )
+    dt = check_choice(distance_type, "make_dist_config", "distance_type", list(_DIST_TYPE_INT))
     return DistanceConfig(distance_type=dt, salience_weights=salience_weights, order_p=order_p)
 
 
@@ -163,11 +160,7 @@ def make_loss_config(
     -------
     LossConfig
     """
-    lt = loss_type.lower()
-    if lt not in _LOSS_TYPE_INT:
-        raise ValueError(
-            f"loss_type must be one of {list(_LOSS_TYPE_INT)}, got {loss_type!r}."
-        )
+    lt = check_choice(loss_type, "make_loss_config", "loss_type", list(_LOSS_TYPE_INT))
     return LossConfig(
         loss_type=lt,
         sensitivity=sensitivity,
@@ -230,11 +223,9 @@ def _to_cffi_dist(dist: DistanceConfig, n_dims: int = 2) -> tuple:
 
     The ``keepalive`` list must remain alive for the duration of the C call.
     """
-    dt_str = dist.distance_type.lower()
-    if dt_str not in _DIST_TYPE_INT:
-        raise ValueError(
-            f"distance_type must be one of {list(_DIST_TYPE_INT)}, got {dist.distance_type!r}."
-        )
+    dt_str = check_choice(
+        dist.distance_type, "DistanceConfig", "distance_type", list(_DIST_TYPE_INT)
+    )
     cfg = _ffi.new("SCS_DistanceConfig *")
     keepalive: list = []
     cfg.distance_type = _DIST_TYPE_INT[dt_str]
@@ -258,11 +249,7 @@ def _to_cffi_dist(dist: DistanceConfig, n_dims: int = 2) -> tuple:
 
 def _to_cffi_loss(loss: LossConfig):
     """Convert a LossConfig to a cffi SCS_LossConfig*."""
-    lt_str = loss.loss_type.lower()
-    if lt_str not in _LOSS_TYPE_INT:
-        raise ValueError(
-            f"loss_type must be one of {list(_LOSS_TYPE_INT)}, got {loss.loss_type!r}."
-        )
+    lt_str = check_choice(loss.loss_type, "LossConfig", "loss_type", list(_LOSS_TYPE_INT))
     cfg = _ffi.new("SCS_LossConfig *")
     cfg.loss_type = _LOSS_TYPE_INT[lt_str]
     cfg.sensitivity = _number(loss.sensitivity, "sensitivity", "LossConfig")
@@ -276,6 +263,18 @@ def _c_double_array(arr) -> tuple:
     a = np.asarray(arr, dtype=np.float64).ravel()
     buf = _ffi.cast("double *", _ffi.from_buffer(a))
     return buf, a  # keep `a` alive to keep `buf` valid
+
+
+def _c_points(points, fn: str, arg: str) -> tuple:
+    """Return (cffi double*, flat array, n_points) for a list of 2D points.
+
+    The shape is checked by ``check_points_2d``: a flat sequence with an even
+    number of values, or a 2D array with one row per point and 2 columns.
+    Keep the returned array alive while the buffer is in use.
+    """
+    a = check_points_2d(points, fn, arg)
+    buf = _ffi.cast("double *", _ffi.from_buffer(a))
+    return buf, a, a.size // 2
 
 
 def _c_int_array(arr) -> tuple:

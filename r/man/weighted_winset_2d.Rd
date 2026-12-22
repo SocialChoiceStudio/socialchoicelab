@@ -16,7 +16,8 @@ weighted_winset_2d(
 \arguments{
 \item{status_quo}{Numeric vector of length 2.}
 
-\item{voter_ideals}{Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.}
+\item{voter_ideals}{Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.
+A matrix with one row per point and 2 columns means the same.}
 
 \item{weights}{Positive numeric vector of voter weights, exactly one per
 voter. Any other length is an error.}

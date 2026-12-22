@@ -259,7 +259,7 @@ SEXP r_scs_approval_all_winners_spatial(SEXP alt_xy, SEXP voter_xy,
 SEXP r_scs_approval_scores_topk(SEXP ptr, SEXP k) {
     PROFILE_PREAMBLE(ptr);
     SEXP result = PROTECT(allocVector(INTSXP, n_alts));
-    scs_check(scs_approval_scores_topk(p, asInteger(k), INTEGER(result),
+    scs_check(scs_approval_scores_topk(p, scs_r_int(k, "k"), INTEGER(result),
                                        n_alts, err, SCS_ERR_BUF_SIZE),
               err);
     UNPROTECT(1);
@@ -269,11 +269,11 @@ SEXP r_scs_approval_scores_topk(SEXP ptr, SEXP k) {
 SEXP r_scs_approval_all_winners_topk(SEXP ptr, SEXP k) {
     PROFILE_PREAMBLE(ptr);
     int out_n;
-    scs_check(scs_approval_all_winners_topk(p, asInteger(k), NULL, 0, &out_n,
+    scs_check(scs_approval_all_winners_topk(p, scs_r_int(k, "k"), NULL, 0, &out_n,
                                             err, SCS_ERR_BUF_SIZE),
               err);
     SEXP result = PROTECT(allocVector(INTSXP, out_n));
-    scs_check(scs_approval_all_winners_topk(p, asInteger(k), INTEGER(result),
+    scs_check(scs_approval_all_winners_topk(p, scs_r_int(k, "k"), INTEGER(result),
                                             out_n, &out_n, err,
                                             SCS_ERR_BUF_SIZE),
               err);

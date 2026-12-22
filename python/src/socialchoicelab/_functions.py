@@ -12,12 +12,19 @@ from collections.abc import Mapping
 
 import numpy as np
 
+from socialchoicelab._checks import (
+    INT_MAX,
+    check_flat_point,
+    check_whole,
+    describe_value as _describe_value,
+)
 from socialchoicelab._error import SCSError, _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._types import (
     DistanceConfig,
     LossConfig,
     _c_double_array,
+    _c_points,
     _check_weights_length,
     _to_cffi_dist,
     _to_cffi_loss,
@@ -64,20 +71,6 @@ def _level_set_field_meaning(field: str, type_name: str) -> str:
         "exponent_p": "the exponent",
         "vertices": "the 4 corner points",
     }[field]
-
-
-def _describe_value(x) -> str:
-    """Describe a rejected value in a few words for an error message."""
-    if x is None:
-        return "None"
-    if isinstance(x, (str, bool, numbers.Number)):
-        return repr(x)
-    if isinstance(x, np.ndarray):
-        return f"an array of shape {x.shape}"
-    try:
-        return f"a {type(x).__name__} of length {len(x)}"
-    except TypeError:
-        return f"an object of type '{type(x).__name__}'"
 
 
 def _check_level_set(level_set, fn: str) -> dict:
@@ -207,11 +200,15 @@ def calculate_distance(
     -------
     float
     """
-    ip = np.asarray(ideal_point, dtype=np.float64).ravel()
-    ap = np.asarray(alt_point, dtype=np.float64).ravel()
+    ip = check_flat_point(ideal_point, "calculate_distance", "ideal_point")
+    ap = check_flat_point(alt_point, "calculate_distance", "alt_point")
     n_dims = len(ip)
     if len(ap) != n_dims:
-        raise ValueError(f"ideal_point has {n_dims} elements but alt_point has {len(ap)}.")
+        raise ValueError(
+            f"calculate_distance: ideal_point has {n_dims} coordinates but "
+            f"alt_point has {len(ap)}. Supply two points with the same number "
+            "of coordinates."
+        )
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=n_dims)
@@ -474,6 +471,7 @@ def level_set_to_polygon(level_set: dict, num_samples: int = 64) -> np.ndarray:
         ``param0`` and ``param1`` must not be negative.  Keys a type does not
         use are ignored.
     """
+    num_samples = check_whole(num_samples, "level_set_to_polygon", "num_samples", 3, INT_MAX)
     checked = _check_level_set(level_set, "level_set_to_polygon")
     ls = _ffi.new("SCS_LevelSet2d *")
     ls.type = _LEVEL_SET_TYPE_CODES[checked["type"]]
@@ -517,6 +515,7 @@ def level_set_polygon_2d(
     Equivalent to :func:`level_set_2d` followed by :func:`level_set_to_polygon`,
     without building an intermediate dict in Python.
     """
+    num_samples = check_whole(num_samples, "level_set_polygon_2d", "num_samples", 3, INT_MAX)
     if loss_config is None:
         loss_config = LossConfig()
     if dist_config is None:
@@ -598,6 +597,7 @@ def ic_polygon_2d(
     -------
     numpy.ndarray of shape ``(n_pts, 2)``.
     """
+    num_samples = check_whole(num_samples, "ic_polygon_2d", "num_samples", 3, INT_MAX)
     if loss_config is None:
         loss_config = LossConfig()
     if dist_config is None:
@@ -646,9 +646,7 @@ def convex_hull_2d(points) -> np.ndarray:
     numpy.ndarray of shape ``(n_hull, 2)``
         Hull vertices in counter-clockwise order.
     """
-    pts = np.asarray(points, dtype=np.float64).ravel()
-    n_points = len(pts) // 2
-    pts_buf = _ffi.cast("double *", _ffi.from_buffer(pts))
+    pts_buf, pts, n_points = _c_points(points, "convex_hull_2d", "points")
     out_xy = _ffi.new("double[]", n_points * 2)
     out_n = _ffi.new("int *")
     err = new_err_buf()
@@ -676,6 +674,7 @@ def majority_prefers_2d(
         Second alternative.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` array of voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -686,11 +685,11 @@ def majority_prefers_2d(
     bool
         ``True`` if A defeats B under k-majority.
     """
+    k = check_whole(k, "majority_prefers_2d", "k", -INT_MAX, INT_MAX)
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    xy_buf, xy_arr = _c_double_array(voter_ideals_xy)
-    n_voters = len(xy_arr) // 2
+    xy_buf, xy_arr, n_voters = _c_points(voter_ideals_xy, "majority_prefers_2d", "voter_ideals_xy")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(
@@ -724,6 +723,7 @@ def weighted_majority_prefers_2d(
         Second alternative.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     weights:
         Voter weights, exactly one per voter (all must be > 0).  Any other
         length raises ``ValueError``.
@@ -739,9 +739,10 @@ def weighted_majority_prefers_2d(
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    xy_buf, xy_arr = _c_double_array(voter_ideals_xy)
+    xy_buf, xy_arr, n_voters = _c_points(
+        voter_ideals_xy, "weighted_majority_prefers_2d", "voter_ideals_xy"
+    )
     w_buf, w_arr = _c_double_array(weights)
-    n_voters = len(xy_arr) // 2
     _check_weights_length(w_arr, n_voters, "weighted_majority_prefers_2d")
     out = _ffi.new("int *")
     err = new_err_buf()
@@ -775,8 +776,10 @@ def pairwise_matrix_2d(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -786,13 +789,12 @@ def pairwise_matrix_2d(
     -------
     numpy.ndarray of shape ``(n_alts, n_alts)`` and dtype ``int32``.
     """
+    k = check_whole(k, "pairwise_matrix_2d", "k", -INT_MAX, INT_MAX)
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "pairwise_matrix_2d", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals_xy, "pairwise_matrix_2d", "voter_ideals_xy")
     # C API returns row-major; numpy is also row-major, so no transposition needed.
     mat = np.zeros((n_alts, n_alts), dtype=np.int32)
     mat_buf = _ffi.cast("int *", _ffi.from_buffer(mat))

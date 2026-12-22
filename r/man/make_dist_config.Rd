@@ -12,7 +12,8 @@ make_dist_config(
 )
 }
 \arguments{
-\item{distance_type}{Character. One of \code{"euclidean"} (L2, default),
+\item{distance_type}{Character. Any other value, including a number, is
+an error. One of \code{"euclidean"} (L2, default),
 \code{"manhattan"} (L1), \code{"chebyshev"} (L∞), or
 \code{"minkowski"} (general Lp).}
 

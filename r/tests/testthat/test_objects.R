@@ -58,7 +58,9 @@ test_that("stream PRNG functions error on wrong object type", {
   expect_error(
     plurality_one_winner(prof, tie_break = "random",
                          stream_manager = list(), stream_name = "s"),
-    "Expected a StreamManager"
+    paste0("stream_manager must be a StreamManager object, but got an ",
+           "object of class 'list'. Create one with stream_manager(master_seed)."),
+    fixed = TRUE
   )
 })
 
@@ -92,8 +94,12 @@ test_that("Profile$get_ranking returns a 1-based permutation", {
 test_that("Profile$get_ranking errors on out-of-range voter index", {
   skip_without_lib()
   prof <- profile_build_spatial(.alts, .voters)
-  expect_error(prof$get_ranking(0L), "out of range")
-  expect_error(prof$get_ranking(4L), "out of range")
+  expect_error(
+    prof$get_ranking(0L),
+    "get_ranking: voter is 0L, but it must be a single whole number from 1 to 3.",
+    fixed = TRUE
+  )
+  expect_error(prof$get_ranking(4L), "voter is 4L, but it must be", fixed = TRUE)
 })
 
 test_that("Profile$export returns integer matrix with correct dimnames", {
@@ -169,7 +175,8 @@ test_that("profile_impartial_culture returns Profile with correct dims", {
 
 test_that("profile functions error when a non-Profile is passed", {
   skip_without_lib()
-  expect_error(plurality_scores(list()), "Expected a Profile")
+  expect_error(plurality_scores(list()), "profile must be a Profile object",
+               fixed = TRUE)
 })
 
 # ---------------------------------------------------------------------------
@@ -247,5 +254,5 @@ test_that("Winset boolean ops return new Winset objects", {
 test_that("Winset boolean ops error when a non-Winset is passed as other", {
   skip_without_lib()
   ws <- winset_2d(c(0.1, 0.1), .voters)
-  expect_error(ws$union(list()), "Expected a Winset")
+  expect_error(ws$union(list()), "other must be a Winset object", fixed = TRUE)
 })

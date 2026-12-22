@@ -8,7 +8,8 @@ geometric_mean_2d(voter_ideals)
 }
 \arguments{
 \item{voter_ideals}{Flat numeric vector \code{[x0, y0, ...]} of voter ideal
-coordinates (length 2 * n_voters). All values must be > 0.}
+coordinates (length 2 * n_voters). All values must be > 0.
+A matrix with one row per point and 2 columns means the same.}
 }
 \value{
 Named list \code{list(x, y)} with the geometric mean coordinates.

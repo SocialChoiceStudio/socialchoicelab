@@ -664,7 +664,7 @@ animate_competition_canvas <- function(trace,
         bnd_wrap <- .Call("r_scs_winset_2d_export_boundary",
                           as.double(seat_pos[1L]), as.double(seat_pos[2L]),
                           voter_ideals_flat,
-                          .resolve_k(winset_k),
+                          .resolve_k(winset_k, "animate_competition_canvas"),
                           as.integer(winset_num_samples),
                           winset_dist_config,
                           PACKAGE = "socialchoicelab")

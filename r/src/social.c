@@ -113,7 +113,7 @@ SEXP r_scs_is_pareto_efficient(SEXP ptr, SEXP alt_0based) {
     if (!p) Rf_error("Profile handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
-    scs_check(scs_is_pareto_efficient(p, asInteger(alt_0based), &out, err,
+    scs_check(scs_is_pareto_efficient(p, scs_r_int(alt_0based, "alt"), &out, err,
                                       SCS_ERR_BUF_SIZE),
               err);
     return ScalarLogical(out);
@@ -153,7 +153,7 @@ SEXP r_scs_is_condorcet_consistent(SEXP ptr, SEXP alt_0based) {
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
     scs_check(scs_is_selected_by_condorcet_consistent_rules(
-                  p, asInteger(alt_0based), &out, err, SCS_ERR_BUF_SIZE),
+                  p, scs_r_int(alt_0based, "alt"), &out, err, SCS_ERR_BUF_SIZE),
               err);
     return ScalarLogical(out);
 }
@@ -165,7 +165,7 @@ SEXP r_scs_is_majority_consistent(SEXP ptr, SEXP alt_0based) {
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
     scs_check(scs_is_selected_by_majority_consistent_rules(
-                  p, asInteger(alt_0based), &out, err, SCS_ERR_BUF_SIZE),
+                  p, scs_r_int(alt_0based, "alt"), &out, err, SCS_ERR_BUF_SIZE),
               err);
     return ScalarLogical(out);
 }

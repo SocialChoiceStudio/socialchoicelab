@@ -8,10 +8,12 @@ profile_build_spatial(alt_xy, voter_ideals, dist_config = make_dist_config())
 }
 \arguments{
 \item{alt_xy}{Numeric vector \code{[x0, y0, x1, y1, ...]} of alternative
-coordinates (length = 2 * n_alts).}
+coordinates (length = 2 * n_alts).
+A matrix with one row per point and 2 columns means the same.}
 
 \item{voter_ideals}{Numeric vector \code{[x0, y0, ...]} of voter ideal
-point coordinates (length = 2 * n_voters).}
+point coordinates (length = 2 * n_voters).
+A matrix with one row per point and 2 columns means the same.}
 
 \item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
 }

@@ -16,7 +16,8 @@ winset_2d(
 \item{status_quo}{Numeric vector of length 2: \code{c(x, y)}.}
 
 \item{voter_ideals}{Numeric vector \code{[x0, y0, x1, y1, ...]} of length
-2 * n_voters.}
+2 * n_voters.
+A matrix with one row per point and 2 columns means the same.}
 
 \item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
 

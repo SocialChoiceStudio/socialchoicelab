@@ -136,10 +136,9 @@ pareto_set <- function(profile) {
 #' }
 #' @export
 is_pareto_efficient <- function(profile, alt) {
-  alt <- as.integer(alt)
-  d   <- profile$dims()
-  .check_alt_index(alt, d$n_alts, "is_pareto_efficient")
-  .Call("r_scs_is_pareto_efficient", .prof_ptr(profile), alt - 1L,
+  ptr <- .prof_ptr(profile)
+  alt <- .check_alt_index(alt, profile$dims()$n_alts, "is_pareto_efficient")
+  .Call("r_scs_is_pareto_efficient", ptr, alt - 1L,
       PACKAGE = "socialchoicelab")
 }
 
@@ -197,10 +196,9 @@ condorcet_winner_profile <- function(profile) {
 #' }
 #' @export
 is_condorcet_consistent <- function(profile, alt) {
-  alt <- as.integer(alt)
-  d   <- profile$dims()
-  .check_alt_index(alt, d$n_alts, "is_condorcet_consistent")
-  .Call("r_scs_is_condorcet_consistent", .prof_ptr(profile), alt - 1L,
+  ptr <- .prof_ptr(profile)
+  alt <- .check_alt_index(alt, profile$dims()$n_alts, "is_condorcet_consistent")
+  .Call("r_scs_is_condorcet_consistent", ptr, alt - 1L,
       PACKAGE = "socialchoicelab")
 }
 
@@ -221,10 +219,9 @@ is_condorcet_consistent <- function(profile, alt) {
 #' }
 #' @export
 is_majority_consistent <- function(profile, alt) {
-  alt <- as.integer(alt)
-  d   <- profile$dims()
-  .check_alt_index(alt, d$n_alts, "is_majority_consistent")
-  .Call("r_scs_is_majority_consistent", .prof_ptr(profile), alt - 1L,
+  ptr <- .prof_ptr(profile)
+  alt <- .check_alt_index(alt, profile$dims()$n_alts, "is_majority_consistent")
+  .Call("r_scs_is_majority_consistent", ptr, alt - 1L,
       PACKAGE = "socialchoicelab")
 }
 

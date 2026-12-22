@@ -7,7 +7,8 @@
 core_2d(voter_ideals, dist_config = make_dist_config(), k = "simple")
 }
 \arguments{
-\item{voter_ideals}{Flat numeric vector of voter ideal coordinates.}
+\item{voter_ideals}{Flat numeric vector of voter ideal coordinates.
+A matrix with one row per point and 2 columns means the same.}
 
 \item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
 

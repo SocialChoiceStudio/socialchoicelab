@@ -15,8 +15,8 @@
 
 SEXP r_scs_draw_voters(SEXP n_voters_s, SEXP n_dims_s, SEXP sampler_cfg,
                        SEXP mgr_ptr, SEXP stream_name_s) {
-    int n_voters = asInteger(n_voters_s);
-    int n_dims   = asInteger(n_dims_s);
+    int n_voters = scs_r_int(n_voters_s, "n_voters");
+    int n_dims   = scs_r_int(n_dims_s, "n_dims");
 
     /* Extract sampler config from positional list: [[1]] kind, [[2]] param1,
      * [[3]] param2.  The R make_voter_sampler() constructor guarantees this. */
@@ -87,8 +87,8 @@ SEXP r_scs_profile_build_spatial(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg) {
 
 SEXP r_scs_profile_from_utility_matrix(SEXP utilities, SEXP n_voters_s,
                                         SEXP n_alts_s) {
-    const int n_voters = asInteger(n_voters_s);
-    const int n_alts = asInteger(n_alts_s);
+    const int n_voters = scs_r_int(n_voters_s, "n_voters");
+    const int n_alts = scs_r_int(n_alts_s, "n_alts");
     if (n_voters == NA_INTEGER || n_alts == NA_INTEGER || n_voters < 0 ||
         n_alts < 0) {
         Rf_error(
@@ -116,7 +116,7 @@ SEXP r_scs_profile_impartial_culture(SEXP n_voters_s, SEXP n_alts_s,
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     SCS_Profile *p = scs_profile_impartial_culture(
-        asInteger(n_voters_s), asInteger(n_alts_s), mgr,
+        scs_r_int(n_voters_s, "n_voters"), scs_r_int(n_alts_s, "n_alts"), mgr,
         scs_r_stream_name(stream_name), err, SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
 }
@@ -131,7 +131,7 @@ SEXP r_scs_profile_uniform_spatial(SEXP n_voters_s, SEXP n_alts_s, SEXP lo_s,
     char err[SCS_ERR_BUF_SIZE] = {0};
     /* Only 2D is supported in the current binding scope. */
     SCS_Profile *p = scs_profile_uniform_spatial(
-        asInteger(n_voters_s), asInteger(n_alts_s), 2, asReal(lo_s),
+        scs_r_int(n_voters_s, "n_voters"), scs_r_int(n_alts_s, "n_alts"), 2, asReal(lo_s),
         asReal(hi_s), &dc, mgr, scs_r_stream_name(stream_name), err,
         SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
@@ -147,7 +147,7 @@ SEXP r_scs_profile_gaussian_spatial(SEXP n_voters_s, SEXP n_alts_s,
         Rf_error("StreamManager handle is NULL or has already been destroyed.");
     char err[SCS_ERR_BUF_SIZE] = {0};
     SCS_Profile *p = scs_profile_gaussian_spatial(
-        asInteger(n_voters_s), asInteger(n_alts_s), 2, asReal(mean_s),
+        scs_r_int(n_voters_s, "n_voters"), scs_r_int(n_alts_s, "n_alts"), 2, asReal(mean_s),
         asReal(stddev_s), &dc, mgr, scs_r_stream_name(stream_name), err,
         SCS_ERR_BUF_SIZE);
     return wrap_profile(p, err);
@@ -203,7 +203,7 @@ SEXP r_scs_profile_get_ranking(SEXP ptr, SEXP voter_0based) {
     scs_check(scs_profile_dims(p, &n_voters, &n_alts, err, SCS_ERR_BUF_SIZE),
               err);
     SEXP result = PROTECT(allocVector(INTSXP, n_alts));
-    scs_check(scs_profile_get_ranking(p, asInteger(voter_0based),
+    scs_check(scs_profile_get_ranking(p, scs_r_int(voter_0based, "voter"),
                                       INTEGER(result), n_alts, err,
                                       SCS_ERR_BUF_SIZE),
               err);

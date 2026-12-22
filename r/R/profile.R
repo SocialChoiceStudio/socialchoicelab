@@ -45,13 +45,10 @@ Profile <- R6::R6Class(
     #' @return Integer vector of length n_alts. \code{result[r]} is the 1-based
     #'   alternative index at rank \code{r} (rank 1 = most preferred).
     get_ranking = function(voter) {
-      voter <- as.integer(voter)
       d <- .Call("r_scs_profile_dims", private$ptr,
       PACKAGE = "socialchoicelab")
-      if (voter < 1L || voter > d$n_voters) {
-        stop("get_ranking: voter ", voter, " is out of range [1, ",
-             d$n_voters, "].")
-      }
+      voter <- as.integer(.check_whole(voter, "get_ranking", "voter", 1,
+                                       d$n_voters))
       .Call("r_scs_profile_get_ranking", private$ptr, voter - 1L,
       PACKAGE = "socialchoicelab")
     },
@@ -86,8 +83,10 @@ Profile <- R6::R6Class(
 #'
 #' @param alt_xy Numeric vector \code{[x0, y0, x1, y1, ...]} of alternative
 #'   coordinates (length = 2 * n_alts).
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param voter_ideals Numeric vector \code{[x0, y0, ...]} of voter ideal
 #'   point coordinates (length = 2 * n_voters).
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @return A \code{\link{Profile}} object.
 #' @examples
@@ -101,8 +100,10 @@ Profile <- R6::R6Class(
 profile_build_spatial <- function(alt_xy,
                                   voter_ideals,
                                   dist_config = make_dist_config()) {
+  fn <- "profile_build_spatial"
   Profile$new(.Call("r_scs_profile_build_spatial",
-                    as.double(alt_xy), as.double(voter_ideals), dist_config,
+                    .points_2d(alt_xy, "alt_xy", fn),
+                    .points_2d(voter_ideals, "voter_ideals", fn), dist_config,
       PACKAGE = "socialchoicelab"))
 }
 
@@ -185,6 +186,9 @@ profile_from_utility_matrix <- function(utilities, n_voters, n_alts) {
 #' @export
 profile_impartial_culture <- function(n_voters, n_alts,
                                       stream_manager, stream_name) {
+  fn <- "profile_impartial_culture"
+  n_voters <- .check_whole(n_voters, fn, "n_voters", 1, .Machine$integer.max)
+  n_alts <- .check_whole(n_alts, fn, "n_alts", 1, .Machine$integer.max)
   Profile$new(.Call("r_scs_profile_impartial_culture",
                     as.integer(n_voters), as.integer(n_alts),
                     .sm_ptr(stream_manager),
@@ -219,6 +223,9 @@ profile_uniform_spatial <- function(n_voters, n_alts,
                                     dist_config    = make_dist_config(),
                                     stream_manager,
                                     stream_name) {
+  fn <- "profile_uniform_spatial"
+  n_voters <- .check_whole(n_voters, fn, "n_voters", 1, .Machine$integer.max)
+  n_alts <- .check_whole(n_alts, fn, "n_alts", 1, .Machine$integer.max)
   Profile$new(.Call("r_scs_profile_uniform_spatial",
                     as.integer(n_voters), as.integer(n_alts),
                     as.double(lo), as.double(hi),
@@ -254,6 +261,9 @@ profile_gaussian_spatial <- function(n_voters, n_alts,
                                      dist_config    = make_dist_config(),
                                      stream_manager,
                                      stream_name) {
+  fn <- "profile_gaussian_spatial"
+  n_voters <- .check_whole(n_voters, fn, "n_voters", 1, .Machine$integer.max)
+  n_alts <- .check_whole(n_alts, fn, "n_alts", 1, .Machine$integer.max)
   Profile$new(.Call("r_scs_profile_gaussian_spatial",
                     as.integer(n_voters), as.integer(n_alts),
                     as.double(mean), as.double(stddev),

@@ -308,7 +308,9 @@ scoring_rule_one_winner <- function(profile, score_weights,
 #'
 #' @param alts Flat numeric vector \code{[x0, y0, ...]} of alternative
 #'   coordinates (length = 2 * n_alts).
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param threshold Non-negative approval radius.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @return Integer vector of length n_alts (approval counts).
@@ -321,8 +323,10 @@ scoring_rule_one_winner <- function(profile, score_weights,
 #' @export
 approval_scores_spatial <- function(alts, voter_ideals, threshold,
                                      dist_config = make_dist_config()) {
+  fn <- "approval_scores_spatial"
   scores <- .Call("r_scs_approval_scores_spatial",
-                  as.double(alts), as.double(voter_ideals),
+                  .points_2d(alts, "alts", fn),
+                  .points_2d(voter_ideals, "voter_ideals", fn),
                   as.double(threshold), dist_config,
       PACKAGE = "socialchoicelab")
   names(scores) <- paste0("alt", seq_along(scores))
@@ -343,8 +347,10 @@ approval_scores_spatial <- function(alts, voter_ideals, threshold,
 #' @export
 approval_all_winners_spatial <- function(alts, voter_ideals, threshold,
                                           dist_config = make_dist_config()) {
+  fn <- "approval_all_winners_spatial"
   .Call("r_scs_approval_all_winners_spatial",
-        as.double(alts), as.double(voter_ideals),
+        .points_2d(alts, "alts", fn),
+        .points_2d(voter_ideals, "voter_ideals", fn),
         as.double(threshold), dist_config,
       PACKAGE = "socialchoicelab")
 }
@@ -367,8 +373,10 @@ approval_all_winners_spatial <- function(alts, voter_ideals, threshold,
 #' }
 #' @export
 approval_scores_topk <- function(profile, k) {
+  ptr <- .prof_ptr(profile)
+  k <- .check_whole(k, "approval_scores_topk", "k", 1, .Machine$integer.max)
   scores <- .Call("r_scs_approval_scores_topk",
-                  .prof_ptr(profile), as.integer(k),
+                  ptr, as.integer(k),
       PACKAGE = "socialchoicelab")
   names(scores) <- paste0("alt", seq_along(scores))
   scores
@@ -386,7 +394,10 @@ approval_scores_topk <- function(profile, k) {
 #' }
 #' @export
 approval_all_winners_topk <- function(profile, k) {
+  ptr <- .prof_ptr(profile)
+  k <- .check_whole(k, "approval_all_winners_topk", "k", 1,
+                    .Machine$integer.max)
   .Call("r_scs_approval_all_winners_topk",
-        .prof_ptr(profile), as.integer(k),
+        ptr, as.integer(k),
       PACKAGE = "socialchoicelab")
 }

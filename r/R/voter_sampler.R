@@ -32,11 +32,16 @@ NULL
 #' s <- make_voter_sampler("uniform", lo = -1, hi = 1)
 #' }
 #' @export
-make_voter_sampler <- function(kind = c("gaussian", "uniform"),
+make_voter_sampler <- function(kind = "gaussian",
                                mean = 0.0, sd = 1.0,
                                lo = -1.0, hi = 1.0) {
-  kind <- match.arg(kind)
+  fn <- "make_voter_sampler"
+  kind <- c("gaussian", "uniform")[
+    .check_choice(kind, "kind", fn, c("gaussian", "uniform"))
+  ]
   if (kind == "gaussian") {
+    .check_number(mean, "mean", fn)
+    .check_number(sd, "sd", fn)
     if (!is.finite(mean))
       stop("make_voter_sampler: mean must be finite.")
     if (!is.finite(sd) || sd <= 0)
@@ -45,6 +50,8 @@ make_voter_sampler <- function(kind = c("gaussian", "uniform"),
     param1   <- as.double(mean)
     param2   <- as.double(sd)
   } else {
+    .check_number(lo, "lo", fn)
+    .check_number(hi, "hi", fn)
     if (!is.finite(lo) || !is.finite(hi))
       stop("make_voter_sampler: lo and hi must be finite.")
     if (lo >= hi)
@@ -90,6 +97,9 @@ draw_voters <- function(n, sampler, stream_manager, stream_name,
                         n_dims = 2L) {
   if (!inherits(sampler, "VoterSamplerConfig"))
     stop("draw_voters: sampler must be a VoterSamplerConfig from make_voter_sampler().")
+  n <- .check_whole(n, "draw_voters", "n", 1, 1073741823)
+  n_dims <- .check_whole(n_dims, "draw_voters", "n_dims", 1,
+                         .Machine$integer.max)
   .Call("r_scs_draw_voters",
         as.integer(n),
         as.integer(n_dims),

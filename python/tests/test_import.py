@@ -55,10 +55,10 @@ def test_make_loss_config_invalid():
 
 def test_threshold_loss_is_no_longer_accepted():
     # Threshold loss was removed (owner decision 2026-12-21: no voting source).
-    with pytest.raises(ValueError, match=r"loss_type must be one of "
-                       r"\['linear', 'quadratic', 'gaussian'\], got 'threshold'"):
+    with pytest.raises(ValueError, match="make_loss_config: unknown loss_type "
+                       "'threshold'. Choose one of: linear, quadratic, gaussian."):
         scl.make_loss_config("threshold")
-    with pytest.raises(ValueError, match="got 'threshold'"):
+    with pytest.raises(ValueError, match="unknown loss_type 'threshold'"):
         scl.distance_to_utility(1.0, scl.LossConfig(loss_type="threshold"))
     with pytest.raises(TypeError, match="threshold"):
         scl.make_loss_config(threshold=0.5)

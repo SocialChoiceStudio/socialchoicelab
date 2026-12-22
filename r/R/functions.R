@@ -46,8 +46,8 @@ scs_version <- function() {
 #' }
 #' @export
 calculate_distance <- function(ideal, alt, dist_config = make_dist_config()) {
-  .check_numeric_vector(ideal, "ideal", "calculate_distance")
-  .check_numeric_vector(alt, "alt", "calculate_distance")
+  .check_flat_point(ideal, "ideal", "calculate_distance")
+  .check_flat_point(alt, "alt", "calculate_distance")
   n_weights <- length(dist_config[["weights"]])
   if (length(ideal) != n_weights || length(alt) != n_weights) {
     stop(
@@ -237,6 +237,8 @@ level_set_2d <- function(ideal_x, ideal_y, utility_level,
 #' @export
 level_set_to_polygon <- function(level_set, n_samples = 64L) {
   level_set <- .check_level_set(level_set, "level_set_to_polygon")
+  n_samples <- .check_whole(n_samples, "level_set_to_polygon", "n_samples",
+                            3, .Machine$integer.max)
   .Call("r_scs_level_set_to_polygon", level_set, as.integer(n_samples),
       PACKAGE = "socialchoicelab")
 }
@@ -266,6 +268,8 @@ level_set_polygon_2d <- function(ideal_x, ideal_y, utility_level,
                                     loss_config = make_loss_config(),
                                     dist_config = make_dist_config(),
                                     n_samples = 64L) {
+  n_samples <- .check_whole(n_samples, "level_set_polygon_2d", "n_samples",
+                            3, .Machine$integer.max)
   .Call("r_scs_level_set_polygon_2d",
         as.double(ideal_x), as.double(ideal_y), as.double(utility_level),
         loss_config, dist_config, as.integer(n_samples),
@@ -292,6 +296,8 @@ ic_polygon_2d <- function(ideal_x, ideal_y, sq_x, sq_y,
                            loss_config = make_loss_config(),
                            dist_config = make_dist_config(),
                            n_samples = 64L) {
+  n_samples <- .check_whole(n_samples, "ic_polygon_2d", "n_samples",
+                            3, .Machine$integer.max)
   .Call("r_scs_ic_polygon_2d",
         as.double(ideal_x), as.double(ideal_y),
         as.double(sq_x), as.double(sq_y),
@@ -310,6 +316,7 @@ ic_polygon_2d <- function(ideal_x, ideal_y, sq_x, sq_y,
 #'
 #' @param points Flat numeric vector \code{[x0, y0, x1, y1, ...]} of length
 #'   2 * n_points.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @return Numeric matrix (n_hull × 2) with columns \code{x} and \code{y}.
 #' @examples
 #' \dontrun{
@@ -320,7 +327,7 @@ ic_polygon_2d <- function(ideal_x, ideal_y, sq_x, sq_y,
 #' }
 #' @export
 convex_hull_2d <- function(points) {
-  .Call("r_scs_convex_hull_2d", as.double(points),
+  .Call("r_scs_convex_hull_2d", .points_2d(points, "points", "convex_hull_2d"),
       PACKAGE = "socialchoicelab")
 }
 
@@ -337,6 +344,7 @@ convex_hull_2d <- function(points) {
 #' @param b Numeric vector of length 2: \code{c(x, y)} of point B.
 #' @param voter_ideals Flat numeric vector \code{[x0, y0, ...]} of voter
 #'   ideal points (length = 2 * n_voters).
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param k Majority threshold: \code{"simple"} for ⌊n/2⌋ + 1, or a positive
 #'   integer.
@@ -351,10 +359,13 @@ convex_hull_2d <- function(points) {
 majority_prefers_2d <- function(a, b, voter_ideals,
                                  dist_config = make_dist_config(),
                                  k = "simple") {
-  av <- as.double(a); bv <- as.double(b)
+  fn <- "majority_prefers_2d"
+  av <- .point_2d(a, "a", fn)
+  bv <- .point_2d(b, "b", fn)
   .Call("r_scs_majority_prefers_2d",
         av[1], av[2], bv[1], bv[2],
-        as.double(voter_ideals), dist_config, .resolve_k(k),
+        .points_2d(voter_ideals, "voter_ideals", fn), dist_config,
+        .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
 }
 
@@ -366,7 +377,9 @@ majority_prefers_2d <- function(a, b, voter_ideals,
 #'
 #' @param alts Flat numeric vector \code{[x0, y0, ...]} of alternative
 #'   coordinates (length = 2 * n_alts).
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param k Majority threshold.
 #' @return Integer matrix (n_alts × n_alts) with row and column names
@@ -382,10 +395,12 @@ majority_prefers_2d <- function(a, b, voter_ideals,
 pairwise_matrix_2d <- function(alts, voter_ideals,
                                 dist_config = make_dist_config(),
                                 k = "simple") {
-  alt_xy <- as.double(alts)
-  n_alts <- as.integer(length(alt_xy) / 2L)
+  fn <- "pairwise_matrix_2d"
+  alt_xy <- .points_2d(alts, "alts", fn)
+  n_alts <- length(alt_xy) %/% 2L
   result <- .Call("r_scs_pairwise_matrix_2d",
-                  alt_xy, as.double(voter_ideals), dist_config, .resolve_k(k),
+                  alt_xy, .points_2d(voter_ideals, "voter_ideals", fn),
+                  dist_config, .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
   alt_names <- paste0("alt", seq_len(n_alts))
   dimnames(result) <- list(alt_names, alt_names)
@@ -399,6 +414,7 @@ pairwise_matrix_2d <- function(alts, voter_ideals,
 #'
 #' @param a,b Numeric vectors of length 2: ideal-point coordinates.
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
+#'   A matrix with one row per point and 2 columns means the same.
 #' @param weights Positive numeric vector of voter weights, exactly one per
 #'   voter. Any other length is an error.
 #' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
@@ -416,11 +432,14 @@ pairwise_matrix_2d <- function(alts, voter_ideals,
 weighted_majority_prefers_2d <- function(a, b, voter_ideals, weights,
                                           dist_config = make_dist_config(),
                                           threshold = 0.5) {
-  .check_weights_length(weights, voter_ideals, "weighted_majority_prefers_2d")
-  av <- as.double(a); bv <- as.double(b)
+  fn <- "weighted_majority_prefers_2d"
+  av <- .point_2d(a, "a", fn)
+  bv <- .point_2d(b, "b", fn)
+  vi <- .points_2d(voter_ideals, "voter_ideals", fn)
+  .check_weights_length(weights, vi, fn)
   .Call("r_scs_weighted_majority_prefers_2d",
         av[1], av[2], bv[1], bv[2],
-        as.double(voter_ideals), as.double(weights),
+        vi, as.double(weights),
         dist_config, as.double(threshold),
       PACKAGE = "socialchoicelab")
 }

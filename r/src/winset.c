@@ -41,7 +41,7 @@ SEXP r_scs_winset_2d(SEXP sqx, SEXP sqy, SEXP voter_xy, SEXP k_s,
     int n_voters = scs_len_div(voter_xy, 2);
     SCS_Winset *ws =
         scs_winset_2d(asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                      asInteger(k_s), asInteger(samples_s), err,
+                      scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), err,
                       SCS_ERR_BUF_SIZE);
     return wrap_winset(ws, err);
 }
@@ -57,7 +57,7 @@ SEXP r_scs_weighted_winset_2d(SEXP sqx, SEXP sqy, SEXP voter_xy, SEXP weights,
                        "one weight per voter");
     SCS_Winset *ws = scs_weighted_winset_2d(
         asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, REAL(weights), &dc,
-        asReal(threshold_s), asInteger(samples_s), err, SCS_ERR_BUF_SIZE);
+        asReal(threshold_s), scs_r_int(samples_s, "n_samples"), err, SCS_ERR_BUF_SIZE);
     return wrap_winset(ws, err);
 }
 
@@ -71,7 +71,7 @@ SEXP r_scs_winset_with_veto_2d(SEXP sqx, SEXP sqy, SEXP voter_xy,
     const double *veto_ptr = (n_veto > 0) ? REAL(veto_xy) : NULL;
     SCS_Winset *ws = scs_winset_with_veto_2d(
         asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc, veto_ptr,
-        n_veto, asInteger(k_s), asInteger(samples_s), err, SCS_ERR_BUF_SIZE);
+        n_veto, scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), err, SCS_ERR_BUF_SIZE);
     return wrap_winset(ws, err);
 }
 
@@ -221,7 +221,7 @@ SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
     int is_empty = 0, nx = 0, np = 0;
     scs_check(scs_winset_2d_export_boundary(
                   asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                  asInteger(k_s), asInteger(samples_s), &is_empty, NULL, 0, NULL,
+                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), &is_empty, NULL, 0, NULL,
                   0, NULL, &nx, &np, err, SCS_ERR_BUF_SIZE),
               err);
 
@@ -246,7 +246,7 @@ SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
     is_empty = 0;
     scs_check(scs_winset_2d_export_boundary(
                   asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                  asInteger(k_s), asInteger(samples_s), &is_empty, tmp_xy, nx,
+                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), &is_empty, tmp_xy, nx,
                   tmp_starts, np, tmp_holes, &nx2, &np2, err, SCS_ERR_BUF_SIZE),
               err);
 

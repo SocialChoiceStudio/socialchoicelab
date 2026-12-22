@@ -8,7 +8,8 @@ centroid_2d(voter_ideals)
 }
 \arguments{
 \item{voter_ideals}{Flat numeric vector \code{[x0, y0, ...]} of voter ideal
-coordinates (length 2 * n_voters).}
+coordinates (length 2 * n_voters).
+A matrix with one row per point and 2 columns means the same.}
 }
 \value{
 Named list \code{list(x, y)} with the centroid coordinates.

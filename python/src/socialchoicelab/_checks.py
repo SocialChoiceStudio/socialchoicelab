@@ -132,3 +132,153 @@ def check_stream_names(x) -> list[bytes]:
             'non-empty strings, for example ["voters", "ties"].'
         )
     return [n.encode("utf-8") for n in names]
+
+
+# ---------------------------------------------------------------------------
+# Lists of 2D points, option names and objects (review package F17; owner
+# answers Q38 and Q65)
+#
+# A list of 2D points is either a flat sequence x1, y1, x2, y2, ... or a 2D
+# array with one row per point and 2 columns. Both mean the same points.
+# Anything else (an odd number of values, an array that is not n by 2, an
+# array with 3 or more dimensions) is an error that states the shape it got.
+# Before F17 such input was flattened and read as pairs, which gave wrong
+# results with no message. The sentences are the same as in ``r/R/utils.R``
+# (``.points_2d``), apart from how a rejected value is described.
+# ---------------------------------------------------------------------------
+
+_POINTS_FIX = (
+    "Supply either a flat list of numbers x1, y1, x2, y2, ... or a matrix "
+    "with one row per point and 2 columns (x, y)."
+)
+
+
+def describe_value(x) -> str:
+    """A rejected value in a few words, for an error message."""
+    import numbers
+
+    import numpy as np
+
+    if x is None:
+        return "None"
+    if isinstance(x, (str, bool, numbers.Number)):
+        return repr(x)
+    if isinstance(x, np.ndarray):
+        return f"an array of shape {x.shape}"
+    try:
+        return f"a {type(x).__name__} of length {len(x)}"
+    except TypeError:
+        return f"an object of type '{type(x).__name__}'"
+
+
+def _numeric_array(x):
+    """*x* as a float64 array, or None when it does not hold plain numbers.
+
+    Text, ``None``, booleans and ragged lists are refused, as R's
+    ``is.numeric`` refuses them.
+    """
+    import numpy as np
+
+    try:
+        arr = np.asarray(x)
+    except (TypeError, ValueError):
+        return None
+    if arr.size == 0 and arr.dtype.kind in "fiuO":
+        return arr.astype(np.float64)
+    if arr.dtype.kind not in "fiu":
+        return None
+    return arr.astype(np.float64)
+
+
+def check_points_2d(x, fn: str, arg: str):
+    """Return a list of 2D points as a flat float64 array x1, y1, x2, y2, ..."""
+    import numpy as np
+
+    arr = _numeric_array(x)
+    if arr is None:
+        raise ValueError(
+            f"{fn}: {arg} must be numeric, but got {describe_value(x)}. "
+            f"{_POINTS_FIX}"
+        )
+    if arr.ndim >= 2:
+        if arr.ndim != 2 or arr.shape[1] != 2:
+            shape = " x ".join(str(d) for d in arr.shape)
+            raise ValueError(
+                f"{fn}: {arg} has shape {shape}, but a matrix of 2D points "
+                "must have one row per point and 2 columns (x, y). "
+                f"{_POINTS_FIX}"
+            )
+    elif arr.size % 2 != 0:
+        raise ValueError(
+            f"{fn}: {arg} has {arr.size} values, but a flat list of 2D points "
+            f"needs an even number (x1, y1, x2, y2, ...). {_POINTS_FIX}"
+        )
+    # An empty list is left to the library, which names the count that must
+    # be at least 1 (review package F12).
+    return np.ascontiguousarray(arr).ravel()
+
+
+def check_flat_point(x, fn: str, arg: str):
+    """One point in any number of dimensions, as a flat float64 array."""
+    arr = _numeric_array(x)
+    if arr is None or arr.ndim > 1:
+        got = (
+            "an array of shape " + " x ".join(str(d) for d in arr.shape)
+            if arr is not None
+            else describe_value(x)
+        )
+        raise ValueError(
+            f"{fn}: {arg} must be one point given as a flat list of "
+            f"coordinates, but got {got}. Supply one number per dimension, "
+            f"for example {arg} = [0, 1]."
+        )
+    return arr.ravel()
+
+
+def check_choice(x, where: str, name: str, choices) -> str:
+    """One of a fixed set of option names. Returns it in lower case.
+
+    The sentence is the one R gives from ``.check_choice``. ``None`` or a
+    number used to fail inside ``.lower()`` with a raw ``AttributeError``
+    (review finding S05d-016).
+    """
+    key = x.lower() if isinstance(x, str) else None
+    if key not in choices:
+        shown = f"'{x}'" if isinstance(x, str) else _show_value(x)
+        raise ValueError(
+            f"{where}: unknown {name} {shown}. Choose one of: "
+            f"{', '.join(choices)}."
+        )
+    return key
+
+
+def check_object(x, class_name: str, arg: str, hint: str):
+    """An object of one of the package's classes, passed where *arg* belongs.
+
+    The class is matched by name so that this module needs no import of the
+    class. The sentence is the one R gives from ``.check_object``.
+    """
+    if class_name not in [c.__name__ for c in type(x).__mro__]:
+        raise TypeError(
+            f"{arg} must be a {class_name} object, but got "
+            f"{describe_value(x)}. {hint}"
+        )
+    return x
+
+
+def check_profile(x):
+    return check_object(
+        x, "Profile", "profile",
+        "Create one with profile_build_spatial() or another profile_ function.",
+    )
+
+
+def check_stream_manager(x):
+    return check_object(
+        x, "StreamManager", "stream_manager",
+        "Create one with StreamManager(master_seed).",
+    )
+
+
+def check_winset(x):
+    return check_object(x, "Winset", "other", "Create one with winset_2d().")

@@ -16,7 +16,8 @@ weighted_majority_prefers_2d(
 \arguments{
 \item{a, b}{Numeric vectors of length 2: ideal-point coordinates.}
 
-\item{voter_ideals}{Flat numeric vector of voter ideal coordinates.}
+\item{voter_ideals}{Flat numeric vector of voter ideal coordinates.
+A matrix with one row per point and 2 columns means the same.}
 
 \item{weights}{Positive numeric vector of voter weights, exactly one per
 voter. Any other length is an error.}

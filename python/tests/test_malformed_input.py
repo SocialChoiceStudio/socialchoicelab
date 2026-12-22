@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import math
 
+import re
+
 import numpy as np
 import pytest
 
@@ -191,9 +193,14 @@ def test_pairwise_ranking_from_matrix_checks_the_matrix_it_is_given():
     good = np.array([[0, 1, -1], [-1, 0, -1], [1, 1, 0]])
     assert scl.pairwise_ranking_from_matrix(good).tolist() == [2, 0, 1]
 
-    with pytest.raises(ValueError, match="must be square"):
+    shape = (
+        "pairwise_ranking_from_matrix: pairwise_matrix must be a square numeric "
+        "matrix with at least one row, but got an array of shape {}. Supply the "
+        "matrix that pairwise_matrix_2d() returns."
+    )
+    with pytest.raises(ValueError, match=re.escape(shape.format("(2, 3)"))):
         scl.pairwise_ranking_from_matrix(np.zeros((2, 3), dtype=int))
-    with pytest.raises(ValueError, match="must be square"):
+    with pytest.raises(ValueError, match=re.escape(shape.format("(4,)"))):
         scl.pairwise_ranking_from_matrix([0, 1, -1, 0])
 
     bad_values = (

@@ -9,7 +9,8 @@ import numpy as np
 
 from socialchoicelab._error import _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
-from socialchoicelab._types import DistanceConfig, _c_double_array, _to_cffi_dist
+from socialchoicelab._checks import INT_MAX, check_whole
+from socialchoicelab._types import DistanceConfig, _c_points, _to_cffi_dist
 
 __all__ = [
     "copeland_scores_2d",
@@ -53,8 +54,10 @@ def copeland_scores_2d(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -64,11 +67,10 @@ def copeland_scores_2d(
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
     """
+    k = check_whole(k, "copeland_scores_2d", "k", -INT_MAX, INT_MAX)
     cfg, ka = _dist2(dist_config)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "copeland_scores_2d", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals_xy, "copeland_scores_2d", "voter_ideals_xy")
     scores = np.zeros(n_alts, dtype=np.int32)
     s_buf = _ffi.cast("int *", _ffi.from_buffer(scores))
     err = new_err_buf()
@@ -93,8 +95,10 @@ def copeland_winner_2d(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -105,11 +109,10 @@ def copeland_winner_2d(
     int
         0-based index of the winning alternative.
     """
+    k = check_whole(k, "copeland_winner_2d", "k", -INT_MAX, INT_MAX)
     cfg, ka = _dist2(dist_config)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "copeland_winner_2d", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals_xy, "copeland_winner_2d", "voter_ideals_xy")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(
@@ -136,8 +139,10 @@ def has_condorcet_winner_2d(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -147,11 +152,12 @@ def has_condorcet_winner_2d(
     -------
     bool
     """
+    k = check_whole(k, "has_condorcet_winner_2d", "k", -INT_MAX, INT_MAX)
     cfg, ka = _dist2(dist_config)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "has_condorcet_winner_2d", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(
+        voter_ideals_xy, "has_condorcet_winner_2d", "voter_ideals_xy"
+    )
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(
@@ -173,8 +179,10 @@ def condorcet_winner_2d(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -184,11 +192,12 @@ def condorcet_winner_2d(
     -------
     int or None
     """
+    k = check_whole(k, "condorcet_winner_2d", "k", -INT_MAX, INT_MAX)
     cfg, ka = _dist2(dist_config)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "condorcet_winner_2d", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(
+        voter_ideals_xy, "condorcet_winner_2d", "voter_ideals_xy"
+    )
     out_found = _ffi.new("int *")
     out_idx = _ffi.new("int *")
     err = new_err_buf()
@@ -216,6 +225,7 @@ def core_2d(
     ----------
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -226,9 +236,9 @@ def core_2d(
     dict or None
         ``{"x": float, "y": float}`` when a core point exists, else ``None``.
     """
+    k = check_whole(k, "core_2d", "k", -INT_MAX, INT_MAX)
     cfg, ka = _dist2(dist_config)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_voters = len(vtr_arr) // 2
+    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals_xy, "core_2d", "voter_ideals_xy")
     out_found = _ffi.new("int *")
     out_x = _ffi.new("double *")
     out_y = _ffi.new("double *")
@@ -265,8 +275,10 @@ def uncovered_set_2d(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -277,11 +289,10 @@ def uncovered_set_2d(
     numpy.ndarray of shape ``(n_uncovered,)`` and dtype ``int32``.
         0-based indices of uncovered alternatives, in increasing order.
     """
+    k = check_whole(k, "uncovered_set_2d", "k", -INT_MAX, INT_MAX)
     cfg, ka = _dist2(dist_config)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "uncovered_set_2d", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals_xy, "uncovered_set_2d", "voter_ideals_xy")
 
     # Size query
     out_n = _ffi.new("int *")
@@ -315,6 +326,7 @@ def uncovered_set_boundary_2d(
     ----------
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
@@ -326,9 +338,14 @@ def uncovered_set_boundary_2d(
     -------
     numpy.ndarray of shape ``(n_pts, 2)``.
     """
+    k = check_whole(k, "uncovered_set_boundary_2d", "k", -INT_MAX, INT_MAX)
+    grid_resolution = check_whole(
+        grid_resolution, "uncovered_set_boundary_2d", "grid_resolution", -INT_MAX, INT_MAX
+    )
     cfg, ka = _dist2(dist_config)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_voters = len(vtr_arr) // 2
+    vtr_buf, vtr_arr, n_voters = _c_points(
+        voter_ideals_xy, "uncovered_set_boundary_2d", "voter_ideals_xy"
+    )
 
     out_xy_ptr = _ffi.new("double **")
     out_n_pairs = _ffi.new("int *")
@@ -363,8 +380,7 @@ def uncovered_set_boundary_2d(
 
 def _centrality_call(fn_name, voter_ideals_xy):
     """Call a scalar-output centrality C function; return (x, y) tuple."""
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_voters = len(vtr_arr) // 2
+    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals_xy, fn_name[4:], "voter_ideals_xy")
     out_x = _ffi.new("double *")
     out_y = _ffi.new("double *")
     err = new_err_buf()
@@ -384,6 +400,7 @@ def marginal_median_2d(voter_ideals_xy) -> tuple:
     ----------
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
 
     Returns
     -------
@@ -403,6 +420,7 @@ def centroid_2d(voter_ideals_xy) -> tuple:
     ----------
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
 
     Returns
     -------
@@ -423,6 +441,7 @@ def geometric_mean_2d(voter_ideals_xy) -> tuple:
     ----------
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.  All values must be > 0.
+        An array of shape ``(n, 2)``, one row per point, means the same.
 
     Returns
     -------

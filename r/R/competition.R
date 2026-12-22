@@ -262,12 +262,41 @@ CompetitionExperiment <- R6::R6Class(
 # must carry exactly one weight per dimension. Returns the dist_config to use.
 # The sentences are the same in the Python binding
 # (socialchoicelab._competition._prepare_competition_args).
+# A competition input as a flat vector read item by item. A matrix has one
+# row per item (competitor or voter) and is rearranged by rows, because R
+# stores it column by column (owner answers Q38 and Q65). Returns the flat
+# vector and the matrix shape, or NULL for the shape of a flat vector.
+.competition_rows <- function(x, arg, fn) {
+  .check_numeric_vector(x, arg, fn)
+  d <- dim(x)
+  if (is.null(d)) return(list(flat = as.double(x), dim = NULL))
+  if (length(d) != 2L) {
+    stop(
+      fn, ": ", arg, " must be a flat vector or a 2D array with one row per ",
+      "point, but got an array with ", length(d), " dimensions. Supply a ",
+      "flat vector or a 2D array.",
+      call. = FALSE
+    )
+  }
+  list(flat = as.double(t(x)), dim = d)
+}
+
+# Returns the distance configuration to use and the three inputs as flat
+# vectors: list(dist_config, positions, headings, voters).
 .check_competition_shapes <- function(fn, competitor_positions,
                                       strategy_kinds, voter_ideals,
                                       competitor_headings, dist_config) {
-  .check_numeric_vector(competitor_positions, "competitor_positions", fn)
-  .check_numeric_vector(voter_ideals, "voter_ideals", fn)
   n_competitors <- length(strategy_kinds)
+  pos <- .competition_rows(competitor_positions, "competitor_positions", fn)
+  if (!is.null(pos$dim) && pos$dim[1L] != n_competitors) {
+    stop(
+      fn, ": competitor_positions has ", pos$dim[1L], " rows, but ",
+      "strategy_kinds names ", n_competitors, " competitors. Supply one row ",
+      "per competitor.",
+      call. = FALSE
+    )
+  }
+  competitor_positions <- pos$flat
   n_values <- length(competitor_positions)
   n_dims <- n_values %/% n_competitors
   if (n_values %% n_competitors != 0L || !(n_dims %in% c(1L, 2L))) {
@@ -294,7 +323,8 @@ CompetitionExperiment <- R6::R6Class(
     }
   }
   if (!is.null(competitor_headings)) {
-    .check_numeric_vector(competitor_headings, "competitor_headings", fn)
+    head <- .competition_rows(competitor_headings, "competitor_headings", fn)
+    competitor_headings <- head$flat
     if (length(competitor_headings) != n_values) {
       stop(
         fn, ": competitor_headings has ", length(competitor_headings),
@@ -304,7 +334,27 @@ CompetitionExperiment <- R6::R6Class(
         call. = FALSE
       )
     }
+    if (!is.null(head$dim) && !all(head$dim == c(n_competitors, n_dims))) {
+      stop(
+        fn, ": competitor_headings has ", head$dim[1L], " rows and ",
+        head$dim[2L], " columns, but ", n_competitors, " competitors in ",
+        n_dims, " dimensions need ", n_competitors, " rows and ", n_dims,
+        " columns. Supply one row per competitor.",
+        call. = FALSE
+      )
+    }
   }
+  voters <- .competition_rows(voter_ideals, "voter_ideals", fn)
+  if (!is.null(voters$dim) && voters$dim[1L] >= 1L &&
+        voters$dim[2L] != n_dims) {
+    stop(
+      fn, ": voter_ideals has ", voters$dim[2L], " columns, but the ",
+      "positions have ", n_dims, " dimensions. Supply ", n_dims,
+      " coordinates per voter.",
+      call. = FALSE
+    )
+  }
+  voter_ideals <- voters$flat
   if (length(voter_ideals) < n_dims || length(voter_ideals) %% n_dims != 0L) {
     stop(
       fn, ": voter_ideals has ", length(voter_ideals), " values, which is ",
@@ -313,7 +363,12 @@ CompetitionExperiment <- R6::R6Class(
       call. = FALSE
     )
   }
-  dist_config
+  list(
+    dist_config = dist_config,
+    positions = competitor_positions,
+    headings = competitor_headings,
+    voters = voter_ideals
+  )
 }
 
 #' Run a spatial candidate competition simulation
@@ -326,6 +381,8 @@ CompetitionExperiment <- R6::R6Class(
 #' @param competitor_positions Numeric vector of length
 #'   \code{n_competitors * n_dims}, row-major by competitor: one number per
 #'   competitor for one dimension, or \code{x1, y1, x2, y2, ...} for two.
+#'   A matrix with one row per competitor and one column per dimension means
+#'   the same.
 #' @param strategy_kinds Character vector. Entries are \code{"sticker"},
 #'   \code{"hunter"}, \code{"aggregator"}, or \code{"predator"}. An
 #'   \code{"aggregator"} moves, in one move, to the average position of the
@@ -333,10 +390,12 @@ CompetitionExperiment <- R6::R6Class(
 #'   and Sergenti 2012, ch. 3). The step size does not apply to it. An
 #'   aggregator with no supporters stays where it is.
 #' @param voter_ideals Numeric vector of length \code{n_voters * n_dims}, in
-#'   the same order. The output of \code{\link{draw_voters}} can be passed
-#'   as it is.
+#'   the same order, or a matrix with one row per voter and one column per
+#'   dimension. The output of \code{\link{draw_voters}} can be passed as it
+#'   is.
 #' @param competitor_headings Optional numeric vector of the same length as
-#'   \code{competitor_positions}, or \code{NULL}.
+#'   \code{competitor_positions} (or a matrix of the same shape), or
+#'   \code{NULL}.
 #' @param dist_config Distance configuration from
 #'   \code{\link{make_dist_config}}, or \code{NULL} (the default) for
 #'   Euclidean distance with a weight of 1 on every dimension. A
@@ -361,17 +420,17 @@ competition_run <- function(competitor_positions,
     c("sticker", "hunter", "aggregator", "predator", "hunter_sticker"),
     "competition_run"
   )
-  dist_config <- .check_competition_shapes(
+  shapes <- .check_competition_shapes(
     "competition_run", competitor_positions, strategy_kinds, voter_ideals,
     competitor_headings, dist_config
   )
   CompetitionTrace$new(.Call(
     "r_scs_competition_run",
-    as.double(competitor_positions),
-    if (is.null(competitor_headings)) NULL else as.double(competitor_headings),
+    shapes$positions,
+    shapes$headings,
     as.integer(strategy_ints),
-    as.double(voter_ideals),
-    dist_config,
+    shapes$voters,
+    shapes$dist_config,
     engine_config,
     .sm_ptr_optional(stream_manager),
     PACKAGE = "socialchoicelab"
@@ -403,7 +462,7 @@ competition_run_experiment <- function(
     strategy_kinds, c("sticker", "hunter", "aggregator", "predator"),
     "competition_run_experiment"
   )
-  dist_config <- .check_competition_shapes(
+  shapes <- .check_competition_shapes(
     "competition_run_experiment", competitor_positions, strategy_kinds,
     voter_ideals, competitor_headings, dist_config
   )
@@ -411,11 +470,11 @@ competition_run_experiment <- function(
                            1, .Machine$integer.max)
   CompetitionExperiment$new(.Call(
     "r_scs_competition_run_experiment",
-    as.double(competitor_positions),
-    if (is.null(competitor_headings)) NULL else as.double(competitor_headings),
+    shapes$positions,
+    shapes$headings,
     as.integer(strategy_ints),
-    as.double(voter_ideals),
-    dist_config,
+    shapes$voters,
+    shapes$dist_config,
     engine_config,
     .check_seed(master_seed, "competition_run_experiment", "master_seed"),
     num_runs,

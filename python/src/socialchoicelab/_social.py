@@ -7,6 +7,12 @@ from __future__ import annotations
 
 import numpy as np
 
+from socialchoicelab._checks import (
+    _show_value,
+    _whole_in,
+    check_profile,
+    describe_value,
+)
 from socialchoicelab._error import _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._voting_rules import _resolve_tb
@@ -26,7 +32,7 @@ _ERR = 512
 
 
 def _prof_ptr(profile):
-    return profile._handle()
+    return check_profile(profile)._handle()
 
 
 def _check_alt_index(profile, alt_idx, fn: str) -> int:
@@ -35,12 +41,12 @@ def _check_alt_index(profile, alt_idx, fn: str) -> int:
     The message text is the same in the R binding (``.check_alt_index``),
     apart from the argument name and the numbering (review finding S02c-004).
     """
-    idx = int(alt_idx)
-    n_alts = profile.dims()[1]
-    if idx < 0 or idx >= n_alts:
+    n_alts = check_profile(profile).dims()[1]
+    idx = _whole_in(alt_idx, 0, n_alts - 1)
+    if idx is None:
         raise ValueError(
-            f"{fn}: alt_idx is {idx}, but the profile has {n_alts} alternatives. "
-            f"Enter a whole number from 0 to {n_alts - 1}."
+            f"{fn}: alt_idx is {_show_value(alt_idx)}, but the profile has "
+            f"{n_alts} alternatives. Enter a whole number from 0 to {n_alts - 1}."
         )
     return idx
 
@@ -114,9 +120,22 @@ def pairwise_ranking_from_matrix(
     ValueError
         If the matrix is not square, or holds a value other than -1, 0 or 1.
     """
-    mat = np.asarray(pairwise_matrix, dtype=np.int32)
-    if mat.ndim != 2 or mat.shape[0] != mat.shape[1]:
-        raise ValueError(f"pairwise_matrix must be square, got shape {mat.shape}.")
+    fn = "pairwise_ranking_from_matrix"
+    # The values are checked before any conversion to 32-bit integers: the
+    # conversion turns 0.9 into 0 and wraps 2**33 + 1 to 1 (review finding
+    # S05d-009).
+    try:
+        mat = np.asarray(pairwise_matrix)
+    except (TypeError, ValueError):
+        mat = np.empty(0, dtype=object)
+    numeric = mat.dtype.kind in "fiu"
+    if not numeric or mat.ndim != 2 or mat.shape[0] != mat.shape[1] or mat.shape[0] < 1:
+        got = f"an array of shape {mat.shape}" if numeric else describe_value(pairwise_matrix)
+        raise ValueError(
+            f"{fn}: pairwise_matrix must be a square numeric matrix with at "
+            f"least one row, but got {got}. Supply the matrix that "
+            "pairwise_matrix_2d() returns."
+        )
     n_alts = mat.shape[0]
     # Same message text as the R binding.  Other values would be cast to the
     # C enum unchecked.
@@ -126,7 +145,7 @@ def pairwise_ranking_from_matrix(
             "must be -1 (loss), 0 (tie) or 1 (win), but other values were "
             "found. Supply the matrix that pairwise_matrix_2d() returns."
         )
-    mat = np.ascontiguousarray(mat)
+    mat = np.ascontiguousarray(mat.astype(np.int32))
     m_buf = _ffi.cast("int *", _ffi.from_buffer(mat))
     tb, mgr, sn = _resolve_tb(tie_break, stream_manager, stream_name)
     ranking = np.zeros(n_alts, dtype=np.int32)
@@ -160,6 +179,7 @@ def pareto_set(profile) -> np.ndarray:
         0-based indices.
     """
     # Size query
+    check_profile(profile)
     out_n = _ffi.new("int *")
     err = new_err_buf()
     _check(_lib.scs_pareto_set(_prof_ptr(profile), _ffi.NULL, 0, out_n, err, _ERR), err)
@@ -190,6 +210,7 @@ def is_pareto_efficient(profile, alt_idx: int) -> bool:
     ValueError
         If ``alt_idx`` is not the index of an alternative in the profile.
     """
+    check_profile(profile)
     out = _ffi.new("int *")
     err = new_err_buf()
     idx = _check_alt_index(profile, alt_idx, "is_pareto_efficient")
@@ -214,6 +235,7 @@ def has_condorcet_winner_profile(profile) -> bool:
     -------
     bool
     """
+    check_profile(profile)
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(_lib.scs_has_condorcet_winner_profile(_prof_ptr(profile), out, err, _ERR), err)
@@ -233,6 +255,7 @@ def condorcet_winner_profile(profile) -> int | None:
     int or None
         0-based index of the Condorcet winner, or ``None``.
     """
+    check_profile(profile)
     out_found = _ffi.new("int *")
     out_winner = _ffi.new("int *")
     err = new_err_buf()
@@ -267,6 +290,7 @@ def is_condorcet_consistent(profile, alt_idx: int) -> bool:
     ValueError
         If ``alt_idx`` is not the index of an alternative in the profile.
     """
+    check_profile(profile)
     idx = _check_alt_index(profile, alt_idx, "is_condorcet_consistent")
     out = _ffi.new("int *")
     err = new_err_buf()
@@ -302,6 +326,7 @@ def is_majority_consistent(profile, alt_idx: int) -> bool:
     ValueError
         If ``alt_idx`` is not the index of an alternative in the profile.
     """
+    check_profile(profile)
     idx = _check_alt_index(profile, alt_idx, "is_majority_consistent")
     out = _ffi.new("int *")
     err = new_err_buf()

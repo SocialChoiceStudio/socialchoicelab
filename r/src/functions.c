@@ -224,12 +224,12 @@ SEXP r_scs_level_set_to_polygon(SEXP ls_list, SEXP n_samples_s) {
     char err[SCS_ERR_BUF_SIZE] = {0};
     /* Size query. */
     int out_n;
-    scs_check(scs_level_set_to_polygon(&ls, asInteger(n_samples_s), NULL, 0,
+    scs_check(scs_level_set_to_polygon(&ls, scs_r_int(n_samples_s, "n_samples"), NULL, 0,
                                        &out_n, err, SCS_ERR_BUF_SIZE),
               err);
     /* Fill into temporary buffer, then de-interleave. */
     double *tmp = (double *)R_alloc((size_t)out_n * 2, sizeof(double));
-    scs_check(scs_level_set_to_polygon(&ls, asInteger(n_samples_s), tmp, out_n,
+    scs_check(scs_level_set_to_polygon(&ls, scs_r_int(n_samples_s, "n_samples"), tmp, out_n,
                                        &out_n, err, SCS_ERR_BUF_SIZE),
               err);
     SEXP mat = PROTECT(allocMatrix(REALSXP, out_n, 2));
@@ -257,7 +257,7 @@ SEXP r_scs_level_set_polygon_2d(SEXP ideal_x, SEXP ideal_y, SEXP utility_level,
                                  SEXP n_samples_s) {
     SCS_LossConfig lc = build_loss_config(loss_cfg);
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int ns = asInteger(n_samples_s);
+    int ns = scs_r_int(n_samples_s, "n_samples");
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out_n;
     scs_check(scs_level_set_polygon_2d(asReal(ideal_x), asReal(ideal_y),
@@ -293,7 +293,7 @@ SEXP r_scs_ic_polygon_2d(SEXP ideal_x, SEXP ideal_y, SEXP sq_x, SEXP sq_y,
                           SEXP loss_cfg, SEXP dist_cfg, SEXP n_samples_s) {
     SCS_LossConfig lc = build_loss_config(loss_cfg);
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
-    int ns = asInteger(n_samples_s);
+    int ns = scs_r_int(n_samples_s, "n_samples");
     char err[SCS_ERR_BUF_SIZE] = {0};
     /* Size query. */
     int out_n;
@@ -369,7 +369,7 @@ SEXP r_scs_majority_prefers_2d(SEXP ax, SEXP ay, SEXP bx, SEXP by,
     int out;
     scs_check(scs_majority_prefers_2d(asReal(ax), asReal(ay), asReal(bx),
                                       asReal(by), REAL(voter_xy), n_voters,
-                                      &dc, asInteger(k), &out, err,
+                                      &dc, scs_r_int(k, "k"), &out, err,
                                       SCS_ERR_BUF_SIZE),
               err);
     return ScalarLogical(out);
@@ -391,7 +391,7 @@ SEXP r_scs_pairwise_matrix_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
         (SCS_PairwiseResult *)R_alloc((size_t)n_alts * n_alts,
                                       sizeof(SCS_PairwiseResult));
     scs_check(scs_pairwise_matrix_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
-                                     n_voters, &dc, asInteger(k), tmp,
+                                     n_voters, &dc, scs_r_int(k, "k"), tmp,
                                      n_cells, err, SCS_ERR_BUF_SIZE),
               err);
     /* Row-major tmp[r*n+c] → column-major dst[r + c*n]. */

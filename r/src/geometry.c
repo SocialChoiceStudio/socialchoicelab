@@ -20,7 +20,7 @@ SEXP r_scs_copeland_scores_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
     char err[SCS_ERR_BUF_SIZE] = {0};
     SEXP result = PROTECT(allocVector(INTSXP, n_alts));
     scs_check(scs_copeland_scores_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
-                                     n_voters, &dc, asInteger(k),
+                                     n_voters, &dc, scs_r_int(k, "k"),
                                      INTEGER(result), n_alts, err,
                                      SCS_ERR_BUF_SIZE),
               err);
@@ -37,7 +37,7 @@ SEXP r_scs_copeland_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out;
     scs_check(scs_copeland_winner_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
-                                     n_voters, &dc, asInteger(k), &out, err,
+                                     n_voters, &dc, scs_r_int(k, "k"), &out, err,
                                      SCS_ERR_BUF_SIZE),
               err);
     return ScalarInteger(out + 1); /* 0→1-based */
@@ -55,7 +55,7 @@ SEXP r_scs_has_condorcet_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
     char err[SCS_ERR_BUF_SIZE] = {0};
     int found;
     scs_check(scs_has_condorcet_winner_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
-                                          n_voters, &dc, asInteger(k), &found,
+                                          n_voters, &dc, scs_r_int(k, "k"), &found,
                                           err, SCS_ERR_BUF_SIZE),
               err);
     return ScalarLogical(found);
@@ -70,7 +70,7 @@ SEXP r_scs_condorcet_winner_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
     char err[SCS_ERR_BUF_SIZE] = {0};
     int found, winner;
     scs_check(scs_condorcet_winner_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
-                                      n_voters, &dc, asInteger(k), &found,
+                                      n_voters, &dc, scs_r_int(k, "k"), &found,
                                       &winner, err, SCS_ERR_BUF_SIZE),
               err);
     return found ? ScalarInteger(winner + 1) : ScalarInteger(NA_INTEGER);
@@ -87,7 +87,7 @@ SEXP r_scs_core_2d(SEXP voter_xy, SEXP dist_cfg, SEXP k) {
     char err[SCS_ERR_BUF_SIZE] = {0};
     int found;
     double cx, cy;
-    scs_check(scs_core_2d(REAL(voter_xy), n_voters, &dc, asInteger(k), &found,
+    scs_check(scs_core_2d(REAL(voter_xy), n_voters, &dc, scs_r_int(k, "k"), &found,
                           &cx, &cy, err, SCS_ERR_BUF_SIZE),
               err);
     SEXP result = PROTECT(allocVector(VECSXP, 3));
@@ -117,12 +117,12 @@ SEXP r_scs_uncovered_set_2d(SEXP alt_xy, SEXP voter_xy, SEXP dist_cfg,
     /* Size query. */
     int out_n;
     scs_check(scs_uncovered_set_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
-                                   n_voters, &dc, asInteger(k), NULL, 0,
+                                   n_voters, &dc, scs_r_int(k, "k"), NULL, 0,
                                    &out_n, err, SCS_ERR_BUF_SIZE),
               err);
     SEXP result = PROTECT(allocVector(INTSXP, out_n));
     scs_check(scs_uncovered_set_2d(REAL(alt_xy), n_alts, REAL(voter_xy),
-                                   n_voters, &dc, asInteger(k),
+                                   n_voters, &dc, scs_r_int(k, "k"),
                                    INTEGER(result), out_n, &out_n, err,
                                    SCS_ERR_BUF_SIZE),
               err);
@@ -140,13 +140,13 @@ SEXP r_scs_uncovered_set_boundary_2d(SEXP voter_xy, SEXP dist_cfg,
     char err[SCS_ERR_BUF_SIZE] = {0};
     int out_n;
     scs_check(scs_uncovered_set_boundary_size_2d(
-                  REAL(voter_xy), n_voters, &dc, asInteger(grid_res),
-                  asInteger(k), &out_n, err, SCS_ERR_BUF_SIZE),
+                  REAL(voter_xy), n_voters, &dc, scs_r_int(grid_res, "grid_resolution"),
+                  scs_r_int(k, "k"), &out_n, err, SCS_ERR_BUF_SIZE),
               err);
     double *tmp = (double *)R_alloc((size_t)out_n * 2, sizeof(double));
     scs_check(scs_uncovered_set_boundary_2d(
-                  REAL(voter_xy), n_voters, &dc, asInteger(grid_res),
-                  asInteger(k), tmp, out_n, &out_n, err, SCS_ERR_BUF_SIZE),
+                  REAL(voter_xy), n_voters, &dc, scs_r_int(grid_res, "grid_resolution"),
+                  scs_r_int(k, "k"), tmp, out_n, &out_n, err, SCS_ERR_BUF_SIZE),
               err);
     SEXP mat = PROTECT(allocMatrix(REALSXP, out_n, 2));
     double *dst = REAL(mat);

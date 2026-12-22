@@ -18,7 +18,8 @@ majority_prefers_2d(
 \item{b}{Numeric vector of length 2: \code{c(x, y)} of point B.}
 
 \item{voter_ideals}{Flat numeric vector \code{[x0, y0, ...]} of voter
-ideal points (length = 2 * n_voters).}
+ideal points (length = 2 * n_voters).
+A matrix with one row per point and 2 columns means the same.}
 
 \item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
 

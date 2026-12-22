@@ -67,7 +67,9 @@ test_that("make_dist_config rejects k='bad' through resolve_k via geometry fn", 
   alts <- c(0, 0, 1, 0); voters <- c(0, 0, 1, 0)
   expect_error(
     copeland_scores_2d(alts, voters, k = 0L),
-    "positive integer"
+    paste0("copeland_scores_2d: k is 0L, but it must be \"simple\" or a ",
+           "single whole number from 1 to 2147483647."),
+    fixed = TRUE
   )
 })
 

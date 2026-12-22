@@ -12,6 +12,7 @@
  *   scs_check_real_len() — check a numeric vector's type and length
  *   scs_int_product(), scs_len_div() — counts that must fit in a C int
  *   scs_r_whole()       — one whole number in a stated range, as a double
+ *   scs_r_int()         — one whole number that fits a C int
  *   scs_r_stream_name() — one stream name, as UTF-8
  *
  * Every pointer handed to the C API has a length the C API cannot see. The
@@ -127,9 +128,19 @@ static inline int scs_int_product(R_xlen_t a, R_xlen_t b, const char *fn,
     return (int)(a * b);
 }
 
-/* scs_len_div — XLENGTH(x) / per as a C int, or an R error when the count
- * does not fit. */
+/* scs_len_div — XLENGTH(x) / per as a C int, or an R error when the length
+ * is not a whole number of items or the count does not fit. The R functions
+ * check the shape first and give the end-user message (.points_2d() in
+ * R/utils.R); this is the backstop for a direct .Call(), so that a trailing
+ * value is never dropped without a message (review finding S05d-003). */
 static inline int scs_len_div(SEXP x, int per) {
+    if (per < 1 || XLENGTH(x) % per != 0) {
+        Rf_error(
+            "A vector of length %.0f was supplied where %d values per item "
+            "are needed, so it does not hold a whole number of items. Supply "
+            "%d values per item.",
+            (double)XLENGTH(x), per, per);
+    }
     R_xlen_t n = XLENGTH(x) / per;
     if (n > (R_xlen_t)INT_MAX) {
         Rf_error(
@@ -239,6 +250,15 @@ static inline double scs_r_whole(SEXP x, const char *fn, const char *arg,
             ok ? " whose value is outside it" : "");
     }
     return v;
+}
+
+/* scs_r_int — read one whole number that fits a C int. Used for every count,
+ * sample size and threshold a user can pass. asInteger() is not used for
+ * these: it drops a fraction, turns "3" into 3 and TRUE into 1, and turns NA
+ * into INT_MIN (review finding S05a-013). */
+static inline int scs_r_int(SEXP x, const char *arg) {
+    return (int)scs_r_whole(x, "socialchoicelab", arg, -(double)INT_MAX,
+                            (double)INT_MAX);
 }
 
 /* scs_r_stream_name — read one stream name. The library derives the stream

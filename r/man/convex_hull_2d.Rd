@@ -8,7 +8,8 @@ convex_hull_2d(points)
 }
 \arguments{
 \item{points}{Flat numeric vector \code{[x0, y0, x1, y1, ...]} of length
-2 * n_points.}
+2 * n_points.
+A matrix with one row per point and 2 columns means the same.}
 }
 \value{
 Numeric matrix (n_hull × 2) with columns \code{x} and \code{y}.

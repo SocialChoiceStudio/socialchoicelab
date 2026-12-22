@@ -8,10 +8,16 @@ from __future__ import annotations
 
 import numpy as np
 
-from socialchoicelab._checks import check_stream_name
+from socialchoicelab._checks import (
+    INT_MAX,
+    check_profile,
+    check_stream_manager,
+    check_stream_name,
+    check_whole,
+)
 from socialchoicelab._error import _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
-from socialchoicelab._types import DistanceConfig, _c_double_array, _to_cffi_dist
+from socialchoicelab._types import DistanceConfig, _c_points, _to_cffi_dist
 
 __all__ = [
     "plurality_scores",
@@ -47,11 +53,11 @@ def _resolve_tb(tie_break: str, stream_manager, stream_name):
 
     ``mgr_ptr`` and ``sn_bytes`` are cffi NULL / None when not needed.
     """
-    tb_str = tie_break.lower()
-    tb = _TB_MAP.get(tb_str)
+    tb = _TB_MAP.get(tie_break.lower()) if isinstance(tie_break, str) else None
     if tb is None:
+        shown = f'"{tie_break}"' if isinstance(tie_break, str) else repr(tie_break)
         raise ValueError(
-            f"tie_break must be 'smallest_index' or 'random', got {tie_break!r}."
+            f'tie_break is {shown}, but it must be "smallest_index" or "random".'
         )
     sn = None if stream_name is None else check_stream_name(stream_name)
     if tb == 0:  # random
@@ -59,12 +65,12 @@ def _resolve_tb(tie_break: str, stream_manager, stream_name):
             raise ValueError("tie_break='random' requires a StreamManager instance.")
         if stream_name is None:
             raise ValueError("tie_break='random' requires a stream_name.")
-        return tb, stream_manager._handle(), sn
+        return tb, check_stream_manager(stream_manager)._handle(), sn
     return tb, _ffi.NULL, _ffi.NULL
 
 
 def _prof_ptr(profile):
-    return profile._handle()
+    return check_profile(profile)._handle()
 
 
 def _all_winners_from(call_fn, *args_before_buf):
@@ -100,6 +106,7 @@ def plurality_scores(profile) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
     """
+    check_profile(profile)
     _, n_alts = profile.dims()
     scores = np.zeros(n_alts, dtype=np.int32)
     s_buf = _ffi.cast("int *", _ffi.from_buffer(scores))
@@ -121,6 +128,7 @@ def plurality_all_winners(profile) -> np.ndarray:
     numpy.ndarray of shape ``(n_winners,)`` and dtype ``int32``.
         0-based alternative indices.
     """
+    check_profile(profile)
     return _all_winners_from(_lib.scs_plurality_all_winners, _prof_ptr(profile))
 
 
@@ -148,6 +156,7 @@ def plurality_one_winner(
     int
         0-based index of the winner.
     """
+    check_profile(profile)
     tb, mgr, sn = _resolve_tb(tie_break, stream_manager, stream_name)
     out = _ffi.new("int *")
     err = new_err_buf()
@@ -177,6 +186,7 @@ def borda_scores(profile) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
     """
+    check_profile(profile)
     _, n_alts = profile.dims()
     scores = np.zeros(n_alts, dtype=np.int32)
     s_buf = _ffi.cast("int *", _ffi.from_buffer(scores))
@@ -192,6 +202,7 @@ def borda_all_winners(profile) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_winners,)`` and dtype ``int32``.
     """
+    check_profile(profile)
     return _all_winners_from(_lib.scs_borda_all_winners, _prof_ptr(profile))
 
 
@@ -207,6 +218,7 @@ def borda_one_winner(
     -------
     int
     """
+    check_profile(profile)
     tb, mgr, sn = _resolve_tb(tie_break, stream_manager, stream_name)
     out = _ffi.new("int *")
     err = new_err_buf()
@@ -239,6 +251,7 @@ def borda_ranking(
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
         0-based alternative indices, most preferred first.
     """
+    check_profile(profile)
     tb, mgr, sn = _resolve_tb(tie_break, stream_manager, stream_name)
     _, n_alts = profile.dims()
     ranking = np.zeros(n_alts, dtype=np.int32)
@@ -270,6 +283,7 @@ def antiplurality_scores(profile) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
     """
+    check_profile(profile)
     _, n_alts = profile.dims()
     scores = np.zeros(n_alts, dtype=np.int32)
     s_buf = _ffi.cast("int *", _ffi.from_buffer(scores))
@@ -285,6 +299,7 @@ def antiplurality_all_winners(profile) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_winners,)`` and dtype ``int32``.
     """
+    check_profile(profile)
     return _all_winners_from(_lib.scs_antiplurality_all_winners, _prof_ptr(profile))
 
 
@@ -300,6 +315,7 @@ def antiplurality_one_winner(
     -------
     int
     """
+    check_profile(profile)
     tb, mgr, sn = _resolve_tb(tie_break, stream_manager, stream_name)
     out = _ffi.new("int *")
     err = new_err_buf()
@@ -330,6 +346,7 @@ def scoring_rule_scores(profile, score_weights) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``float64``.
     """
+    check_profile(profile)
     sw = np.asarray(score_weights, dtype=np.float64).ravel()
     sw_buf = _ffi.cast("double *", _ffi.from_buffer(sw))
     _, n_alts = profile.dims()
@@ -357,6 +374,7 @@ def scoring_rule_all_winners(profile, score_weights) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_winners,)`` and dtype ``int32``.
     """
+    check_profile(profile)
     sw = np.asarray(score_weights, dtype=np.float64).ravel()
     sw_buf = _ffi.cast("double *", _ffi.from_buffer(sw))
     return _all_winners_from(_lib.scs_scoring_rule_all_winners, _prof_ptr(profile), sw_buf, len(sw))
@@ -375,6 +393,7 @@ def scoring_rule_one_winner(
     -------
     int
     """
+    check_profile(profile)
     sw = np.asarray(score_weights, dtype=np.float64).ravel()
     sw_buf = _ffi.cast("double *", _ffi.from_buffer(sw))
     tb, mgr, sn = _resolve_tb(tie_break, stream_manager, stream_name)
@@ -409,8 +428,10 @@ def approval_scores_spatial(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     threshold:
         Non-negative approval radius.
     dist_config:
@@ -423,10 +444,10 @@ def approval_scores_spatial(
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "approval_scores_spatial", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(
+        voter_ideals_xy, "approval_scores_spatial", "voter_ideals_xy"
+    )
     scores = np.zeros(n_alts, dtype=np.int32)
     s_buf = _ffi.cast("int *", _ffi.from_buffer(scores))
     err = new_err_buf()
@@ -451,8 +472,10 @@ def approval_all_winners_spatial(
     ----------
     alt_xy:
         Flat ``[x0, y0, …]`` alternative positions.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` voter ideal points.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     threshold:
         Approval radius.
     dist_config:
@@ -466,10 +489,10 @@ def approval_all_winners_spatial(
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "approval_all_winners_spatial", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(
+        voter_ideals_xy, "approval_all_winners_spatial", "voter_ideals_xy"
+    )
     return _all_winners_from(
         _lib.scs_approval_all_winners_spatial,
         alt_buf, n_alts, vtr_buf, n_voters, float(threshold), cfg,
@@ -497,6 +520,8 @@ def approval_scores_topk(profile, k: int) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
     """
+    check_profile(profile)
+    k = check_whole(k, "approval_scores_topk", "k", 1, INT_MAX)
     _, n_alts = profile.dims()
     scores = np.zeros(n_alts, dtype=np.int32)
     s_buf = _ffi.cast("int *", _ffi.from_buffer(scores))
@@ -522,4 +547,6 @@ def approval_all_winners_topk(profile, k: int) -> np.ndarray:
     -------
     numpy.ndarray of shape ``(n_winners,)`` and dtype ``int32``.
     """
+    check_profile(profile)
+    k = check_whole(k, "approval_all_winners_topk", "k", 1, INT_MAX)
     return _all_winners_from(_lib.scs_approval_all_winners_topk, _prof_ptr(profile), int(k))

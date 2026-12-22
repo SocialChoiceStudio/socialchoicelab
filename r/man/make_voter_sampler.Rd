@@ -4,13 +4,7 @@
 \alias{make_voter_sampler}
 \title{Create a voter sampler configuration}
 \usage{
-make_voter_sampler(
-  kind = c("gaussian", "uniform"),
-  mean = 0,
-  sd = 1,
-  lo = -1,
-  hi = 1
-)
+make_voter_sampler(kind = "gaussian", mean = 0, sd = 1, lo = -1, hi = 1)
 }
 \arguments{
 \item{kind}{Character scalar. Distribution to draw from: \code{"gaussian"}

@@ -8,7 +8,8 @@
 #' configuration. The list element order is fixed by contract with the C helper
 #' \code{build_dist_config()} in \file{src/scs_r_helpers.h}; do not reorder.
 #'
-#' @param distance_type Character. One of \code{"euclidean"} (L2, default),
+#' @param distance_type Character. Any other value, including a number, is
+#'   an error. One of \code{"euclidean"} (L2, default),
 #'   \code{"manhattan"} (L1), \code{"chebyshev"} (L∞), or
 #'   \code{"minkowski"} (general Lp).
 #' @param weights Numeric vector of salience weights, one per dimension.
@@ -38,16 +39,10 @@ make_dist_config <- function(distance_type = "euclidean",
                              weights       = NULL,
                              n_dims        = 2L,
                              order_p       = 2.0) {
-  type_int <- switch(distance_type,
-    euclidean = 0L,
-    manhattan = 1L,
-    chebyshev = 2L,
-    minkowski = 3L,
-    stop(
-      "make_dist_config: unknown distance_type '", distance_type, "'. ",
-      "Choose one of: euclidean, manhattan, chebyshev, minkowski."
-    )
-  )
+  type_int <- .check_choice(
+    distance_type, "distance_type", "make_dist_config",
+    c("euclidean", "manhattan", "chebyshev", "minkowski")
+  ) - 1L
   if (is.null(weights)) {
     .check_count(n_dims, "n_dims", "make_dist_config", min = 1L)
     weights <- rep(1.0, as.integer(n_dims))
@@ -104,15 +99,10 @@ make_loss_config <- function(loss_type   = "linear",
                              sensitivity = 1.0,
                              max_loss    = 1.0,
                              steepness   = 1.0) {
-  type_int <- switch(loss_type,
-    linear    = 0L,
-    quadratic = 1L,
-    gaussian  = 2L,
-    stop(
-      "make_loss_config: unknown loss_type '", loss_type, "'. ",
-      "Choose one of: linear, quadratic, gaussian."
-    )
-  )
+  type_int <- .check_choice(
+    loss_type, "loss_type", "make_loss_config",
+    c("linear", "quadratic", "gaussian")
+  ) - 1L
   .check_number(sensitivity, "sensitivity", "make_loss_config")
   .check_number(max_loss, "max_loss", "make_loss_config")
   .check_number(steepness, "steepness", "make_loss_config")
@@ -155,15 +145,10 @@ make_competition_step_config <- function(kind = "fixed",
                                          max_step_size = 1.0,
                                          proportionality_constant = 1.0,
                                          jitter = 0.0) {
-  kind_int <- switch(kind,
-    fixed = 0L,
-    random_uniform = 1L,
-    share_delta_proportional = 2L,
-    stop(
-      "make_competition_step_config: unknown kind '", kind, "'. ",
-      "Choose one of: fixed, random_uniform, share_delta_proportional."
-    )
-  )
+  kind_int <- .check_choice(
+    kind, "kind", "make_competition_step_config",
+    c("fixed", "random_uniform", "share_delta_proportional")
+  ) - 1L
   fn <- "make_competition_step_config"
   .check_number(fixed_step_size, "fixed_step_size", fn)
   .check_number(min_step_size, "min_step_size", fn)
@@ -260,31 +245,17 @@ make_competition_engine_config <- function(
     objective_kind = "vote_share",
     max_rounds = 10L,
     termination = make_competition_termination_config()) {
-  seat_rule_int <- switch(seat_rule,
-    plurality_top_k = 0L,
-    hare_largest_remainder = 1L,
-    stop(
-      "make_competition_engine_config: unknown seat_rule '", seat_rule, "'. ",
-      "Choose one of: plurality_top_k, hare_largest_remainder."
-    )
-  )
-  boundary_policy_int <- switch(boundary_policy,
-    project_to_box = 0L,
-    stay_put = 1L,
-    reflect = 2L,
-    stop(
-      "make_competition_engine_config: unknown boundary_policy '",
-      boundary_policy, "'. Choose one of: project_to_box, stay_put, reflect."
-    )
-  )
-  objective_kind_int <- switch(objective_kind,
-    vote_share = 0L,
-    seat_share = 1L,
-    stop(
-      "make_competition_engine_config: unknown objective_kind '",
-      objective_kind, "'. Choose one of: vote_share, seat_share."
-    )
-  )
+  fn <- "make_competition_engine_config"
+  seat_rule_int <- .check_choice(
+    seat_rule, "seat_rule", fn, c("plurality_top_k", "hare_largest_remainder")
+  ) - 1L
+  boundary_policy_int <- .check_choice(
+    boundary_policy, "boundary_policy", fn,
+    c("project_to_box", "stay_put", "reflect")
+  ) - 1L
+  objective_kind_int <- .check_choice(
+    objective_kind, "objective_kind", fn, c("vote_share", "seat_share")
+  ) - 1L
   .check_count(seat_count, "seat_count", "make_competition_engine_config")
   .check_count(max_rounds, "max_rounds", "make_competition_engine_config")
   list(
@@ -356,14 +327,20 @@ make_competition_engine_config <- function(
 # The message text is the same in the Python binding (`_check_alt_index`),
 # apart from the argument name and the numbering (review finding S02c-004).
 .check_alt_index <- function(alt, n_alts, fn) {
-  if (alt < 1L || alt > n_alts) {
+  if (!.is_whole_in(alt, 1, n_alts)) {
     stop(
-      fn, ": alt is ", alt, ", but the profile has ",
+      fn, ": alt is ",
+      if (is.numeric(alt) && length(alt) == 1L && !is.na(alt)) {
+        format(alt)
+      } else {
+        .show_value(alt)
+      },
+      ", but the profile has ",
       n_alts, " alternatives. Enter a whole number from 1 to ", n_alts, ".",
       call. = FALSE
     )
   }
-  invisible(NULL)
+  as.integer(alt)
 }
 
 # One TRUE or FALSE.
@@ -507,9 +484,9 @@ make_competition_engine_config <- function(
 
 # One weight per voter. The message text is the same in the Python binding
 # (socialchoicelab._types._check_weights_length).
+# `voter_ideals` is the flat vector that .points_2d() returns.
 .check_weights_length <- function(weights, voter_ideals, fn) {
   .check_numeric_vector(weights, "weights", fn)
-  .check_numeric_vector(voter_ideals, "voter_ideals", fn)
   n_voters <- length(voter_ideals) %/% 2L
   if (length(weights) != n_voters) {
     stop(
@@ -537,33 +514,64 @@ make_competition_engine_config <- function(
   }
 }
 
-# Resolve the majority threshold argument: "simple" → -1L, integer k → k.
-.resolve_k <- function(k) {
+# Resolve the majority threshold argument: "simple" -> -1L, a whole number k
+# of at least 1 -> k. A fraction, text, a logical or NA is an error
+# (review finding S05a-013).
+.resolve_k <- function(k, fn) {
   if (identical(k, "simple")) return(-1L)
-  k <- as.integer(k)
-  if (length(k) != 1L || is.na(k) || k < 1L) {
-    stop("k must be \"simple\" or a positive integer, not ", deparse(k), ".")
+  if (!.is_whole_in(k, 1, .Machine$integer.max)) {
+    stop(fn, ": k is ", .show_value(k), ", but it must be \"simple\" or a ",
+         "single whole number from 1 to 2147483647.", call. = FALSE)
   }
-  k
+  as.integer(k)
+}
+
+# One of a fixed set of option names. Returns its position in `choices`.
+# switch() and match.arg() are not used for this: given a number, switch()
+# picks the option at that position, so distance_type = 2 used to mean
+# "manhattan" (review finding S05a-013).
+.check_choice <- function(x, arg, fn, choices) {
+  i <- if (is.character(x) && length(x) == 1L && !is.na(x)) {
+    match(x, choices)
+  } else {
+    NA_integer_
+  }
+  if (is.na(i)) {
+    shown <- if (is.character(x) && length(x) == 1L && !is.na(x)) {
+      paste0("'", x, "'")
+    } else {
+      .show_value(x)
+    }
+    stop(fn, ": unknown ", arg, " ", shown, ". Choose one of: ",
+         paste(choices, collapse = ", "), ".", call. = FALSE)
+  }
+  i
 }
 
 # Resolve a tie-break string to the integer code expected by the C API.
+# The sentence is the same in the Python binding (_voting_rules._resolve_tb).
 .resolve_tie_break <- function(tie_break) {
-  switch(tie_break,
-    random         = 0L,
-    smallest_index = 1L,
-    stop(
-      "tie_break must be \"random\" or \"smallest_index\", not ",
-      deparse(tie_break), "."
-    )
-  )
+  ok <- is.character(tie_break) && length(tie_break) == 1L && !is.na(tie_break)
+  if (ok && tie_break == "random") return(0L)
+  if (ok && tie_break == "smallest_index") return(1L)
+  stop("tie_break is ", .show_value(tie_break), ", but it must be ",
+       "\"smallest_index\" or \"random\".", call. = FALSE)
+}
+
+# An object of one of the package's classes, passed where `arg` belongs. The
+# sentences are the same in the Python binding (_checks.check_object).
+.check_object <- function(x, class_name, arg, hint) {
+  if (!inherits(x, class_name)) {
+    stop(arg, " must be a ", class_name, " object, but got ",
+         .describe_value(x), ". ", hint, call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 # Safely extract the raw EXTPTR from a StreamManager R6 object.
 .sm_ptr <- function(mgr) {
-  if (!inherits(mgr, "StreamManager")) {
-    stop("Expected a StreamManager object, got ", class(mgr)[1], ".")
-  }
+  .check_object(mgr, "StreamManager", "stream_manager",
+                "Create one with stream_manager(master_seed).")
   mgr$.__enclos_env__$private$ptr
 }
 
@@ -574,17 +582,15 @@ make_competition_engine_config <- function(
 
 # Safely extract the raw EXTPTR from a Winset R6 object.
 .ws_ptr <- function(ws) {
-  if (!inherits(ws, "Winset")) {
-    stop("Expected a Winset object, got ", class(ws)[1], ".")
-  }
+  .check_object(ws, "Winset", "other",
+                "Create one with winset_2d().")
   ws$.__enclos_env__$private$ptr
 }
 
 # Safely extract the raw EXTPTR from a Profile R6 object.
 .prof_ptr <- function(p) {
-  if (!inherits(p, "Profile")) {
-    stop("Expected a Profile object, got ", class(p)[1], ".")
-  }
+  .check_object(p, "Profile", "profile",
+                "Create one with profile_build_spatial() or another profile_ function.")
   p$.__enclos_env__$private$ptr
 }
 
@@ -660,4 +666,73 @@ make_competition_engine_config <- function(
          call. = FALSE)
   }
   enc2utf8(x)
+}
+
+# ---------------------------------------------------------------------------
+# Lists of 2D points (review package F17; owner answers Q38 and Q65)
+#
+# A list of 2D points is either a flat numeric vector x1, y1, x2, y2, ... or
+# a numeric matrix with one row per point and 2 columns. Both mean the same
+# points. R stores a matrix column by column, so a matrix is rearranged by
+# rows here; before F17 it was read column by column and gave wrong results
+# with no message. Anything else (an odd number of values, a matrix that is
+# not n by 2, an array with 3 or more dimensions) is an error that states the
+# shape it got. The sentences are the same as in
+# python/src/socialchoicelab/_checks.py (check_points_2d).
+# ---------------------------------------------------------------------------
+
+.points_fix <- paste0(
+  "Supply either a flat list of numbers x1, y1, x2, y2, ... or a matrix ",
+  "with one row per point and 2 columns (x, y)."
+)
+
+# Returns the points as a flat double vector x1, y1, x2, y2, ...
+.points_2d <- function(x, arg, fn) {
+  if (!is.numeric(x)) {
+    stop(fn, ": ", arg, " must be numeric, but got ", .describe_value(x),
+         ". ", .points_fix, call. = FALSE)
+  }
+  d <- dim(x)
+  if (!is.null(d)) {
+    if (length(d) != 2L || d[2L] != 2L) {
+      stop(fn, ": ", arg, " has shape ", paste(d, collapse = " x "),
+           ", but a matrix of 2D points must have one row per point and 2 ",
+           "columns (x, y). ", .points_fix, call. = FALSE)
+    }
+    return(as.double(t(x)))
+  }
+  # An empty list is left to the library, which names the count that must be
+  # at least 1 (review package F12).
+  if (length(x) %% 2L != 0L) {
+    stop(fn, ": ", arg, " has ", length(x), " values, but a flat list of ",
+         "2D points needs an even number (x1, y1, x2, y2, ...). ",
+         .points_fix, call. = FALSE)
+  }
+  as.double(x)
+}
+
+# One 2D point: exactly 2 numbers. Returns them as a double vector.
+.point_2d <- function(x, arg, fn) {
+  if (!is.numeric(x) || length(x) != 2L) {
+    stop(fn, ": ", arg, " must be one 2D point, which is exactly 2 numbers ",
+         "(x, y), but got ", .describe_value(x), ". Supply for example ",
+         arg, " = c(0, 0).", call. = FALSE)
+  }
+  as.double(x)
+}
+
+# One point in any number of dimensions: a flat numeric vector.
+.check_flat_point <- function(x, arg, fn) {
+  if (!is.numeric(x) || length(dim(x)) > 1L) {
+    stop(fn, ": ", arg, " must be one point given as a flat list of ",
+         "coordinates, but got ",
+         if (length(dim(x)) > 1L) {
+           paste0("an array of shape ", paste(dim(x), collapse = " x "))
+         } else {
+           .describe_value(x)
+         },
+         ". Supply one number per dimension, for example ", arg,
+         " = c(0, 1).", call. = FALSE)
+  }
+  invisible(NULL)
 }

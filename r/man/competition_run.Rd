@@ -17,7 +17,9 @@ competition_run(
 \arguments{
 \item{competitor_positions}{Numeric vector of length
 \code{n_competitors * n_dims}, row-major by competitor: one number per
-competitor for one dimension, or \code{x1, y1, x2, y2, ...} for two.}
+competitor for one dimension, or \code{x1, y1, x2, y2, ...} for two.
+A matrix with one row per competitor and one column per dimension means
+the same.}
 
 \item{strategy_kinds}{Character vector. Entries are \code{"sticker"},
 \code{"hunter"}, \code{"aggregator"}, or \code{"predator"}. An
@@ -27,11 +29,13 @@ and Sergenti 2012, ch. 3). The step size does not apply to it. An
 aggregator with no supporters stays where it is.}
 
 \item{voter_ideals}{Numeric vector of length \code{n_voters * n_dims}, in
-the same order. The output of \code{\link{draw_voters}} can be passed
-as it is.}
+the same order, or a matrix with one row per voter and one column per
+dimension. The output of \code{\link{draw_voters}} can be passed as it
+is.}
 
 \item{competitor_headings}{Optional numeric vector of the same length as
-\code{competitor_positions}, or \code{NULL}.}
+\code{competitor_positions} (or a matrix of the same shape), or
+\code{NULL}.}
 
 \item{dist_config}{Distance configuration from
 \code{\link{make_dist_config}}, or \code{NULL} (the default) for

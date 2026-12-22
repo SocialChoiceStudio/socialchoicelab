@@ -13,9 +13,11 @@ approval_all_winners_spatial(
 }
 \arguments{
 \item{alts}{Flat numeric vector \code{[x0, y0, ...]} of alternative
-coordinates (length = 2 * n_alts).}
+coordinates (length = 2 * n_alts).
+A matrix with one row per point and 2 columns means the same.}
 
-\item{voter_ideals}{Flat numeric vector of voter ideal coordinates.}
+\item{voter_ideals}{Flat numeric vector of voter ideal coordinates.
+A matrix with one row per point and 2 columns means the same.}
 
 \item{threshold}{Non-negative approval radius.}
 

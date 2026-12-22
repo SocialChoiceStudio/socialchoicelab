@@ -12,10 +12,18 @@ from __future__ import annotations
 
 import numpy as np
 
-from socialchoicelab._checks import check_stream_name
+from socialchoicelab._checks import (
+    INT_MAX,
+    _numeric_array,
+    check_choice,
+    check_stream_manager,
+    check_stream_name,
+    check_whole,
+    describe_value,
+)
 from socialchoicelab._error import SCSError, _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
-from socialchoicelab._types import DistanceConfig, _to_cffi_dist, _c_double_array
+from socialchoicelab._types import DistanceConfig, _c_points, _number, _to_cffi_dist
 
 __all__ = [
     "Profile",
@@ -94,10 +102,10 @@ class Profile:
             (rank 0 = most preferred).
         """
         n_voters, n_alts = self.dims()
-        if voter < 0 or voter >= n_voters:
-            raise IndexError(
-                f"get_ranking: voter index {voter} is out of range [0, {n_voters - 1}]."
-            )
+        try:
+            voter = check_whole(voter, "get_ranking", "voter", 0, n_voters - 1)
+        except ValueError as exc:
+            raise IndexError(str(exc)) from None
         buf = _ffi.new("int[]", n_alts)
         err = new_err_buf()
         _check(
@@ -168,9 +176,11 @@ def profile_build_spatial(
     alt_xy:
         Flat ``[x0, y0, x1, y1, …]`` array of alternative positions,
         length ``2 * n_alts``.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     voter_ideals_xy:
         Flat ``[x0, y0, …]`` array of voter ideal points,
         length ``2 * n_voters``.
+        An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
 
@@ -181,10 +191,10 @@ def profile_build_spatial(
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr = _c_double_array(alt_xy)
-    vtr_buf, vtr_arr = _c_double_array(voter_ideals_xy)
-    n_alts = len(alt_arr) // 2
-    n_voters = len(vtr_arr) // 2
+    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "profile_build_spatial", "alt_xy")
+    vtr_buf, vtr_arr, n_voters = _c_points(
+        voter_ideals_xy, "profile_build_spatial", "voter_ideals_xy"
+    )
     err = new_err_buf()
     ptr = _lib.scs_profile_build_spatial(
         alt_buf, n_alts, vtr_buf, n_voters, cfg, err, _ERR_BUF_SIZE
@@ -213,7 +223,24 @@ def profile_from_utility_matrix(utilities, n_voters: int, n_alts: int) -> Profil
     -------
     Profile
     """
-    u = np.asarray(utilities, dtype=np.float64).ravel()
+    n_voters = check_whole(n_voters, "profile_from_utility_matrix", "n_voters", 1, INT_MAX)
+    n_alts = check_whole(n_alts, "profile_from_utility_matrix", "n_alts", 1, INT_MAX)
+    fn = "profile_from_utility_matrix"
+    u = _numeric_array(utilities)
+    if u is None:
+        raise ValueError(
+            f"{fn}: utilities must be a numeric vector, but got "
+            f"{describe_value(utilities)}. Supply numbers for utilities."
+        )
+    if u.ndim >= 2 and u.shape != (n_voters, n_alts):
+        shape = " by ".join(str(d) for d in u.shape)
+        raise ValueError(
+            f"{fn}: utilities is a {shape} matrix but n_voters = {n_voters} "
+            f"and n_alts = {n_alts}. Supply a matrix with one row per voter "
+            "and one column per alternative (use .T if yours is the other "
+            "way round), or correct n_voters and n_alts."
+        )
+    u = np.ascontiguousarray(u).ravel()
     if len(u) != n_voters * n_alts:
         # Same message text as the R binding.
         raise ValueError(
@@ -256,6 +283,9 @@ def profile_impartial_culture(
     -------
     Profile
     """
+    check_stream_manager(stream_manager)
+    n_voters = check_whole(n_voters, "profile_impartial_culture", "n_voters", 1, INT_MAX)
+    n_alts = check_whole(n_alts, "profile_impartial_culture", "n_alts", 1, INT_MAX)
     err = new_err_buf()
     ptr = _lib.scs_profile_impartial_culture(
         int(n_voters), int(n_alts),
@@ -303,6 +333,9 @@ def profile_uniform_spatial(
     -------
     Profile
     """
+    check_stream_manager(stream_manager)
+    n_voters = check_whole(n_voters, "profile_uniform_spatial", "n_voters", 1, INT_MAX)
+    n_alts = check_whole(n_alts, "profile_uniform_spatial", "n_alts", 1, INT_MAX)
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
@@ -353,6 +386,9 @@ def profile_gaussian_spatial(
     -------
     Profile
     """
+    check_stream_manager(stream_manager)
+    n_voters = check_whole(n_voters, "profile_gaussian_spatial", "n_voters", 1, INT_MAX)
+    n_alts = check_whole(n_alts, "profile_gaussian_spatial", "n_alts", 1, INT_MAX)
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
@@ -423,16 +459,15 @@ def make_voter_sampler(
     VoterSamplerConfig
         Configuration object for use with :func:`draw_voters`.
     """
-    kind = kind.lower()
+    fn = "make_voter_sampler"
+    kind = check_choice(kind, fn, "kind", ["gaussian", "uniform"])
     if kind == "gaussian":
-        return VoterSamplerConfig(kind=1, param1=float(mean), param2=float(stddev))
-    elif kind == "uniform":
-        return VoterSamplerConfig(kind=0, param1=float(lo), param2=float(hi))
-    else:
-        raise ValueError(
-            f"make_voter_sampler: unknown kind {kind!r}. "
-            "Use 'gaussian' or 'uniform'."
+        return VoterSamplerConfig(
+            kind=1, param1=_number(mean, "mean", fn), param2=_number(stddev, "stddev", fn)
         )
+    return VoterSamplerConfig(
+        kind=0, param1=_number(lo, "lo", fn), param2=_number(hi, "hi", fn)
+    )
 
 
 def draw_voters(
@@ -465,6 +500,9 @@ def draw_voters(
         to :func:`~socialchoicelab.competition_run` or
         :func:`profile_build_spatial`.
     """
+    check_stream_manager(stream_manager)
+    n = check_whole(n, "draw_voters", "n", 1, 1073741823)
+    n_dims = check_whole(n_dims, "draw_voters", "n_dims", 1, INT_MAX)
     if not isinstance(sampler, VoterSamplerConfig):
         raise TypeError(
             "draw_voters: sampler must be a VoterSamplerConfig from "
