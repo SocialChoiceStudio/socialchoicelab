@@ -21,6 +21,7 @@ from socialchoicelab._types import (
     _c_double_array,
     _c_points,
     _check_weights_length,
+    _number,
     _to_cffi_dist,
 )
 
@@ -96,7 +97,14 @@ class Winset:
         out = _ffi.new("int *")
         err = new_err_buf()
         _check(
-            _lib.scs_winset_contains_point_2d(self._ptr, float(x), float(y), out, err, _ERR_BUF_SIZE),
+            _lib.scs_winset_contains_point_2d(
+                self._ptr,
+                _number(x, "x", "contains"),
+                _number(y, "y", "contains"),
+                out,
+                err,
+                _ERR_BUF_SIZE,
+            ),
             err,
         )
         return bool(out[0])

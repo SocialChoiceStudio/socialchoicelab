@@ -185,6 +185,29 @@ def test_points_are_read_by_rows():
     assert not scl.winset_with_veto_2d(0.2, 0.3, V, veto_ideals_xy=np.empty((0, 2))).is_empty()
 
 
+def test_winset_contains_takes_one_x_and_one_y():
+    ws = scl.winset_2d(0.2, 0.3, V)
+    assert isinstance(ws.contains(0.3, 0.3), bool)
+    assert _message(lambda: ws.contains([0.1, 0.2], [0.1, 0.2])) == (
+        "contains: x must be a single number, but got [0.1, 0.2]. Supply one "
+        "number, for example x = 1."
+    )
+    assert _message(lambda: ws.contains(0, None)) == (
+        "contains: y must be a single number, but got None. Supply one "
+        "number, for example y = 1."
+    )
+
+
+def test_competition_run_names_a_wrong_stream_manager():
+    # Before F17: "'str' object has no attribute '_handle'".
+    with pytest.raises(TypeError) as info:
+        scl.competition_run([0, 0, 1, 1], ["sticker", "hunter"], V, stream_manager="x")
+    assert str(info.value) == (
+        "stream_manager must be a StreamManager object, but got 'x'. Create "
+        "one with StreamManager(master_seed)."
+    )
+
+
 def test_calculate_distance_takes_two_flat_points():
     assert scl.calculate_distance([0, 0], [3, 4]) == 5.0
     m = np.ones((2, 3))

@@ -48,6 +48,8 @@ Winset <- R6::R6Class(
     #' @param x,y Point coordinates.
     #' @return Logical scalar.
     contains = function(x, y) {
+      .check_number(x, "x", "contains")
+      .check_number(y, "y", "contains")
       .Call("r_scs_winset_contains_point_2d", private$ptr,
             as.double(x), as.double(y),
       PACKAGE = "socialchoicelab")

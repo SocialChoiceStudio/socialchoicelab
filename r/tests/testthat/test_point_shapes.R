@@ -230,6 +230,23 @@ test_that("a single point must be exactly 2 numbers", {
   )
 })
 
+test_that("Winset$contains takes one x and one y", {
+  skip_without_lib()
+  ws <- winset_2d(c(0.2, 0.3), .f17_v)
+  expect_true(is.logical(ws$contains(0.3, 0.3)))
+  # Before F17 only the first point of each vector was tested.
+  expect_identical(
+    .f17_err(ws$contains(c(0.1, 0.2), c(0.1, 0.2))),
+    paste0("contains: x must be a single number, but got a numeric vector ",
+           "of length 2. Supply one number, for example x = 1.")
+  )
+  expect_identical(
+    .f17_err(ws$contains(0, NA)),
+    paste0("contains: y must be a single number, but got NA. Supply one ",
+           "number, for example y = 1.")
+  )
+})
+
 test_that("calculate_distance takes two flat points", {
   skip_without_lib()
   expect_equal(calculate_distance(c(0, 0), c(3, 4)), 5)

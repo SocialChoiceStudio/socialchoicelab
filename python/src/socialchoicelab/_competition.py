@@ -6,7 +6,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from socialchoicelab._checks import INT_MAX, check_count, check_flag, check_seed, check_whole
+from socialchoicelab._checks import (
+    INT_MAX,
+    check_count,
+    check_flag,
+    check_seed,
+    check_stream_manager,
+    check_whole,
+)
 from socialchoicelab._error import SCSError, _check, _ffi_string, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._types import (
@@ -772,7 +779,11 @@ def competition_run(
         "competition_run", _RUN_STRATEGIES, competitor_positions, strategy_kinds,
         voter_ideals, competitor_headings, dist_config, engine_config,
     )
-    mgr = _ffi.NULL if stream_manager is None else stream_manager._handle()
+    mgr = (
+        _ffi.NULL
+        if stream_manager is None
+        else check_stream_manager(stream_manager)._handle()
+    )
     err = new_err_buf()
     ptr = _lib.scs_competition_run(
         a["positions"], a["headings"], a["strategies"], a["n_competitors"],
