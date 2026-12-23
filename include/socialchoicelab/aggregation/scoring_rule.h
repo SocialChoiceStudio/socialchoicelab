@@ -36,6 +36,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -77,7 +79,7 @@ namespace socialchoicelab::aggregation {
   // of the voters, so alternatives with identical rank counts got different
   // scores (0.6 and 0.6000000000000001 for weights 0.3, 0.2, 0.1).
   const auto m = static_cast<std::size_t>(profile.n_alts);
-  std::vector<long long> counts(m * m, 0);  // counts[alt * m + rank]
+  std::vector<std::int64_t> counts(m * m, 0);  // counts[alt * m + rank]
   for (const auto& r : profile.rankings) {
     for (std::size_t rank = 0; rank < m; ++rank) {
       ++counts[static_cast<std::size_t>(r[rank]) * m + rank];
