@@ -11,8 +11,8 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 ## Counts
 
 - Findings: 563. After merging: 539 separate findings (24 are repeats of another).
-- Status: open 382, merged 24, decided 13, question 15, wontfix 11, fixed 118.
-- Fix packages finished (updated 2026-12-22): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21), F09 (726514d), F10 (f1ec6a8), F11 (5199573), F12 (6ead2dc), F13 (a49ae58), F14 (088f863), F15 (5698113), F16 (c626b62), F17 (3d7b3dc and 87aa844; Q38 and Q65 were answered with option (a) and carried out there for the computing functions). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
+- Status: open 377, merged 24, decided 13, question 15, wontfix 11, fixed 123.
+- Fix packages finished (updated 2026-12-22): F01 (PR #9), F02 (PR #13), F03 (PR #14), F04 (PR #16), F05 and F06 (PR #17), F07 (PR #18), F08 (f803d66, uploaded straight to `main`; no pull requests since 2026-12-21), F09 (726514d), F10 (f1ec6a8), F11 (5199573), F12 (6ead2dc), F13 (a49ae58), F14 (088f863), F15 (5698113), F16 (c626b62), F17 (3d7b3dc and 87aa844; Q38 and Q65 were answered with option (a) and carried out there for the computing functions), F18 (9eebc0e). S02b-005 and S04c-002 moved from F42 to F04 when Q22 was answered, because F04 implemented the answer. Their findings are marked `fixed` below, with the commit in the Notes column. When a package is merged, update its findings here and this line in the same sitting.
 - Final severity of the separate findings: P0 10, P1 90, P2 267, P3 168, none 4.
 
 ## By package
@@ -164,9 +164,9 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S02c-002 | P1 | P1 | open |  | F29 | Q27 | confirmed | `pairwise_ranking` is documented as Copeland but computes a different score than the library's Copeland | `stage_02c_aggregation.md:185` |  |
 | S02c-003 | P1 | P2 | open |  | F30 | Q28 | confirmed severity changed | `is_majority_consistent` uses a non-standard definition and states the logical relation backwards | `stage_02c_aggregation.md:216` |  |
 | S02c-004 | P1 | P1 | fixed |  | F10 |  | confirmed | Condorcet and majority predicates accept out-of-range indices and return `true`; Python passes them through, R rejects them | `stage_02c_aggregation.md:250` | Fixed in f1ec6a8, 2026-12-21. R and Python check the index before calling the library, with the same sentence in each language's numbering; `is_pareto_efficient` uses the same sentence. |
-| S02c-005 | P2 | P2 | open |  | F18 |  |  | `scoring_rule_*` is not anonymous: voter order changes the winner set for ordinary weights | `stage_02c_aggregation.md:274` |  |
-| S02c-006 | P2 | P2 | open |  | F18 |  |  | `rank_by_scores` loops forever on a NaN score | `stage_02c_aggregation.md:297` |  |
-| S02c-007 | P2 | P2 | open |  | F18 |  |  | Profiles with zero alternatives are accepted; downstream functions break their contracts or give internal errors | `stage_02c_aggregation.md:313` |  |
+| S02c-005 | P2 | P2 | fixed |  | F18 |  |  | `scoring_rule_*` is not anonymous: voter order changes the winner set for ordinary weights | `stage_02c_aggregation.md:274` | Fixed in 9eebc0e, 2026-12-22. Scores come from rank counts; ties use the project tolerance (owner decision, option b). |
+| S02c-006 | P2 | P2 | fixed |  | F18 |  |  | `rank_by_scores` loops forever on a NaN score | `stage_02c_aggregation.md:297` | Fixed in 9eebc0e, 2026-12-22. |
+| S02c-007 | P2 | P2 | fixed |  | F18 |  |  | Profiles with zero alternatives are accepted; downstream functions break their contracts or give internal errors | `stage_02c_aggregation.md:313` | Fixed in 9eebc0e, 2026-12-22. |
 | S02c-008 | P2 | P2 | open |  | F51 |  |  | Profile-based Condorcet and plurality results disagree with the geometry layer when voters are equidistant, and this is not documented | `stage_02c_aggregation.md:331` | Q7 keeps index ties in profiles; document the difference from the geometry layer. |
 | S02c-009 | P2 | P2 | fixed |  | F05 |  |  | Seat-allocation tests miss every error branch and every remainder tie | `stage_02c_aggregation.md:353` | Fixed in 3232d08 (PR #17), 2026-12-20. |
 | S02c-010 | P3 | P3 | open |  | F44 |  |  | Two more places still call `kRandom` the default | `stage_02c_aggregation.md:372` |  |
@@ -313,7 +313,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S04d-010 | P1 | P1 | fixed |  | F07 |  | confirmed | Reflect boundary policy: one bounce at the upper bound is the only test (S02d-003) | `stage_04d_aggregation_competition_tests.md:151` | Hang and lower-bound tests go ahead; heading after a bounce waits for Q30 (F54). Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S04d-011 | P1 | P1 | fixed |  | F07 |  | confirmed | Signature test uses small magnitudes; cycle detection is tested only with a stationary state (S02d-004, S02d-013) | `stage_04d_aggregation_competition_tests.md:158` | Fixed in d0a9986 (PR #18), 2026-12-20. |
 | S04d-012 | P1 | P2 | decided |  | F51 |  | decided | No test that a run without a `StreamManager` is rejected, or that jitter without one is an error (S02d-006) | `stage_04d_aggregation_competition_tests.md:165` | Stage 10: Q7 test list names the missing-StreamManager error. |
-| S04d-013 | P2 | P2 | open |  | F18 |  |  | Test asserts that a profile with zero alternatives is accepted (S02c-007) | `stage_04d_aggregation_competition_tests.md:172` |  |
+| S04d-013 | P2 | P2 | fixed |  | F18 |  |  | Test asserts that a profile with zero alternatives is accepted (S02c-007) | `stage_04d_aggregation_competition_tests.md:172` | Fixed in 9eebc0e, 2026-12-22. |
 | S04d-014 | P2 | P2 | open |  | F80 |  |  | "Reproducible from a seed" tests in the engine and runner do not depend on the seed | `stage_04d_aggregation_competition_tests.md:179` |  |
 | S04d-015 | P2 | P2 | open |  | F80 |  |  | Large parts of the strategy code are never executed or never checked for randomness | `stage_04d_aggregation_competition_tests.md:188` |  |
 | S04d-016 | P2 | P2 | open |  | F80 |  |  | Several assertions are too weak to detect a wrong implementation | `stage_04d_aggregation_competition_tests.md:199` |  |
@@ -454,7 +454,7 @@ Built by script from the Stage 11 assignments (`stage_11_synthesis.md` explains 
 | S06b-005 | P1 | P2 | open |  | F49 |  | confirmed severity changed | The weighted functions are never value-tested, and R never calls two of them | `stage_06b_behaviour_tests.md:58` |  |
 | S06b-006 | P1 | P2 | open |  | F83 |  | confirmed severity changed | The slice's tests run a 1D sticker and a 2D hunter and nothing else of the competition engine | `stage_06b_behaviour_tests.md:65` |  |
 | S06b-007 | P1 | P1 | open |  | F19 |  | confirmed | R and Python accept different spellings of string arguments | `stage_06b_behaviour_tests.md:72` |  |
-| S06b-008 | P1 | P1 | open |  | F18 |  | confirmed | A zero-alternative profile works in Python and fails in R | `stage_06b_behaviour_tests.md:79` |  |
+| S06b-008 | P1 | P1 | fixed |  | F18 |  | confirmed | A zero-alternative profile works in Python and fails in R | `stage_06b_behaviour_tests.md:79` | Fixed in 9eebc0e, 2026-12-22. R and Python already gave the same refusal since F12 (6ead2dc) and F17 (3d7b3dc); F18 added the refusal in the core. |
 | S06b-009 | P2 | P2 | open |  | F83 |  |  | For many public functions no assertion looks at the value, and some are never called | `stage_06b_behaviour_tests.md:86` |  |
 | S06b-010 | P2 | P2 | open |  | F45 |  |  | Non-Euclidean distances, k-majority and thresholds are never value-tested | `stage_06b_behaviour_tests.md:98` |  |
 | S06b-011 | P2 | P2 | open |  | F83 |  |  | The shared fixture makes every voter equidistant from two alternatives | `stage_06b_behaviour_tests.md:105` |  |
