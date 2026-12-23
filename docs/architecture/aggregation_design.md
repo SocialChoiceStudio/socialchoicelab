@@ -351,11 +351,17 @@ least 1.
    profile construction, a `TieBreak` parameter could be added to
    `build_spatial_profile` in a future update.
 
-2. **Floating-point equality in `scoring_rule_all_winners`:** when comparing
-   scores from `scoring_rule_scores`, equality is checked with `==`.  For
-   exact integer-equivalent score vectors (e.g. Borda with integer weights)
-   this is exact.  For non-integer weights, floating-point rounding may cause
-   spurious ties or missed ties in extreme cases.
+2. **Ties in `scoring_rule_all_winners`:** scores are computed from
+   whole-number rank counts in a fixed order, so alternatives with the same
+   rank counts always get the same score, whatever the order of the voters.
+   An alternative is a winner when its score is within the project tolerance
+   of the highest score (`k_near_zero_rel` = 1e-9 relative, see
+   `core/numeric_constants.h`), so that sums that are equal as real numbers
+   but differ in the last floating-point digit (0.1 + 0.2 and 0.3) are a tie.
+   The cost: two scores that truly differ by less than one part in a billion
+   are also called a tie.  Before review package F18 the scores were added
+   voter by voter and compared with `==`, and ordinary decimal weights such
+   as (0.3, 0.2, 0.1) gave a winner set that changed with the voter order.
 
 3. **N-dimensional profiles:** `build_spatial_profile` works for any `Point2d`
    alternatives; extension to `PointNd` requires N-D distance support.

@@ -91,7 +91,7 @@ struct Profile {
  * @param voter_ideals  n voter ideal points.
  * @param cfg           Distance metric configuration (default: Euclidean).
  * @return              Well-formed profile with n_voters=n, n_alts=m.
- * @throws std::invalid_argument if voter_ideals is empty.
+ * @throws std::invalid_argument if voter_ideals or alternatives is empty.
  */
 [[nodiscard]] inline Profile build_spatial_profile(
     const std::vector<Point2d>& alternatives,
@@ -102,6 +102,11 @@ struct Profile {
   if (n == 0) {
     throw std::invalid_argument(
         "build_spatial_profile: voter_ideals must not be empty.");
+  }
+  if (m == 0) {
+    throw std::invalid_argument(
+        "build_spatial_profile: alternatives is empty, but a profile needs "
+        "at least one alternative. Supply at least one alternative.");
   }
 
   Profile profile;
@@ -140,7 +145,7 @@ struct Profile {
  *
  * @param utilities  Matrix of shape (n_voters × n_alts).
  * @return           Well-formed profile.
- * @throws std::invalid_argument if utilities has 0 rows.
+ * @throws std::invalid_argument if utilities has 0 rows or 0 columns.
  */
 [[nodiscard]] inline Profile profile_from_utility_matrix(
     const Eigen::MatrixXd& utilities) {
@@ -151,6 +156,12 @@ struct Profile {
     throw std::invalid_argument(
         "profile_from_utility_matrix: utilities matrix must have at least "
         "one row (voter).");
+  }
+  if (m == 0) {
+    throw std::invalid_argument(
+        "profile_from_utility_matrix: utilities has no columns, but a "
+        "profile needs at least one alternative. Supply one column per "
+        "alternative.");
   }
 
   Profile profile;

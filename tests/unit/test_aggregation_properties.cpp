@@ -12,6 +12,7 @@
 #include <socialchoicelab/aggregation/social_ranking.h>
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -85,6 +86,26 @@ TEST(RankByScores, Ties_SmallestIndex_AscendingWithinGroup) {
 
 TEST(RankByScores, Random_NeedsProng) {
   EXPECT_THROW(rank_by_scores({1.0, 1.0}, TieBreak::kRandom, nullptr),
+               std::invalid_argument);
+}
+
+// Review package F18 (finding S02c-006): before F18 a NaN score made
+// rank_by_scores loop for ever, because NaN is not equal to itself.
+TEST(RankByScores, NonFiniteScore_Throws) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  try {
+    (void)rank_by_scores({1.0, nan, 0.5}, TieBreak::kSmallestIndex);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    EXPECT_STREQ(e.what(),
+                 "rank_by_scores: the score at index 1 is not a finite number "
+                 "(NaN or infinite). Supply a finite score for every "
+                 "alternative.");
+  }
+  EXPECT_THROW((void)rank_by_scores({inf, 1.0}, TieBreak::kSmallestIndex),
+               std::invalid_argument);
+  EXPECT_THROW((void)rank_by_scores({1.0, 2.0, -inf}, TieBreak::kSmallestIndex),
                std::invalid_argument);
 }
 

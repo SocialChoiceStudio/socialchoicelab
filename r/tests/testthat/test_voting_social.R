@@ -295,3 +295,44 @@ test_that("if Condorcet winner exists, it is majority-consistent", {
     expect_true(is_majority_consistent(prof, w))
   }
 })
+
+# ---------------------------------------------------------------------------
+# Review package F18 (finding S02c-005): a scoring rule does not depend on
+# the order of the voters. The same test is in
+# python/tests/test_scoring_rule_order.py.
+# ---------------------------------------------------------------------------
+
+test_that("scoring rule winners do not change with the order of the voters", {
+  skip_without_lib()
+  # The three-voter cycle 1 2 3, 2 3 1, 3 1 2: each alternative is ranked
+  # once in every position, so all three are exactly tied. Row i holds voter
+  # i's utilities; a higher utility is a better rank.
+  ballots <- rbind(c(3, 2, 1), c(1, 3, 2), c(2, 1, 3))
+  weights <- c(0.3, 0.2, 0.1)
+  orders <- list(c(1, 2, 3), c(1, 3, 2), c(2, 1, 3), c(2, 3, 1), c(3, 1, 2),
+                 c(3, 2, 1))
+  first <- NULL
+  for (o in orders) {
+    prof <- profile_from_utility_matrix(ballots[o, ], 3, 3)
+    scores <- scoring_rule_scores(prof, weights)
+    if (is.null(first)) first <- scores
+    expect_identical(scores, first)
+    expect_identical(unname(scores[1]), unname(scores[2]))
+    expect_identical(unname(scores[2]), unname(scores[3]))
+    # Before F18 the winners were 1 3, 1 2 or 2 3, depending on the order.
+    expect_identical(scoring_rule_all_winners(prof, weights), 1:3)
+    expect_identical(scoring_rule_one_winner(prof, weights), 1L)
+  }
+})
+
+test_that("scoring rule sums that are equal as real numbers are a tie", {
+  skip_without_lib()
+  # Alternative 1 scores 0.2 + 0.1 and alternative 2 scores 0.3 + 0. Both are
+  # 0.3 as real numbers; in floating point they differ in the last digit.
+  ballots <- rbind(c(3, 4, 2, 1), c(2, 1, 3, 4))
+  prof <- profile_from_utility_matrix(ballots, 2, 4)
+  expect_identical(scoring_rule_all_winners(prof, c(0.3, 0.2, 0.1, 0)), 1:4)
+  # A clear difference is not a tie.
+  two <- profile_from_utility_matrix(rbind(c(2, 1), c(2, 1)), 2, 2)
+  expect_identical(scoring_rule_all_winners(two, c(1.000001, 1)), 1L)
+})

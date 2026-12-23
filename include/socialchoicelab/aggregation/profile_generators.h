@@ -39,8 +39,8 @@ namespace socialchoicelab::aggregation {
  * @param prng      PRNG for voter ideal generation.
  * @return          Well-formed profile with n_voters voters and n_alts =
  *                  alternatives.size().
- * @throws std::invalid_argument if n_voters < 1 or xmin >= xmax or
- *         ymin >= ymax.
+ * @throws std::invalid_argument if n_voters < 1, alternatives is empty,
+ *         xmin >= xmax or ymin >= ymax.
  */
 [[nodiscard]] inline Profile uniform_spatial_profile(
     int n_voters, const std::vector<Point2d>& alternatives, double xmin,
@@ -50,6 +50,11 @@ namespace socialchoicelab::aggregation {
     throw std::invalid_argument(
         "uniform_spatial_profile: n_voters must be at least 1 (got " +
         std::to_string(n_voters) + ").");
+  }
+  if (alternatives.empty()) {
+    throw std::invalid_argument(
+        "uniform_spatial_profile: alternatives is empty, but a profile needs "
+        "at least one alternative. Supply at least one alternative.");
   }
   if (xmin >= xmax) {
     throw std::invalid_argument(
@@ -86,7 +91,8 @@ namespace socialchoicelab::aggregation {
  * @param cfg          Distance metric configuration.
  * @param prng         PRNG for voter ideal generation.
  * @return             Well-formed profile.
- * @throws std::invalid_argument if n_voters < 1 or std_dev <= 0.
+ * @throws std::invalid_argument if n_voters < 1, alternatives is empty or
+ *         std_dev <= 0.
  */
 [[nodiscard]] inline Profile gaussian_spatial_profile(
     int n_voters, const std::vector<Point2d>& alternatives,
@@ -96,6 +102,11 @@ namespace socialchoicelab::aggregation {
     throw std::invalid_argument(
         "gaussian_spatial_profile: n_voters must be at least 1 (got " +
         std::to_string(n_voters) + ").");
+  }
+  if (alternatives.empty()) {
+    throw std::invalid_argument(
+        "gaussian_spatial_profile: alternatives is empty, but a profile "
+        "needs at least one alternative. Supply at least one alternative.");
   }
   if (std_dev <= 0.0) {
     throw std::invalid_argument(

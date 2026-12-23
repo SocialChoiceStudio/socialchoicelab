@@ -465,3 +465,69 @@ TEST(ScoringRule, SingleAlternative) {
   const auto w = scoring_rule_all_winners(p, {1.0});
   EXPECT_EQ(w, std::vector<int>({0}));
 }
+
+// ---------------------------------------------------------------------------
+// Review package F18 (finding S02c-005): a scoring rule does not depend on
+// the order of the voters
+// ---------------------------------------------------------------------------
+
+// The three-voter cycle. Each alternative is ranked once in every position,
+// so all three are exactly tied under any score vector (Young 1975: the
+// score of an alternative is the sum of the weights of its ranks).
+static Profile f18_cycle(const std::vector<int>& voter_order) {
+  const std::vector<std::vector<int>> ballots = {
+    {0, 1, 2}, {1, 2, 0}, {2, 0, 1}};
+  Profile p;
+  p.n_voters = 3;
+  p.n_alts = 3;
+  for (int v : voter_order) p.rankings.push_back(ballots[v]);
+  return p;
+}
+
+TEST(ScoringRule, VoterOrderDoesNotChangeScoresOrWinners) {
+  // Before F18 these weights gave 0.6 or 0.6000000000000001 depending on the
+  // order of addition, and the winners were {0,2}, {0,1} or {1,2}.
+  const std::vector<double> sv = {0.3, 0.2, 0.1};
+  const std::vector<std::vector<int>> orders = {
+    {0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+  const auto first = scoring_rule_scores(f18_cycle(orders[0]), sv);
+  for (const auto& order : orders) {
+    const Profile p = f18_cycle(order);
+    const auto scores = scoring_rule_scores(p, sv);
+    EXPECT_EQ(scores, first);
+    EXPECT_EQ(scores[0], scores[1]);
+    EXPECT_EQ(scores[1], scores[2]);
+    EXPECT_EQ(scoring_rule_all_winners(p, sv), (std::vector<int>{0, 1, 2}));
+    EXPECT_EQ(scoring_rule_one_winner(p, sv, TieBreak::kSmallestIndex), 0);
+  }
+}
+
+TEST(ScoringRule, SumsEqualAsRealNumbersAreATie) {
+  // Alternative 0 is second and third (0.2 + 0.1); alternative 1 is first
+  // and unranked-last with weight 0 (0.3 + 0). As real numbers both are 0.3;
+  // in floating point 0.2 + 0.1 is 0.30000000000000004.
+  Profile p;
+  p.n_voters = 2;
+  p.n_alts = 4;
+  p.rankings = {{1, 0, 2, 3}, {2, 3, 0, 1}};
+  const std::vector<double> sv = {0.3, 0.2, 0.1, 0.0};
+  const auto scores = scoring_rule_scores(p, sv);
+  EXPECT_NE(scores[0], scores[1]);  // differ in the last digit
+  EXPECT_NEAR(scores[0], scores[1], 1e-15);
+  // 0: 0.2 + 0.1; 1: 0.3 + 0; 2: 0.1 + 0.3 = 0.4; 3: 0 + 0.2.
+  EXPECT_EQ(scoring_rule_all_winners(p, sv), (std::vector<int>{2}));
+  // With alternative 2 out of the lead, 0 and 1 tie.
+  p.rankings = {{1, 0, 2, 3}, {3, 2, 0, 1}};
+  // 0: 0.2 + 0.1; 1: 0.3 + 0; 2: 0.1 + 0.2; 3: 0 + 0.3.
+  EXPECT_EQ(scoring_rule_all_winners(p, sv), (std::vector<int>{0, 1, 2, 3}));
+}
+
+TEST(ScoringRule, AClearDifferenceIsNotATie) {
+  Profile p;
+  p.n_voters = 2;
+  p.n_alts = 2;
+  p.rankings = {{0, 1}, {0, 1}};
+  // The scores differ by 2e-6, far above the tolerance of 1e-9 relative.
+  const std::vector<double> sv = {1.000001, 1.0};
+  EXPECT_EQ(scoring_rule_all_winners(p, sv), (std::vector<int>{0}));
+}

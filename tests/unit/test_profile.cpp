@@ -13,6 +13,8 @@
 #include <cmath>
 #include <map>
 #include <numeric>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 using socialchoicelab::aggregation::build_spatial_profile;
@@ -75,13 +77,62 @@ TEST(IsWellFormed, OutOfRangeIndex_NotWellFormed) {
 // P1 — build_spatial_profile
 // ---------------------------------------------------------------------------
 
-TEST(BuildSpatialProfile, EmptyAlternatives_EmptyRankings) {
+// Review package F18 (findings S02c-007, S04d-013): a profile needs at least
+// one alternative. Before F18 the builders returned a profile with
+// n_alts = 0, and a later call failed with "break_tie: tied set must not be
+// empty", which says nothing about the cause.
+template <typename Call>
+static std::string f18_error_of(Call call) {
+  try {
+    call();
+  } catch (const std::invalid_argument& e) {
+    return e.what();
+  }
+  return "(no error)";
+}
+
+TEST(BuildSpatialProfile, EmptyAlternatives_Throws) {
   const std::vector<Point2d> alts;
   const std::vector<Point2d> voters = {{0.0, 0.0}};
-  const auto p = build_spatial_profile(alts, voters, kEuc);
-  EXPECT_EQ(p.n_voters, 1);
-  EXPECT_EQ(p.n_alts, 0);
-  EXPECT_TRUE(is_well_formed(p));
+  EXPECT_EQ(
+      f18_error_of([&] { (void)build_spatial_profile(alts, voters, kEuc); }),
+      "build_spatial_profile: alternatives is empty, but a profile needs at "
+      "least one alternative. Supply at least one alternative.");
+}
+
+TEST(ProfileFromUtility, NoColumns_Throws) {
+  const Eigen::MatrixXd U(2, 0);
+  EXPECT_EQ(f18_error_of([&] { (void)profile_from_utility_matrix(U); }),
+            "profile_from_utility_matrix: utilities has no columns, but a "
+            "profile needs at least one alternative. Supply one column per "
+            "alternative.");
+}
+
+TEST(UniformSpatialProfile, EmptyAlternatives_ThrowsBeforeDrawing) {
+  const std::vector<Point2d> alts;
+  PRNG prng(7), untouched(7);
+  EXPECT_EQ(f18_error_of([&] {
+              (void)uniform_spatial_profile(5, alts, 0.0, 1.0, 0.0, 1.0, kEuc,
+                                            prng);
+            }),
+            "uniform_spatial_profile: alternatives is empty, but a profile "
+            "needs at least one alternative. Supply at least one "
+            "alternative.");
+  // The refused call drew nothing from the generator.
+  EXPECT_EQ(prng.engine()(), untouched.engine()());
+}
+
+TEST(GaussianSpatialProfile, EmptyAlternatives_ThrowsBeforeDrawing) {
+  const std::vector<Point2d> alts;
+  PRNG prng(7), untouched(7);
+  EXPECT_EQ(f18_error_of([&] {
+              (void)gaussian_spatial_profile(5, alts, Point2d(0.0, 0.0), 1.0,
+                                             kEuc, prng);
+            }),
+            "gaussian_spatial_profile: alternatives is empty, but a profile "
+            "needs at least one alternative. Supply at least one "
+            "alternative.");
+  EXPECT_EQ(prng.engine()(), untouched.engine()());
 }
 
 TEST(BuildSpatialProfile, SingleAlternative_SingleVoter) {
