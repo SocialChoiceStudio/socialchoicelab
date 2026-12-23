@@ -63,7 +63,7 @@ sq1     = np.array([0.5, 0.5])
 
 # Compute geometry ─────────────────────────────────────────────────────────────
 hull1 = scl.convex_hull_2d(sc1["voters"])
-ws1   = scl.winset_2d(sq1[0], sq1[1], voters1)
+ws1   = scl.winset_2d([sq1[0], sq1[1]], voters1)
 
 # Build plot ───────────────────────────────────────────────────────────────────
 fig1 = sclp.plot_spatial_voting(
@@ -105,7 +105,7 @@ voters2 = sc2["voters"].ravel()
 sq2     = np.array([0.5, 0.5])
 
 hull2 = scl.convex_hull_2d(sc2["voters"])
-ws2   = scl.winset_2d(sq2[0], sq2[1], voters2)
+ws2   = scl.winset_2d([sq2[0], sq2[1]], voters2)
 
 fig2 = sclp.plot_spatial_voting(
     voters=voters2,
@@ -140,7 +140,7 @@ voters3 = sc3["voters"].ravel()
 sq3     = sc3["status_quo"]   # np.array([100., 100.])
 
 hull3 = scl.convex_hull_2d(sc3["voters"])
-ws3   = scl.winset_2d(sq3[0], sq3[1], voters3)
+ws3   = scl.winset_2d([sq3[0], sq3[1]], voters3)
 
 fig3 = sclp.plot_spatial_voting(
     voters=voters3,
@@ -182,7 +182,7 @@ voters4 = sc4["voters"].ravel()
 sq4     = sc4["status_quo"]   # np.array([0., 0.])
 
 hull4 = scl.convex_hull_2d(sc4["voters"])
-ws4   = scl.winset_2d(sq4[0], sq4[1], voters4)
+ws4   = scl.winset_2d([sq4[0], sq4[1]], voters4)
 
 fig4 = sclp.plot_spatial_voting(
     voters=voters4,

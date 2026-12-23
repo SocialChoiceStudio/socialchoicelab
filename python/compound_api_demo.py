@@ -90,7 +90,7 @@ def _demo_uncovered_boundary_heap() -> None:
         [-1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, -1.0],
         dtype=np.float64,
     )
-    bnd = scl.uncovered_set_boundary_2d(voters, grid_resolution=8, k=-1)
+    bnd = scl.uncovered_set_boundary_2d(voters, grid_resolution=8, k="simple")
     print(f"  n boundary vertices: {bnd.shape[0]}  (shape {bnd.shape})")
 
 

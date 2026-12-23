@@ -12,7 +12,6 @@ layer_preferred_regions(
   color_by_voter = FALSE,
   fill_color = NULL,
   line_color = NULL,
-  line_colour = NULL,
   palette = "auto",
   voter_names = NULL,
   name = "Preferred Region",
@@ -34,7 +33,7 @@ ideal points (length 2 * n_voters).}
 \item{fill_color}{Fill for closed curves; \code{NULL} means no fill unless
 \code{color_by_voter = TRUE}.}
 
-\item{line_colour, line_color}{Outline colour when \code{color_by_voter = FALSE}.}
+\item{line_color}{Outline colour when \code{color_by_voter = FALSE}.}
 
 \item{palette}{Palette name when \code{color_by_voter = TRUE}.}
 

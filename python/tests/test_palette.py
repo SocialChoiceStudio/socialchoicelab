@@ -153,7 +153,7 @@ def test_plot_spatial_voting_set2_theme():
 
 
 def test_layer_winset_explicit_fill_overrides_theme():
-    ws  = scl.winset_2d(SQ[0], SQ[1], VOTERS)
+    ws  = scl.winset_2d([SQ[0], SQ[1]], VOTERS)
     fig = sclp.plot_spatial_voting(VOTERS, sq=SQ)
     fig = sclp.layer_winset(fig, ws, fill_color="rgba(255,0,0,0.2)")
     paths = fig["layers"]["winset_paths"]
@@ -190,7 +190,7 @@ def test_layer_preferred_regions_color_by_voter_with_palette():
 
 
 def test_full_composition_with_bw_theme():
-    ws   = scl.winset_2d(SQ[0], SQ[1], VOTERS)
+    ws   = scl.winset_2d([SQ[0], SQ[1]], VOTERS)
     hull = scl.convex_hull_2d(VOTERS)
     bnd  = scl.uncovered_set_boundary_2d(VOTERS, grid_resolution=8)
 

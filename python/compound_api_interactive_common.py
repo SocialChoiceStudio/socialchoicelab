@@ -175,7 +175,7 @@ def build_payload() -> dict[str, Any]:
     voters_u = np.array([-1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, -1.0], dtype=np.float64)
     uncov_frames = []
     for g in range(4, 19):
-        bnd = scl.uncovered_set_boundary_2d(voters_u, grid_resolution=int(g), k=-1)
+        bnd = scl.uncovered_set_boundary_2d(voters_u, grid_resolution=int(g), k="simple")
         uncov_frames.append({"grid": int(g), "xy": bnd.reshape(-1).tolist()})
 
     sites_v = np.array([0.0, 0.0, 1.0, 0.0, 0.5, 1.0], dtype=np.float64)

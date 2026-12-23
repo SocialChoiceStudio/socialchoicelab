@@ -12,7 +12,6 @@ layer_ic(
   color_by_voter = FALSE,
   fill_color = NULL,
   line_color = NULL,
-  line_colour = NULL,
   line_width = 1,
   palette = "auto",
   voter_names = NULL,
@@ -35,7 +34,7 @@ ideal points (length 2 * n_voters).}
 \item{fill_color}{Fill for closed curves; \code{NULL} means no fill unless
 \code{color_by_voter = TRUE}.}
 
-\item{line_colour, line_color}{Outline colour when \code{color_by_voter = FALSE}.}
+\item{line_color}{Outline colour when \code{color_by_voter = FALSE}.}
 
 \item{line_width}{Ignored (canvas stroke is fixed); retained for API parity.}
 

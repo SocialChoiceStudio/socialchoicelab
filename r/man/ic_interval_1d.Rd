@@ -8,7 +8,7 @@ ic_interval_1d(
   ideal,
   reference_x,
   loss_config = make_loss_config(),
-  dist_config = make_dist_config(n_dims = 1L)
+  dist_config = NULL
 )
 }
 \arguments{
@@ -18,8 +18,9 @@ ic_interval_1d(
 
 \item{loss_config}{Loss configuration from \code{\link{make_loss_config}}.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}
-with \code{n_dims = 1L}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default). A configuration with salience weights must
+have exactly one weight.}
 }
 \value{
 Numeric vector of length 2, or of length 1 when \code{reference_x}
@@ -31,6 +32,6 @@ Returns the points that are as far from the ideal as \code{reference_x} is:
 order. The curve is built from the distance itself, so it is exact for every
 loss type and every reference point. The loss and distance settings are
 still checked, and a setting that is not valid is an error. The distance
-configuration must be 1D (\code{n_weights == 1}) with a weight greater
+configuration must be 1D (no salience weights, or exactly one) with a weight greater
 than 0.
 }

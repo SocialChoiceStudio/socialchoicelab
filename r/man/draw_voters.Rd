@@ -34,7 +34,7 @@ expected by \code{\link{competition_run}} and
 \examples{
 \dontrun{
 sm     <- stream_manager(42L, "voters")
-s      <- make_voter_sampler("gaussian", mean = 0, sd = 0.4)
+s      <- make_voter_sampler("gaussian", mean = 0, stddev = 0.4)
 voters <- draw_voters(100L, s, sm, "voters")
 # voters is a length-200 numeric vector ready for competition_run()
 }

@@ -17,6 +17,9 @@
 #' @export
 Profile <- R6::R6Class(
   "Profile",
+  # R6's built-in clone() would share the C handle with the original; use
+  # copy() (review note in stage 5b; F19).
+  cloneable = FALSE,
   private = list(
     ptr = NULL,
     finalize = function() {
@@ -63,9 +66,10 @@ Profile <- R6::R6Class(
       PACKAGE = "socialchoicelab")
     },
 
-    #' @description Deep copy of this profile.
+    #' @description A copy of this profile that shares nothing with the
+    #'   original. (Python: \code{Profile.copy()}.)
     #' @return A new \code{Profile} object.
-    clone_profile = function() {
+    copy = function() {
       Profile$new(.Call("r_scs_profile_clone", private$ptr,
       PACKAGE = "socialchoicelab"))
     }
@@ -81,13 +85,15 @@ Profile <- R6::R6Class(
 #' Each voter ranks alternatives by distance: closest first, ties broken by
 #' smallest alternative index.
 #'
-#' @param alt_xy Numeric vector \code{[x0, y0, x1, y1, ...]} of alternative
+#' @param alts Numeric vector \code{[x0, y0, x1, y1, ...]} of alternative
 #'   coordinates (length = 2 * n_alts).
 #'   A matrix with one row per point and 2 columns means the same.
 #' @param voter_ideals Numeric vector \code{[x0, y0, ...]} of voter ideal
 #'   point coordinates (length = 2 * n_voters).
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @return A \code{\link{Profile}} object.
 #' @examples
 #' \dontrun{
@@ -97,13 +103,14 @@ Profile <- R6::R6Class(
 #' prof$dims()
 #' }
 #' @export
-profile_build_spatial <- function(alt_xy,
+profile_build_spatial <- function(alts,
                                   voter_ideals,
-                                  dist_config = make_dist_config()) {
+                                  dist_config = NULL) {
   fn <- "profile_build_spatial"
   Profile$new(.Call("r_scs_profile_build_spatial",
-                    .points_2d(alt_xy, "alt_xy", fn),
-                    .points_2d(voter_ideals, "voter_ideals", fn), dist_config,
+                    .points_2d(alts, "alts", fn),
+                    .points_2d(voter_ideals, "voter_ideals", fn),
+                    .dist_cfg(dist_config),
       PACKAGE = "socialchoicelab"))
 }
 
@@ -203,33 +210,35 @@ profile_impartial_culture <- function(n_voters, n_alts,
 #'
 #' @param n_voters Integer. Number of voters.
 #' @param n_alts Integer. Number of alternatives.
-#' @param lo Numeric. Lower bound of the uniform distribution.
-#' @param hi Numeric. Upper bound of the uniform distribution (must satisfy lo < hi).
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param stream_manager A \code{\link{StreamManager}} object.
 #' @param stream_name Character. Named stream to use for randomness.
+#' @param lo Numeric. Lower bound of the uniform distribution.
+#' @param hi Numeric. Upper bound of the uniform distribution (must satisfy lo < hi).
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @return A \code{\link{Profile}} object.
 #' @examples
 #' \dontrun{
 #' sm   <- stream_manager(42, "spatial")
 #' prof <- profile_uniform_spatial(n_voters = 20L, n_alts = 3L,
-#'                                 lo = -1, hi = 1,
-#'                                 stream_manager = sm, stream_name = "spatial")
+#'                                 stream_manager = sm, stream_name = "spatial",
+#'                                 lo = -1, hi = 1)
 #' prof$dims()
 #' }
 #' @export
 profile_uniform_spatial <- function(n_voters, n_alts,
-                                    lo = -1.0, hi = 1.0,
-                                    dist_config    = make_dist_config(),
                                     stream_manager,
-                                    stream_name) {
+                                    stream_name,
+                                    lo = -1.0, hi = 1.0,
+                                    dist_config = NULL) {
   fn <- "profile_uniform_spatial"
   n_voters <- .check_whole(n_voters, fn, "n_voters", 1, .Machine$integer.max)
   n_alts <- .check_whole(n_alts, fn, "n_alts", 1, .Machine$integer.max)
   Profile$new(.Call("r_scs_profile_uniform_spatial",
                     as.integer(n_voters), as.integer(n_alts),
                     as.double(lo), as.double(hi),
-                    dist_config,
+                    .dist_cfg(dist_config),
                     .sm_ptr(stream_manager),
                     .check_stream_name(stream_name),
       PACKAGE = "socialchoicelab"))
@@ -242,32 +251,34 @@ profile_uniform_spatial <- function(n_voters, n_alts,
 #'
 #' @param n_voters Integer. Number of voters.
 #' @param n_alts Integer. Number of alternatives.
-#' @param mean,stddev Numeric. Normal distribution parameters.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param stream_manager A \code{\link{StreamManager}} object.
 #' @param stream_name Character. Named stream to use for randomness.
+#' @param mean,stddev Numeric. Normal distribution parameters.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @return A \code{\link{Profile}} object.
 #' @examples
 #' \dontrun{
 #' sm   <- stream_manager(99, "gaussian")
 #' prof <- profile_gaussian_spatial(n_voters = 30L, n_alts = 3L,
-#'                                  mean = 0, stddev = 1,
-#'                                  stream_manager = sm, stream_name = "gaussian")
+#'                                  stream_manager = sm, stream_name = "gaussian",
+#'                                  mean = 0, stddev = 1)
 #' prof$dims()
 #' }
 #' @export
 profile_gaussian_spatial <- function(n_voters, n_alts,
-                                     mean = 0.0, stddev = 1.0,
-                                     dist_config    = make_dist_config(),
                                      stream_manager,
-                                     stream_name) {
+                                     stream_name,
+                                     mean = 0.0, stddev = 1.0,
+                                     dist_config = NULL) {
   fn <- "profile_gaussian_spatial"
   n_voters <- .check_whole(n_voters, fn, "n_voters", 1, .Machine$integer.max)
   n_alts <- .check_whole(n_alts, fn, "n_alts", 1, .Machine$integer.max)
   Profile$new(.Call("r_scs_profile_gaussian_spatial",
                     as.integer(n_voters), as.integer(n_alts),
                     as.double(mean), as.double(stddev),
-                    dist_config,
+                    .dist_cfg(dist_config),
                     .sm_ptr(stream_manager),
                     .check_stream_name(stream_name),
       PACKAGE = "socialchoicelab"))

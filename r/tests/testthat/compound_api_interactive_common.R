@@ -52,7 +52,7 @@ winset_export_frame <- function(sq_x, sq_y, voters, dc) {
   b <- .Call(
     "r_scs_winset_2d_export_boundary",
     as.double(sq_x), as.double(sq_y), as.double(voters),
-    -1L, 64L, dc,
+    -1L, 64L, socialchoicelab:::.dist_cfg(dc),
     PACKAGE = "socialchoicelab"
   )
   if (isTRUE(b$empty)) {
@@ -76,7 +76,7 @@ vor_cells_flat <- function(cells) {
 
 build_interactive_payload <- function() {
   lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
-  dc1 <- make_dist_config(n_dims = 1L, weights = 1)
+  dc1 <- make_dist_config(salience_weights = 1)
   ideal_1d <- 0.0
   refs <- seq(-2.4, 2.4, length.out = 97L)
   ic_frames <- lapply(refs, function(ref) {
@@ -91,7 +91,7 @@ build_interactive_payload <- function() {
   # Match python: np.linspace(0, 2*pi, 49)[:-1] -> 48 orbit samples
   angles <- seq(0, 2 * pi, length.out = 49L)
   angles <- angles[-length(angles)]
-  dc2 <- make_dist_config(weights = c(1, 1))
+  dc2 <- make_dist_config(salience_weights = c(1, 1))
   winset_frames <- lapply(angles, function(th) {
     sx <- cx + rad * cos(th)
     sy <- cy + rad * sin(th)

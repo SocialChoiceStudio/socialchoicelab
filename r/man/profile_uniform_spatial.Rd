@@ -7,11 +7,11 @@
 profile_uniform_spatial(
   n_voters,
   n_alts,
+  stream_manager,
+  stream_name,
   lo = -1,
   hi = 1,
-  dist_config = make_dist_config(),
-  stream_manager,
-  stream_name
+  dist_config = NULL
 )
 }
 \arguments{
@@ -19,15 +19,17 @@ profile_uniform_spatial(
 
 \item{n_alts}{Integer. Number of alternatives.}
 
+\item{stream_manager}{A \code{\link{StreamManager}} object.}
+
+\item{stream_name}{Character. Named stream to use for randomness.}
+
 \item{lo}{Numeric. Lower bound of the uniform distribution.}
 
 \item{hi}{Numeric. Upper bound of the uniform distribution (must satisfy lo < hi).}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
-
-\item{stream_manager}{A \code{\link{StreamManager}} object.}
-
-\item{stream_name}{Character. Named stream to use for randomness.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 }
 \value{
 A \code{\link{Profile}} object.
@@ -40,8 +42,8 @@ distribution on \code{[lo, hi]^2}. Only 2D is supported.
 \dontrun{
 sm   <- stream_manager(42, "spatial")
 prof <- profile_uniform_spatial(n_voters = 20L, n_alts = 3L,
-                                lo = -1, hi = 1,
-                                stream_manager = sm, stream_name = "spatial")
+                                stream_manager = sm, stream_name = "spatial",
+                                lo = -1, hi = 1)
 prof$dims()
 }
 }

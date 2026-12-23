@@ -80,13 +80,13 @@ Named list with \code{terminated_early} and \code{reason}.
 \subsection{Method \code{round_positions()}}{
 Return competitor positions for a given round.
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_positions(round)}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_positions(round_index)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{round}}{1-based round index.}
+\item{\code{round_index}}{1-based round index.}
 }
 \if{html}{\out{</div>}}
 }
@@ -113,13 +113,13 @@ Numeric matrix with one row per competitor and one column per dimension.
 \subsection{Method \code{round_vote_shares()}}{
 Return vote shares for a given round.
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_vote_shares(round)}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_vote_shares(round_index)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{round}}{1-based round index.}
+\item{\code{round_index}}{1-based round index.}
 }
 \if{html}{\out{</div>}}
 }
@@ -133,13 +133,13 @@ Named numeric vector of vote shares by competitor.
 \subsection{Method \code{round_seat_shares()}}{
 Return seat shares for a given round.
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_seat_shares(round)}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_seat_shares(round_index)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{round}}{1-based round index.}
+\item{\code{round_index}}{1-based round index.}
 }
 \if{html}{\out{</div>}}
 }
@@ -153,13 +153,13 @@ Named numeric vector of seat shares by competitor.
 \subsection{Method \code{round_vote_totals()}}{
 Return integer vote totals for a given round.
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_vote_totals(round)}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_vote_totals(round_index)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{round}}{1-based round index.}
+\item{\code{round_index}}{1-based round index.}
 }
 \if{html}{\out{</div>}}
 }
@@ -173,13 +173,13 @@ Named integer vector of vote totals by competitor.
 \subsection{Method \code{round_seat_totals()}}{
 Return integer seat totals for a given round.
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_seat_totals(round)}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{CompetitionTrace$round_seat_totals(round_index)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{round}}{1-based round index.}
+\item{\code{round_index}}{1-based round index.}
 }
 \if{html}{\out{</div>}}
 }

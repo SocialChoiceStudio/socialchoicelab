@@ -6,7 +6,7 @@
     competitor_positions = c(0.0, 0.0, 2.0, 0.0),
     strategy_kinds       = c("sticker", "sticker"),
     voter_ideals         = c(-0.5, 0.0, 0.0, 0.2, 1.8, 0.1),
-    dist_config          = make_dist_config(n_dims = 2L),
+    dist_config          = make_dist_config(),
     engine_config        = make_competition_engine_config(
       seat_count = 1L,
       seat_rule  = "plurality_top_k",
@@ -116,7 +116,7 @@ test_that("compute_voronoi = TRUE with non-Euclidean voronoi_dist_config raises"
     animate_competition_canvas(
       trace,
       compute_voronoi     = TRUE,
-      voronoi_dist_config = make_dist_config(weights = c(2, 1))
+      voronoi_dist_config = make_dist_config(salience_weights = c(2, 1))
     ),
     "Euclidean"
   )
@@ -161,7 +161,7 @@ test_that("every competitor gets a Voronoi region when a dividing line hits a co
     competitor_positions = c(0.0, 0.0, 2.0, 0.0, 0.0, 2.0),
     strategy_kinds       = c("sticker", "sticker", "sticker"),
     voter_ideals         = corner_voters,
-    dist_config          = make_dist_config(n_dims = 2L),
+    dist_config          = make_dist_config(),
     engine_config        = make_competition_engine_config(
       seat_count = 1L,
       seat_rule  = "plurality_top_k",

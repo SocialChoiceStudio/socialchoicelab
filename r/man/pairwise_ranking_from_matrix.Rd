@@ -5,14 +5,14 @@
 \title{Rank alternatives by Copeland score derived from a pairwise matrix}
 \usage{
 pairwise_ranking_from_matrix(
-  matrix,
+  pairwise_matrix,
   tie_break = "smallest_index",
   stream_manager = NULL,
   stream_name = NULL
 )
 }
 \arguments{
-\item{matrix}{Square matrix (n_alts × n_alts) of pairwise results.
+\item{pairwise_matrix}{Square matrix (n_alts × n_alts) of pairwise results.
 Typically the output of \code{\link{pairwise_matrix_2d}}.
 Values: \code{1} = WIN, \code{0} = TIE, \code{-1} = LOSS. Any other
 value, a missing value, or a matrix that is not square is an error. The

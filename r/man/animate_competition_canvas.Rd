@@ -6,13 +6,13 @@
 \usage{
 animate_competition_canvas(
   trace,
-  voters = numeric(0),
+  voters = NULL,
   competitor_names = NULL,
   title = "Competition Trajectories",
   theme = "dark2",
   width = NULL,
   height = NULL,
-  trail = c("fade", "full", "none"),
+  trail = "fade",
   trail_length = "medium",
   dim_names = c("Dimension 1", "Dimension 2"),
   overlays = NULL,
@@ -33,7 +33,8 @@ animate_competition_canvas(
 \arguments{
 \item{trace}{A \code{\link{CompetitionTrace}} object.}
 
-\item{voters}{Optional flat numeric voter vector or \code{numeric(0)}.}
+\item{voters}{Optional flat numeric voter vector, or \code{NULL} (default)
+for no voters.}
 
 \item{competitor_names}{Optional character labels for competitors.}
 

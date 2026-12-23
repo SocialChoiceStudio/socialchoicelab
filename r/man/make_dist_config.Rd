@@ -6,39 +6,36 @@
 \usage{
 make_dist_config(
   distance_type = "euclidean",
-  weights = NULL,
-  n_dims = 2L,
+  salience_weights = NULL,
   order_p = 2
 )
 }
 \arguments{
-\item{distance_type}{Character. Any other value, including a number, is
-an error. One of \code{"euclidean"} (L2, default),
-\code{"manhattan"} (L1), \code{"chebyshev"} (L∞), or
+\item{distance_type}{Character. Any other value, including a number or a
+name in capital letters, is an error. One of \code{"euclidean"} (L2,
+default), \code{"manhattan"} (L1), \code{"chebyshev"} (L∞), or
 \code{"minkowski"} (general Lp).}
 
-\item{weights}{Numeric vector of salience weights, one per dimension.
-Default: all-ones vector of length \code{n_dims}. Weights must be finite
+\item{salience_weights}{Numeric vector of salience weights, one per
+dimension, or \code{NULL} (default). \code{NULL} means a weight of 1 on
+every dimension of the data the configuration is used with, so the same
+configuration works for 1D and 2D data. Weights must be finite
 and >= 0; a weight of 0 turns that dimension off in distance-only
 functions. Functions that build a 2D shape (indifference curves, winsets,
 \code{core_2d}, uncovered-set and Heart boundaries) need every
 weight > 0 and give an error otherwise.}
-
-\item{n_dims}{Integer. Number of dimensions; used only when \code{weights}
-is \code{NULL}.}
 
 \item{order_p}{Numeric. Minkowski exponent p (>= 1); ignored for other
 distance types. Must be a single number; \code{NULL}, \code{NA} or an
 empty vector is an error.}
 }
 \value{
-A named list accepted by all functions that take a distance
-configuration argument.
+A named list with elements \code{distance_type},
+\code{salience_weights} and \code{order_p}.
 }
 \description{
-Returns a named list understood by all C API wrappers that accept a distance
-configuration. The list element order is fixed by contract with the C helper
-\code{build_dist_config()} in \file{src/scs_r_helpers.h}; do not reorder.
+Returns a named list accepted by every function that takes a
+\code{dist_config} argument.
 }
 \examples{
 # Euclidean (default):
@@ -48,5 +45,5 @@ cfg <- make_dist_config()
 cfg_l1 <- make_dist_config(distance_type = "manhattan")
 
 # Euclidean with asymmetric salience weights:
-cfg_w <- make_dist_config(weights = c(2.0, 1.0))
+cfg_w <- make_dist_config(salience_weights = c(2.0, 1.0))
 }

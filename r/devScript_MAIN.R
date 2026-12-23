@@ -244,14 +244,14 @@ cat("  Voter 1 ranking:", profile_ic$get_ranking(1L), "\n")
 cat("\n=== 9. CONFIGURATION ===\n")
 
 # Distance configs
-dist_euc <- make_dist_config("euclidean", weights = c(1.0, 1.0))
+dist_euc <- make_dist_config("euclidean", salience_weights = c(1.0, 1.0))
 dist_l1 <- make_dist_config("manhattan")
-dist_weighted <- make_dist_config("euclidean", weights = c(2.0, 0.5))
+dist_weighted <- make_dist_config("euclidean", salience_weights = c(2.0, 0.5))
 
 cat("Distance configs:\n")
 cat("  Euclidean (equal weights):\n")
 cat("    - distance_type:", dist_euc$distance_type, "\n")
-cat("    - weights:", paste(dist_euc$weights, collapse=", "), "\n")
+cat("    - weights:", paste(dist_euc$salience_weights, collapse=", "), "\n")
 
 # Loss configs
 loss_linear <- make_loss_config("linear")

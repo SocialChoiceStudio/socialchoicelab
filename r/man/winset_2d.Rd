@@ -7,9 +7,9 @@
 winset_2d(
   status_quo,
   voter_ideals,
-  dist_config = make_dist_config(),
+  dist_config = NULL,
   k = "simple",
-  n_samples = 64L
+  num_samples = 64L
 )
 }
 \arguments{
@@ -19,12 +19,14 @@ winset_2d(
 2 * n_voters.
 A matrix with one row per point and 2 columns means the same.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 
 \item{k}{Majority threshold: \code{"simple"} for ⌊n/2⌋ + 1 voters, or a
 positive integer.}
 
-\item{n_samples}{Boundary approximation quality (>= 4). Higher values give
+\item{num_samples}{Boundary approximation quality (>= 4). Higher values give
 smoother boundaries at the cost of computation. Default: 64.}
 }
 \value{

@@ -6,7 +6,7 @@
 plot_utility_surface(
   ideal_x,
   ideal_y,
-  dist_config = make_dist_config(),
+  dist_config = NULL,
   loss_config = make_loss_config("quadratic"),
   xlim = c(-3, 3),
   ylim = c(-3, 3),
@@ -14,15 +14,16 @@ plot_utility_surface(
   n_levels = 5L,
   axis_labels = c("Dimension 1", "Dimension 2"),
   title = NULL,
-  width = NULL,
-  height = NULL
+  width = 700L,
+  height = 580L
 )
 }
 \arguments{
 \item{ideal_x, ideal_y}{Numeric scalars: voter ideal-point coordinates.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.
-\code{n_weights} must be 2.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension. Salience weights, if given, must be 2.}
 
 \item{loss_config}{Loss configuration from \code{\link{make_loss_config}}.}
 
@@ -40,7 +41,8 @@ dimensions. Default \code{c("Dimension 1", "Dimension 2")}.}
 
 \item{title}{Optional character string for a plot title.}
 
-\item{width, height}{Widget width and height in pixels.}
+\item{width, height}{Widget width and height in pixels. Defaults 700 and
+580, the same as in Python.}
 }
 \value{
 An htmlwidget object.

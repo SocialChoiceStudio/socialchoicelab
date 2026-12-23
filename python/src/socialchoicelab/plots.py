@@ -41,6 +41,7 @@ from socialchoicelab._functions import (
 from socialchoicelab._geometry import centroid_2d, marginal_median_2d
 from socialchoicelab._winset import winset_2d
 from socialchoicelab._types import DistanceConfig, LossConfig, _to_cffi_dist
+from socialchoicelab._checks import check_choice, resolve_k
 from socialchoicelab._error import _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab.palette import (
@@ -747,7 +748,7 @@ def animate_competition_canvas(
     ic_max_curves=5000,
     compute_winset=False,
     winset_dist_config=None,
-    winset_k=-1,
+    winset_k="simple",
     winset_num_samples=64,
     winset_max=1000,
     compute_voronoi=False,
@@ -817,8 +818,8 @@ def animate_competition_canvas(
         (``trace.dist_config()``); pass an explicit value only to deliberately
         show the WinSet under a different metric than the trace.
     winset_k:
-        Voting rule threshold passed to :func:`winset_2d`. ``-1`` means
-        simple majority. Default ``-1``.
+        Voting rule threshold passed to :func:`winset_2d`: ``"simple"``
+        (default) for a simple majority, or a whole number of at least 1.
     winset_num_samples:
         Boundary approximation quality (number of sample points on the WinSet
         boundary). Must be >= 4. Default 64.
@@ -877,8 +878,7 @@ def animate_competition_canvas(
         competitor_names = _annotate_names_with_strategies(
             list(competitor_names), strategy_kinds
         )
-    if trail not in {"none", "full", "fade"}:
-        raise ValueError("trail must be one of: 'none', 'full', 'fade'.")
+    check_choice(trail, "animate_competition_canvas", "trail", ["fade", "full", "none"])
     _TRAIL_SHORTHANDS = {"short", "medium", "long"}
     if isinstance(trail_length, str) and trail_length not in _TRAIL_SHORTHANDS:
         raise ValueError(
@@ -1057,6 +1057,7 @@ def animate_competition_canvas(
         voter_ideals_flat[1::2] = voters_y
         vif_buf = _ffi.cast("double *", _ffi.from_buffer(voter_ideals_flat))
         wcfg, _wka = _to_cffi_dist(winset_dist_config, n_dims=2)
+        winset_k_int = resolve_k(winset_k, "animate_competition_canvas")
         _WS_ERR = 512
 
         ws_data_payload = []
@@ -1073,7 +1074,7 @@ def animate_competition_canvas(
                 _check(
                     _lib.scs_winset_2d_export_boundary(
                         sq_x, sq_y, vif_buf, n_voters, wcfg,
-                        int(winset_k), int(winset_num_samples),
+                        winset_k_int, int(winset_num_samples),
                         is_empty, _ffi.NULL, 0, _ffi.NULL, 0, _ffi.NULL,
                         nx, np_paths, err, _WS_ERR,
                     ),
@@ -1094,7 +1095,7 @@ def animate_competition_canvas(
                 _check(
                     _lib.scs_winset_2d_export_boundary(
                         sq_x, sq_y, vif_buf, n_voters, wcfg,
-                        int(winset_k), int(winset_num_samples),
+                        winset_k_int, int(winset_num_samples),
                         is_empty2, tmp_xy, n_x, tmp_starts, n_p, tmp_holes,
                         nx2, np2, err, _WS_ERR,
                     ),
@@ -1403,7 +1404,7 @@ def layer_winset(
             )
         import socialchoicelab as scl
         sqv = np.asarray(sq, dtype=float).ravel()
-        winset = scl.winset_2d(float(sqv[0]), float(sqv[1]),
+        winset = scl.winset_2d(sqv,
                                np.asarray(voters, dtype=float),
                                dist_config=dist_config)
 

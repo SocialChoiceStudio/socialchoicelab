@@ -1,0 +1,161 @@
+# One row per public function or method of the R and Python packages.
+# Columns, separated by tabs: language, name, arguments, note.
+# language: both = one signature shared by R and Python; r or python = that
+# language only, with a note that says why. How the arguments are written is
+# explained at the top of test_signature_table.R and test_signature_table.py.
+# This file is kept twice, in r/tests/testthat/ and python/tests/. The two
+# copies must be the same; the Python test checks that.
+r	animate_competition_canvas	trace, voters=NULL, competitor_names=NULL, title="Competition Trajectories", theme="dark2", width=NULL, height=NULL, trail="fade", trail_length="medium", dim_names=["Dimension 1", "Dimension 2"], overlays=NULL, compute_ic=FALSE, ic_loss_config=NULL, ic_dist_config=NULL, ic_num_samples=32, ic_max_curves=5000, compute_winset=FALSE, winset_dist_config=NULL, winset_k="simple", winset_num_samples=64, winset_max=1000, compute_voronoi=FALSE, voronoi_dist_config=NULL	Waits for owner question Q46 (review package F72): what the plot functions return and the save functions. Differences: width and height defaults, and Python's path and payload_path.
+python	animate_competition_canvas	trace, voters=NULL, competitor_names=NULL, title="Competition Trajectories", theme="dark2", width=900, height=800, trail="fade", trail_length="medium", dim_names=["Dimension 1", "Dimension 2"], overlays=NULL, path=NULL, compute_ic=FALSE, ic_loss_config=NULL, ic_dist_config=NULL, ic_num_samples=32, ic_max_curves=5000, compute_winset=FALSE, winset_dist_config=NULL, winset_k="simple", winset_num_samples=64, winset_max=1000, compute_voronoi=FALSE, voronoi_dist_config=NULL, payload_path=NULL	Waits for owner question Q46 (review package F72): what the plot functions return and the save functions. Differences: width and height defaults, and Python's path and payload_path.
+both	antiplurality_all_winners	profile	
+both	antiplurality_one_winner	profile, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
+both	antiplurality_scores	profile	
+both	approval_all_winners_spatial	alts, voter_ideals, threshold, dist_config=NULL	
+both	approval_all_winners_topk	profile, k	
+both	approval_scores_spatial	alts, voter_ideals, threshold, dist_config=NULL	
+both	approval_scores_topk	profile, k	
+both	borda_all_winners	profile	
+both	borda_one_winner	profile, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
+both	borda_ranking	profile, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
+both	borda_scores	profile	
+both	calculate_distance	ideal, alt, dist_config=NULL	
+both	centroid_2d	voter_ideals	
+both	competition_run	competitor_positions, strategy_kinds, voter_ideals, competitor_headings=NULL, dist_config=NULL, engine_config=NULL, stream_manager=NULL	
+both	competition_run_experiment	competitor_positions, strategy_kinds, voter_ideals, competitor_headings=NULL, dist_config=NULL, engine_config=NULL, master_seed=1, num_runs=10	
+python	CompetitionEngineConfig()	seat_count=1, seat_rule="plurality_top_k", step_config=<default>, boundary_policy="project_to_box", objective_kind="vote_share", max_rounds=10, termination=<default>	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
+both	CompetitionExperiment()	ptr	
+r	CompetitionExperiment.clone	deep=FALSE	R6's built-in clone(). It shares the C handle with the original (noted in review stage 5b). Profile and Winset switched it off in F19 and have copy().
+both	CompetitionExperiment.dims		
+both	CompetitionExperiment.mean_final_seat_shares		
+both	CompetitionExperiment.mean_final_vote_shares		
+both	CompetitionExperiment.run_final_positions		
+both	CompetitionExperiment.run_final_seat_shares		
+both	CompetitionExperiment.run_final_vote_shares		
+both	CompetitionExperiment.run_round_counts		
+both	CompetitionExperiment.run_terminated_early_flags		
+both	CompetitionExperiment.run_termination_reasons		
+both	CompetitionExperiment.summary		
+python	CompetitionStepConfig()	kind="fixed", fixed_step_size=1, min_step_size=0, max_step_size=1, proportionality_constant=1, jitter=0	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
+python	CompetitionTerminationConfig()	stop_on_convergence=FALSE, position_epsilon=1e-08, stop_on_cycle=FALSE, cycle_memory=50, signature_resolution=1e-06, stop_on_no_improvement=FALSE, no_improvement_window=10, objective_epsilon=1e-08	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
+both	CompetitionTrace()	ptr	
+r	CompetitionTrace.clone	deep=FALSE	R6's built-in clone(). It shares the C handle with the original (noted in review stage 5b). Profile and Winset switched it off in F19 and have copy().
+both	CompetitionTrace.dims		
+both	CompetitionTrace.dist_config		
+both	CompetitionTrace.final_positions		
+both	CompetitionTrace.final_seat_shares		
+both	CompetitionTrace.final_vote_shares		
+both	CompetitionTrace.round_positions	round_index	
+both	CompetitionTrace.round_seat_shares	round_index	
+both	CompetitionTrace.round_seat_totals	round_index	
+both	CompetitionTrace.round_vote_shares	round_index	
+both	CompetitionTrace.round_vote_totals	round_index	
+both	CompetitionTrace.strategy_kinds		
+both	CompetitionTrace.termination		
+both	condorcet_winner_2d	alts, voter_ideals, dist_config=NULL, k="simple"	
+both	condorcet_winner_profile	profile	
+both	convex_hull_2d	points	
+both	copeland_scores_2d	alts, voter_ideals, dist_config=NULL, k="simple"	
+both	copeland_winner_2d	alts, voter_ideals, dist_config=NULL, k="simple"	
+both	core_2d	voter_ideals, dist_config=NULL, k="simple"	
+both	distance_to_utility	distance, loss_config=NULL	
+python	DistanceConfig()	distance_type="euclidean", salience_weights=NULL, order_p=2	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
+both	draw_voters	n, sampler, stream_manager, stream_name, n_dims=2	
+both	geometric_mean_2d	voter_ideals	
+both	has_condorcet_winner_2d	alts, voter_ideals, dist_config=NULL, k="simple"	
+both	has_condorcet_winner_profile	profile	
+both	ic_interval_1d	ideal, reference_x, loss_config=NULL, dist_config=NULL	
+both	ic_polygon_2d	ideal_x, ideal_y, sq_x, sq_y, loss_config=NULL, dist_config=NULL, num_samples=64	
+both	is_condorcet_consistent	profile, alt_index	
+both	is_majority_consistent	profile, alt_index	
+both	is_pareto_efficient	profile, alt_index	
+both	layer_centroid	fig, voters, color=NULL, name="Centroid", theme="dark2"	
+both	layer_convex_hull	fig, hull_xy, fill_color=NULL, line_color=NULL, name="Pareto Set", theme="dark2"	
+both	layer_ic	fig, voters, sq, dist_config=NULL, color_by_voter=FALSE, fill_color=NULL, line_color=NULL, line_width=1, palette="auto", voter_names=NULL, name="Indifference Curves", theme="dark2"	
+both	layer_marginal_median	fig, voters, color=NULL, name="Marginal Median", theme="dark2"	
+both	layer_preferred_regions	fig, voters, sq, dist_config=NULL, color_by_voter=FALSE, fill_color=NULL, line_color=NULL, palette="auto", voter_names=NULL, name="Preferred Region", theme="dark2"	
+both	layer_uncovered_set	fig, boundary_xy=NULL, fill_color=NULL, line_color=NULL, name="Uncovered Set", voters=NULL, grid_resolution=20, theme="dark2"	
+both	layer_winset	fig, winset=NULL, fill_color=NULL, line_color=NULL, name="Winset", voters=NULL, sq=NULL, dist_config=NULL, theme="dark2"	
+both	layer_yolk	fig, center_x, center_y, radius, fill_color=NULL, line_color=NULL, name="Yolk", theme="dark2"	
+both	level_set_1d	ideal, weight, utility_level, loss_config=NULL	
+both	level_set_2d	ideal_x, ideal_y, utility_level, loss_config=NULL, dist_config=NULL	
+both	level_set_polygon_2d	ideal_x, ideal_y, utility_level, loss_config=NULL, dist_config=NULL, num_samples=64	
+both	level_set_to_polygon	level_set, num_samples=64	
+both	list_scenarios		
+both	load_competition_canvas	path, width=NULL, height=NULL	
+both	load_scenario	name	
+python	LossConfig()	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72). The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28).
+both	majority_prefers_2d	point_a, point_b, voter_ideals, dist_config=NULL, k="simple"	
+both	make_competition_engine_config	seat_count=1, seat_rule="plurality_top_k", step_config=NULL, boundary_policy="project_to_box", objective_kind="vote_share", max_rounds=10, termination=NULL	
+both	make_competition_step_config	kind="fixed", fixed_step_size=1, min_step_size=0, max_step_size=1, proportionality_constant=1, jitter=0	
+both	make_competition_termination_config	stop_on_convergence=FALSE, position_epsilon=1e-08, stop_on_cycle=FALSE, cycle_memory=50, signature_resolution=1e-06, stop_on_no_improvement=FALSE, no_improvement_window=10, objective_epsilon=1e-08	
+both	make_dist_config	distance_type="euclidean", salience_weights=NULL, order_p=2	
+r	make_loss_config	loss_type="linear", sensitivity=1, max_loss=1, steepness=1	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28).
+python	make_loss_config	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28).
+both	make_voter_sampler	kind="gaussian", mean=0, stddev=1, lo=-1, hi=1	
+both	marginal_median_2d	voter_ideals	
+both	normalize_utility	utility, max_distance, loss_config=NULL	
+both	pairwise_matrix_2d	alts, voter_ideals, dist_config=NULL, k="simple"	
+both	pairwise_ranking_from_matrix	pairwise_matrix, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
+both	pareto_set	profile	
+both	plot_spatial_voting	voters, alternatives=NULL, sq=NULL, voter_names=NULL, alt_names=NULL, dim_names=["Dimension 1", "Dimension 2"], title="Spatial Voting Analysis", show_labels=FALSE, layer_toggles=TRUE, xlim=NULL, ylim=NULL, theme="dark2", width=700, height=600	
+r	plot_utility_surface	ideal_x, ideal_y, dist_config=NULL, loss_config=make_loss_config("quadratic"), xlim=[-3, 3], ylim=[-3, 3], resolution=60, n_levels=5, axis_labels=["Dimension 1", "Dimension 2"], title=NULL, width=700, height=580	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28). The other arguments are the same.
+python	plot_utility_surface	ideal_x, ideal_y, dist_config=NULL, loss_config=NULL, xlim=[-3, 3], ylim=[-3, 3], resolution=60, n_levels=5, axis_labels=["Dimension 1", "Dimension 2"], title=NULL, width=700, height=580	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28). The other arguments are the same.
+both	plurality_all_winners	profile	
+both	plurality_one_winner	profile, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
+both	plurality_scores	profile	
+both	Profile()	ptr	
+both	Profile.copy		
+both	Profile.dims		
+both	Profile.export		
+both	Profile.get_ranking	voter	
+both	profile_build_spatial	alts, voter_ideals, dist_config=NULL	
+both	profile_from_utility_matrix	utilities, n_voters, n_alts	
+both	profile_gaussian_spatial	n_voters, n_alts, stream_manager, stream_name, mean=0, stddev=1, dist_config=NULL	
+both	profile_impartial_culture	n_voters, n_alts, stream_manager, stream_name	
+both	profile_uniform_spatial	n_voters, n_alts, stream_manager, stream_name, lo=-1, hi=1, dist_config=NULL	
+both	rank_by_scores	scores, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
+python	render_spatial_voting_html	fig, width=NULL, height=NULL	Waits for owner question Q46 (review package F72): what the plot functions return and the save functions.
+python	run_spatial_voting_mvp	request	The Python service layer the website calls. Whether R gets one waits for owner question Q46 (finding S06a-003, review package F72).
+r	save_competition_canvas	widget, path	Waits for owner question Q46 (review package F72): what the plot functions return and the save functions.
+both	save_plot	fig, path, width=NULL, height=NULL	
+python	save_utility_surface	fig, path, width=NULL, height=NULL	Waits for owner question Q46 (review package F72): what the plot functions return and the save functions.
+both	scl_palette	name="auto", n=8, alpha=1	
+both	scl_theme_colors	layer_type, theme="dark2"	
+both	scoring_rule_all_winners	profile, score_weights	
+both	scoring_rule_one_winner	profile, score_weights, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
+both	scoring_rule_scores	profile, score_weights	
+both	scs_version		
+python	SCSBufferTooSmallError()	<exception>	Python exception class. R signals an error condition and has no exception classes: a language difference.
+python	SCSError()	<exception>	Python exception class. R signals an error condition and has no exception classes: a language difference.
+python	SCSInternalError()	<exception>	Python exception class. R signals an error condition and has no exception classes: a language difference.
+python	SCSInvalidArgumentError()	<exception>	Python exception class. R signals an error condition and has no exception classes: a language difference.
+python	SCSOutOfMemoryError()	<exception>	Python exception class. R signals an error condition and has no exception classes: a language difference.
+r	stream_manager	master_seed, stream_names=NULL	R shorthand for StreamManager$new(). In Python the class itself is called: StreamManager(...).
+both	StreamManager()	master_seed, stream_names=NULL	
+both	StreamManager.bernoulli	stream_name, probability	
+r	StreamManager.clone	deep=FALSE	R6's built-in clone(). It shares the C handle with the original (noted in review stage 5b). Profile and Winset switched it off in F19 and have copy().
+both	StreamManager.normal	stream_name, mean=0, stddev=1	
+both	StreamManager.register	stream_names	
+both	StreamManager.reset_all	master_seed	
+both	StreamManager.reset_stream	stream_name, seed	
+both	StreamManager.skip	stream_name, n	
+both	StreamManager.uniform_choice	stream_name, n	
+both	StreamManager.uniform_int	stream_name, min, max	
+both	StreamManager.uniform_real	stream_name, min=0, max=1	
+both	uncovered_set_2d	alts, voter_ideals, dist_config=NULL, k="simple"	
+both	uncovered_set_boundary_2d	voter_ideals, dist_config=NULL, grid_resolution=15, k="simple"	
+python	VoterSamplerConfig()	kind, param1, param2	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
+both	weighted_majority_prefers_2d	point_a, point_b, voter_ideals, weights, dist_config=NULL, threshold=0.5	
+both	weighted_winset_2d	status_quo, voter_ideals, weights, dist_config=NULL, threshold=0.5, num_samples=64	
+both	Winset()	ptr	
+both	Winset.bbox		
+both	Winset.boundary		
+both	Winset.contains	x, y	
+both	Winset.copy		
+both	Winset.difference	other	
+both	Winset.intersection	other	
+both	Winset.is_empty		
+both	Winset.symmetric_difference	other	
+both	Winset.union	other	
+both	winset_2d	status_quo, voter_ideals, dist_config=NULL, k="simple", num_samples=64	
+both	winset_with_veto_2d	status_quo, voter_ideals, dist_config=NULL, veto_ideals=NULL, k="simple", num_samples=64	

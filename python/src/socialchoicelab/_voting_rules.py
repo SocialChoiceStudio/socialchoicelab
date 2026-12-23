@@ -53,7 +53,7 @@ def _resolve_tb(tie_break: str, stream_manager, stream_name):
 
     ``mgr_ptr`` and ``sn_bytes`` are cffi NULL / None when not needed.
     """
-    tb = _TB_MAP.get(tie_break.lower()) if isinstance(tie_break, str) else None
+    tb = _TB_MAP.get(tie_break) if isinstance(tie_break, str) else None
     if tb is None:
         shown = f'"{tie_break}"' if isinstance(tie_break, str) else repr(tie_break)
         raise ValueError(
@@ -414,8 +414,8 @@ def scoring_rule_one_winner(
 
 
 def approval_scores_spatial(
-    alt_xy,
-    voter_ideals_xy,
+    alts,
+    voter_ideals,
     threshold: float,
     dist_config: DistanceConfig | None = None,
 ) -> np.ndarray:
@@ -426,10 +426,10 @@ def approval_scores_spatial(
 
     Parameters
     ----------
-    alt_xy:
+    alts:
         Flat ``[x0, y0, …]`` alternative positions.
         An array of shape ``(n, 2)``, one row per point, means the same.
-    voter_ideals_xy:
+    voter_ideals:
         Flat ``[x0, y0, …]`` voter ideal points.
         An array of shape ``(n, 2)``, one row per point, means the same.
     threshold:
@@ -444,9 +444,9 @@ def approval_scores_spatial(
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "approval_scores_spatial", "alt_xy")
+    alt_buf, alt_arr, n_alts = _c_points(alts, "approval_scores_spatial", "alts")
     vtr_buf, vtr_arr, n_voters = _c_points(
-        voter_ideals_xy, "approval_scores_spatial", "voter_ideals_xy"
+        voter_ideals, "approval_scores_spatial", "voter_ideals"
     )
     scores = np.zeros(n_alts, dtype=np.int32)
     s_buf = _ffi.cast("int *", _ffi.from_buffer(scores))
@@ -461,8 +461,8 @@ def approval_scores_spatial(
 
 
 def approval_all_winners_spatial(
-    alt_xy,
-    voter_ideals_xy,
+    alts,
+    voter_ideals,
     threshold: float,
     dist_config: DistanceConfig | None = None,
 ) -> np.ndarray:
@@ -470,10 +470,10 @@ def approval_all_winners_spatial(
 
     Parameters
     ----------
-    alt_xy:
+    alts:
         Flat ``[x0, y0, …]`` alternative positions.
         An array of shape ``(n, 2)``, one row per point, means the same.
-    voter_ideals_xy:
+    voter_ideals:
         Flat ``[x0, y0, …]`` voter ideal points.
         An array of shape ``(n, 2)``, one row per point, means the same.
     threshold:
@@ -489,9 +489,9 @@ def approval_all_winners_spatial(
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "approval_all_winners_spatial", "alt_xy")
+    alt_buf, alt_arr, n_alts = _c_points(alts, "approval_all_winners_spatial", "alts")
     vtr_buf, vtr_arr, n_voters = _c_points(
-        voter_ideals_xy, "approval_all_winners_spatial", "voter_ideals_xy"
+        voter_ideals, "approval_all_winners_spatial", "voter_ideals"
     )
     return _all_winners_from(
         _lib.scs_approval_all_winners_spatial,

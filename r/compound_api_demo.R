@@ -31,7 +31,7 @@ cat("compound_api_demo — R bindings for composite C API paths\n")
 # --- 1. ic_interval_1d -----------------------------------------------------
 cat("\n--- 1. ic_interval_1d (compound 1D IC) ---\n")
 lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
-dc <- make_dist_config(n_dims = 1L, weights = 1)
+dc <- make_dist_config(salience_weights = 1)
 ideal <- 0.5
 ref   <- 1.2
 p1 <- ic_interval_1d(ideal, ref, lc, dc)
@@ -48,11 +48,11 @@ sq_x <- 1.0
 sq_y <- 2 / 3
 k <- -1L
 num_samples <- 64L
-dc2 <- make_dist_config(weights = c(1, 1))
+dc2 <- make_dist_config(salience_weights = c(1, 1))
 bnd <- .Call(
   "r_scs_winset_2d_export_boundary",
   sq_x, sq_y, as.double(voters),
-  k, num_samples, dc2,
+  k, num_samples, socialchoicelab:::.dist_cfg(dc2),
   PACKAGE = "socialchoicelab"
 )
 stopifnot(isFALSE(bnd$empty))

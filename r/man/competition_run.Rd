@@ -40,9 +40,8 @@ is.}
 \item{dist_config}{Distance configuration from
 \code{\link{make_dist_config}}, or \code{NULL} (the default) for
 Euclidean distance with a weight of 1 on every dimension. A
-configuration must carry exactly one weight per dimension of the data;
-for one-dimensional data build it with
-\code{make_dist_config(n_dims = 1L)}.}
+configuration without salience weights follows the data. Salience
+weights must be exactly one per dimension of the data.}
 
 \item{engine_config}{Competition engine configuration from
 \code{\link{make_competition_engine_config}}.}

@@ -10,8 +10,8 @@ ic_polygon_2d(
   sq_x,
   sq_y,
   loss_config = make_loss_config(),
-  dist_config = make_dist_config(),
-  n_samples = 64L
+  dist_config = NULL,
+  num_samples = 64L
 )
 }
 \arguments{
@@ -21,9 +21,11 @@ ic_polygon_2d(
 
 \item{loss_config}{Loss configuration from \code{\link{make_loss_config}}.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 
-\item{n_samples}{Integer >= 3. Boundary samples for smooth shapes.
+\item{num_samples}{Integer >= 3. Boundary samples for smooth shapes.
 Ignored for polygon shapes (exact 4 vertices). Default: 64.}
 }
 \value{

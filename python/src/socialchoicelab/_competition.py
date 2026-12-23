@@ -8,6 +8,7 @@ import numpy as np
 
 from socialchoicelab._checks import (
     INT_MAX,
+    check_choice,
     check_count,
     check_flag,
     check_seed,
@@ -28,6 +29,9 @@ __all__ = [
     "CompetitionStepConfig",
     "CompetitionTerminationConfig",
     "CompetitionEngineConfig",
+    "make_competition_step_config",
+    "make_competition_termination_config",
+    "make_competition_engine_config",
     "CompetitionTrace",
     "CompetitionExperiment",
     "competition_run",
@@ -142,10 +146,98 @@ class CompetitionEngineConfig:
     termination: CompetitionTerminationConfig = field(default_factory=CompetitionTerminationConfig)
 
 
+def make_competition_step_config(
+    kind: str = "fixed",
+    fixed_step_size: float = 1.0,
+    min_step_size: float = 0.0,
+    max_step_size: float = 1.0,
+    proportionality_constant: float = 1.0,
+    jitter: float = 0.0,
+) -> CompetitionStepConfig:
+    """Create a :class:`CompetitionStepConfig`, checking it at once.
+
+    Same name, arguments, defaults and error sentences as the R function.
+    """
+    fn = "make_competition_step_config"
+    kind = check_choice(kind, fn, "kind", list(_STEP_POLICY_INT))
+    return CompetitionStepConfig(
+        kind=kind,
+        fixed_step_size=_number(fixed_step_size, "fixed_step_size", fn),
+        min_step_size=_number(min_step_size, "min_step_size", fn),
+        max_step_size=_number(max_step_size, "max_step_size", fn),
+        proportionality_constant=_number(
+            proportionality_constant, "proportionality_constant", fn
+        ),
+        jitter=_number(jitter, "jitter", fn),
+    )
+
+
+def make_competition_termination_config(
+    stop_on_convergence: bool = False,
+    position_epsilon: float = 1e-8,
+    stop_on_cycle: bool = False,
+    cycle_memory: int = 50,
+    signature_resolution: float = 1e-6,
+    stop_on_no_improvement: bool = False,
+    no_improvement_window: int = 10,
+    objective_epsilon: float = 1e-8,
+) -> CompetitionTerminationConfig:
+    """Create a :class:`CompetitionTerminationConfig`, checking it at once.
+
+    Same name, arguments, defaults and error sentences as the R function.
+    """
+    fn = "make_competition_termination_config"
+    return CompetitionTerminationConfig(
+        stop_on_convergence=check_flag(stop_on_convergence, fn, "stop_on_convergence"),
+        position_epsilon=_number(position_epsilon, "position_epsilon", fn),
+        stop_on_cycle=check_flag(stop_on_cycle, fn, "stop_on_cycle"),
+        cycle_memory=check_count(cycle_memory, fn, "cycle_memory"),
+        signature_resolution=_number(signature_resolution, "signature_resolution", fn),
+        stop_on_no_improvement=check_flag(
+            stop_on_no_improvement, fn, "stop_on_no_improvement"
+        ),
+        no_improvement_window=check_count(no_improvement_window, fn, "no_improvement_window"),
+        objective_epsilon=_number(objective_epsilon, "objective_epsilon", fn),
+    )
+
+
+def make_competition_engine_config(
+    seat_count: int = 1,
+    seat_rule: str = "plurality_top_k",
+    step_config: CompetitionStepConfig | None = None,
+    boundary_policy: str = "project_to_box",
+    objective_kind: str = "vote_share",
+    max_rounds: int = 10,
+    termination: CompetitionTerminationConfig | None = None,
+) -> CompetitionEngineConfig:
+    """Create a :class:`CompetitionEngineConfig`, checking it at once.
+
+    Same name, arguments, defaults and error sentences as the R function.
+    ``step_config`` and ``termination`` default to
+    :func:`make_competition_step_config` and
+    :func:`make_competition_termination_config` with no arguments.
+    """
+    fn = "make_competition_engine_config"
+    seat_rule = check_choice(seat_rule, fn, "seat_rule", list(_SEAT_RULE_INT))
+    boundary_policy = check_choice(
+        boundary_policy, fn, "boundary_policy", list(_BOUNDARY_POLICY_INT)
+    )
+    objective_kind = check_choice(objective_kind, fn, "objective_kind", list(_OBJECTIVE_INT))
+    return CompetitionEngineConfig(
+        seat_count=check_count(seat_count, fn, "seat_count"),
+        seat_rule=seat_rule,
+        step_config=make_competition_step_config() if step_config is None else step_config,
+        boundary_policy=boundary_policy,
+        objective_kind=objective_kind,
+        max_rounds=check_count(max_rounds, fn, "max_rounds"),
+        termination=(
+            make_competition_termination_config() if termination is None else termination
+        ),
+    )
+
+
 def _to_cffi_step_config(cfg: CompetitionStepConfig):
-    kind = cfg.kind.lower()
-    if kind not in _STEP_POLICY_INT:
-        raise ValueError(f"Unknown competition step kind {cfg.kind!r}.")
+    kind = check_choice(cfg.kind, "CompetitionStepConfig", "kind", list(_STEP_POLICY_INT))
     out = _ffi.new("SCS_CompetitionStepConfig *")
     out.kind = _STEP_POLICY_INT[kind]
     where = "CompetitionStepConfig"
@@ -178,15 +270,14 @@ def _to_cffi_term_config(cfg: CompetitionTerminationConfig):
 
 
 def _to_cffi_engine_config(cfg: CompetitionEngineConfig):
-    seat_rule = cfg.seat_rule.lower()
-    if seat_rule not in _SEAT_RULE_INT:
-        raise ValueError(f"Unknown competition seat rule {cfg.seat_rule!r}.")
-    boundary_policy = cfg.boundary_policy.lower()
-    if boundary_policy not in _BOUNDARY_POLICY_INT:
-        raise ValueError(f"Unknown competition boundary policy {cfg.boundary_policy!r}.")
-    objective_kind = cfg.objective_kind.lower()
-    if objective_kind not in _OBJECTIVE_INT:
-        raise ValueError(f"Unknown competition objective kind {cfg.objective_kind!r}.")
+    where = "CompetitionEngineConfig"
+    seat_rule = check_choice(cfg.seat_rule, where, "seat_rule", list(_SEAT_RULE_INT))
+    boundary_policy = check_choice(
+        cfg.boundary_policy, where, "boundary_policy", list(_BOUNDARY_POLICY_INT)
+    )
+    objective_kind = check_choice(
+        cfg.objective_kind, where, "objective_kind", list(_OBJECTIVE_INT)
+    )
     out = _ffi.new("SCS_CompetitionEngineConfig *")
     step = _to_cffi_step_config(cfg.step_config)
     term = _to_cffi_term_config(cfg.termination)
@@ -241,7 +332,8 @@ def _prepare_competition_args(
         )
     ints = []
     for kind in kinds:
-        key = str(kind).lower()
+        # Spelled exactly, in lower case, as in R (review finding S06b-007).
+        key = kind if isinstance(kind, str) else None
         if key not in strategies:
             raise ValueError(
                 f"{fn}: unknown strategy kind '{kind}'. "

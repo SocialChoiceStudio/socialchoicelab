@@ -6,7 +6,7 @@
 \usage{
 plot_spatial_voting(
   voters,
-  alternatives = numeric(0),
+  alternatives = NULL,
   sq = NULL,
   voter_names = NULL,
   alt_names = NULL,
@@ -26,7 +26,7 @@ plot_spatial_voting(
 ideal points (length 2 * n_voters).}
 
 \item{alternatives}{Flat numeric vector \code{[x0, y0, ...]} of policy
-alternative coordinates, or \code{numeric(0)}.}
+alternative coordinates, or \code{NULL} (default) for none.}
 
 \item{sq}{Numeric vector \code{c(x, y)} for the status quo, or \code{NULL}.}
 

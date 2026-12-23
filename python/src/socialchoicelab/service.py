@@ -165,7 +165,7 @@ def _resolve_decision_rule(request: Dict[str, Any], n_voters: int):
             f"{_VALID_DECISION_RULE_KINDS}. You provided '{kind}'."
         )
     if kind == "majority":
-        return -1, {"kind": "majority", "k": math.floor(n_voters / 2) + 1}
+        return "simple", {"kind": "majority", "k": math.floor(n_voters / 2) + 1}
 
     fraction = rule.get("fraction")
     if not isinstance(fraction, (int, float)) or not (0.5 < fraction <= 1.0):
@@ -283,7 +283,7 @@ def run_spatial_voting_mvp(request: Dict[str, Any]) -> Dict[str, Any]:
         theme=theme,
     )
 
-    with winset_2d(float(sq[0]), float(sq[1]), voters_flat, k=k) as winset:
+    with winset_2d([float(sq[0]), float(sq[1])], voters_flat, k=k) as winset:
         winset_is_empty = winset.is_empty()
         layer_winset(fig, winset=winset, theme=theme)
 

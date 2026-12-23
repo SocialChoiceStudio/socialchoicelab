@@ -9,8 +9,8 @@ level_set_polygon_2d(
   ideal_y,
   utility_level,
   loss_config = make_loss_config(),
-  dist_config = make_dist_config(),
-  n_samples = 64L
+  dist_config = NULL,
+  num_samples = 64L
 )
 }
 \arguments{
@@ -20,9 +20,11 @@ level_set_polygon_2d(
 
 \item{loss_config}{Loss configuration from \code{\link{make_loss_config}}.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 
-\item{n_samples}{Integer. Sample count for smooth shapes; ignored for polygon
+\item{num_samples}{Integer. Sample count for smooth shapes; ignored for polygon
 level sets (Manhattan / Chebyshev). Default: 64.}
 }
 \value{
@@ -36,8 +38,8 @@ named list across the C boundary.
 \examples{
 \dontrun{
 lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
-dc <- make_dist_config(distance_type = "euclidean", weights = c(1, 1))
-poly <- level_set_polygon_2d(1, -0.5, utility_level = -0.5, lc, dc, n_samples = 32L)
+dc <- make_dist_config(distance_type = "euclidean", salience_weights = c(1, 1))
+poly <- level_set_polygon_2d(1, -0.5, utility_level = -0.5, lc, dc, num_samples = 32L)
 plot(poly, type = "l", asp = 1)
 }
 }

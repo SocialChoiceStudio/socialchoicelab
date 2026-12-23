@@ -9,8 +9,6 @@ layer_uncovered_set(
   boundary_xy = NULL,
   fill_color = NULL,
   line_color = NULL,
-  fill_colour = NULL,
-  line_colour = NULL,
   name = "Uncovered Set",
   voters = NULL,
   grid_resolution = 20L,
@@ -24,8 +22,6 @@ layer_uncovered_set(
 for auto-compute from \code{voters}.}
 
 \item{fill_color, line_color}{Colours; \code{NULL} uses the theme default.}
-
-\item{fill_colour, line_colour}{UK spellings accepted.}
 
 \item{name}{Ignored (canvas legend uses fixed labels); retained for parity.}
 

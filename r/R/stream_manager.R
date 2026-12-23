@@ -114,23 +114,23 @@ StreamManager <- R6::R6Class(
       PACKAGE = "socialchoicelab")
     },
 
-    #' @description Draw a normal variate N(mean, sd^2).
+    #' @description Draw a normal variate N(mean, stddev^2).
     #' @param stream_name Character.
-    #' @param mean,sd Distribution parameters.
+    #' @param mean,stddev Distribution parameters.
     #' @return Scalar double.
-    normal = function(stream_name, mean = 0.0, sd = 1.0) {
+    normal = function(stream_name, mean = 0.0, stddev = 1.0) {
       .Call("r_scs_normal", private$ptr, .check_stream_name(stream_name),
-            as.double(mean), as.double(sd),
+            as.double(mean), as.double(stddev),
       PACKAGE = "socialchoicelab")
     },
 
     #' @description Draw a Bernoulli variate.
     #' @param stream_name Character.
-    #' @param prob Probability of \code{TRUE}.
+    #' @param probability Probability of \code{TRUE}.
     #' @return Logical scalar.
-    bernoulli = function(stream_name, prob) {
+    bernoulli = function(stream_name, probability) {
       .Call("r_scs_bernoulli", private$ptr, .check_stream_name(stream_name),
-            as.double(prob),
+            as.double(probability),
       PACKAGE = "socialchoicelab")
     },
 

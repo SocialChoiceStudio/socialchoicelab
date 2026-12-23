@@ -60,63 +60,62 @@ def _positive(xy):
 CALLS = {
     "convex_hull_2d": (("points",), lambda points: scl.convex_hull_2d(points)),
     "majority_prefers_2d": (
-        ("voter_ideals_xy",),
-        lambda voter_ideals_xy: scl.majority_prefers_2d(0, 0, 1, 1, voter_ideals_xy),
+        ("voter_ideals",),
+        lambda voter_ideals: scl.majority_prefers_2d([0, 0], [1, 1], voter_ideals),
     ),
     "weighted_majority_prefers_2d": (
-        ("voter_ideals_xy",),
-        lambda voter_ideals_xy: scl.weighted_majority_prefers_2d(0, 0, 1, 1, voter_ideals_xy, W),
+        ("voter_ideals",),
+        lambda voter_ideals: scl.weighted_majority_prefers_2d([0, 0], [1, 1], voter_ideals, W),
     ),
-    "pairwise_matrix_2d": (("alt_xy", "voter_ideals_xy"), scl.pairwise_matrix_2d),
-    "copeland_scores_2d": (("alt_xy", "voter_ideals_xy"), scl.copeland_scores_2d),
-    "copeland_winner_2d": (("alt_xy", "voter_ideals_xy"), scl.copeland_winner_2d),
-    "has_condorcet_winner_2d": (("alt_xy", "voter_ideals_xy"), scl.has_condorcet_winner_2d),
-    "condorcet_winner_2d": (("alt_xy", "voter_ideals_xy"), scl.condorcet_winner_2d),
-    "uncovered_set_2d": (("alt_xy", "voter_ideals_xy"), scl.uncovered_set_2d),
-    "core_2d": (("voter_ideals_xy",), scl.core_2d),
+    "pairwise_matrix_2d": (("alts", "voter_ideals"), scl.pairwise_matrix_2d),
+    "copeland_scores_2d": (("alts", "voter_ideals"), scl.copeland_scores_2d),
+    "copeland_winner_2d": (("alts", "voter_ideals"), scl.copeland_winner_2d),
+    "has_condorcet_winner_2d": (("alts", "voter_ideals"), scl.has_condorcet_winner_2d),
+    "condorcet_winner_2d": (("alts", "voter_ideals"), scl.condorcet_winner_2d),
+    "uncovered_set_2d": (("alts", "voter_ideals"), scl.uncovered_set_2d),
+    "core_2d": (("voter_ideals",), scl.core_2d),
     "uncovered_set_boundary_2d": (
-        ("voter_ideals_xy",),
-        lambda voter_ideals_xy: scl.uncovered_set_boundary_2d(voter_ideals_xy, grid_resolution=5),
+        ("voter_ideals",),
+        lambda voter_ideals: scl.uncovered_set_boundary_2d(voter_ideals, grid_resolution=5),
     ),
-    "marginal_median_2d": (("voter_ideals_xy",), scl.marginal_median_2d),
-    "centroid_2d": (("voter_ideals_xy",), scl.centroid_2d),
+    "marginal_median_2d": (("voter_ideals",), scl.marginal_median_2d),
+    "centroid_2d": (("voter_ideals",), scl.centroid_2d),
     "geometric_mean_2d": (
-        ("voter_ideals_xy",),
-        lambda voter_ideals_xy: scl.geometric_mean_2d(_positive(voter_ideals_xy)),
+        ("voter_ideals",),
+        lambda voter_ideals: scl.geometric_mean_2d(_positive(voter_ideals)),
     ),
     "winset_2d": (
-        ("voter_ideals_xy",),
-        lambda voter_ideals_xy: scl.winset_2d(0.2, 0.3, voter_ideals_xy).boundary(),
+        ("voter_ideals",),
+        lambda voter_ideals: scl.winset_2d([0.2, 0.3], voter_ideals).boundary(),
     ),
     "weighted_winset_2d": (
-        ("voter_ideals_xy",),
-        lambda voter_ideals_xy: scl.weighted_winset_2d(0.2, 0.3, voter_ideals_xy, W).boundary(),
+        ("voter_ideals",),
+        lambda voter_ideals: scl.weighted_winset_2d([0.2, 0.3], voter_ideals, W).boundary(),
     ),
     "winset_with_veto_2d": (
-        ("voter_ideals_xy", "veto_ideals_xy"),
-        lambda voter_ideals_xy, veto_ideals_xy: scl.winset_with_veto_2d(
-            0.2, 0.3, voter_ideals_xy, veto_ideals_xy=veto_ideals_xy
+        ("voter_ideals", "veto_ideals"),
+        lambda voter_ideals, veto_ideals: scl.winset_with_veto_2d([0.2, 0.3], voter_ideals, veto_ideals=veto_ideals
         ).boundary(),
     ),
     "profile_build_spatial": (
-        ("alt_xy", "voter_ideals_xy"),
-        lambda alt_xy, voter_ideals_xy: scl.profile_build_spatial(alt_xy, voter_ideals_xy).export(),
+        ("alts", "voter_ideals"),
+        lambda alts, voter_ideals: scl.profile_build_spatial(alts, voter_ideals).export(),
     ),
     "approval_scores_spatial": (
-        ("alt_xy", "voter_ideals_xy"),
-        lambda alt_xy, voter_ideals_xy: scl.approval_scores_spatial(alt_xy, voter_ideals_xy, 2.0),
+        ("alts", "voter_ideals"),
+        lambda alts, voter_ideals: scl.approval_scores_spatial(alts, voter_ideals, 2.0),
     ),
     "approval_all_winners_spatial": (
-        ("alt_xy", "voter_ideals_xy"),
-        lambda alt_xy, voter_ideals_xy: scl.approval_all_winners_spatial(
-            alt_xy, voter_ideals_xy, 2.0
+        ("alts", "voter_ideals"),
+        lambda alts, voter_ideals: scl.approval_all_winners_spatial(
+            alts, voter_ideals, 2.0
         ),
     ),
 }
 
 
 def _good(arg: str, as_matrix: bool):
-    if arg in ("voter_ideals_xy", "points"):
+    if arg in ("voter_ideals", "points"):
         return VM if as_matrix else V
     return AM if as_matrix else A
 
@@ -166,9 +165,9 @@ def test_a_wrong_shape_is_an_error(name, arg):
     assert with_bad(["a", "b"]) == (
         f"{name}: {arg} must be numeric, but got a list of length 2. {FIX}"
     )
-    assert with_bad(None if arg != "veto_ideals_xy" else "ab") == (
+    assert with_bad(None if arg != "veto_ideals" else "ab") == (
         f"{name}: {arg} must be numeric, but got "
-        f"{'None' if arg != 'veto_ideals_xy' else repr('ab')}. {FIX}"
+        f"{'None' if arg != 'veto_ideals' else repr('ab')}. {FIX}"
     )
 
 
@@ -181,12 +180,12 @@ def test_points_are_read_by_rows():
     hull = scl.convex_hull_2d(VM)
     assert np.array_equal(scl.convex_hull_2d(hull), hull)
     # A veto list may be empty.
-    assert not scl.winset_with_veto_2d(0.2, 0.3, V, veto_ideals_xy=[]).is_empty()
-    assert not scl.winset_with_veto_2d(0.2, 0.3, V, veto_ideals_xy=np.empty((0, 2))).is_empty()
+    assert not scl.winset_with_veto_2d([0.2, 0.3], V, veto_ideals=[]).is_empty()
+    assert not scl.winset_with_veto_2d([0.2, 0.3], V, veto_ideals=np.empty((0, 2))).is_empty()
 
 
 def test_winset_contains_takes_one_x_and_one_y():
-    ws = scl.winset_2d(0.2, 0.3, V)
+    ws = scl.winset_2d([0.2, 0.3], V)
     assert isinstance(ws.contains(0.3, 0.3), bool)
     assert _message(lambda: ws.contains([0.1, 0.2], [0.1, 0.2])) == (
         "contains: x must be a single number, but got [0.1, 0.2]. Supply one "
@@ -213,19 +212,19 @@ def test_calculate_distance_takes_two_flat_points():
     m = np.ones((2, 3))
     # Before F17 this returned 2.449: one point in six dimensions.
     assert _message(lambda: scl.calculate_distance(m, m)) == (
-        "calculate_distance: ideal_point must be one point given as a flat "
+        "calculate_distance: ideal must be one point given as a flat "
         "list of coordinates, but got an array of shape 2 x 3. Supply one "
-        "number per dimension, for example ideal_point = [0, 1]."
+        "number per dimension, for example ideal = [0, 1]."
     )
     assert _message(lambda: scl.calculate_distance([0, 0], m)).startswith(
-        "calculate_distance: alt_point must be one point given as a flat list"
+        "calculate_distance: alt must be one point given as a flat list"
     )
     assert _message(lambda: scl.calculate_distance([0, 0], [1, 1, 1])) == (
-        "calculate_distance: ideal_point has 2 coordinates but alt_point has 3. "
+        "calculate_distance: ideal has 2 coordinates but alt has 3. "
         "Supply two points with the same number of coordinates."
     )
     assert _message(lambda: scl.calculate_distance(None, [1, 1])).startswith(
-        "calculate_distance: ideal_point must be one point given as a flat list "
+        "calculate_distance: ideal must be one point given as a flat list "
         "of coordinates, but got None."
     )
 
@@ -288,7 +287,7 @@ def _whole(fn, arg, shown, lo, hi=INT_MAX):
 BAD_WHOLE = [(7.9, "7.9"), ("7", "'7'"), (True, "True"), (None, "None"), (3e9, "3000000000.0")]
 
 K_CALLS = {
-    "majority_prefers_2d": lambda k: scl.majority_prefers_2d(0, 0, 1, 1, V, k=k),
+    "majority_prefers_2d": lambda k: scl.majority_prefers_2d([0, 0], [1, 1], V, k=k),
     "pairwise_matrix_2d": lambda k: scl.pairwise_matrix_2d(A, V, k=k),
     "copeland_scores_2d": lambda k: scl.copeland_scores_2d(A, V, k=k),
     "copeland_winner_2d": lambda k: scl.copeland_winner_2d(A, V, k=k),
@@ -299,19 +298,26 @@ K_CALLS = {
     "uncovered_set_boundary_2d": lambda k: scl.uncovered_set_boundary_2d(
         V, grid_resolution=5, k=k
     ),
-    "winset_2d": lambda k: scl.winset_2d(0, 0, V, k=k),
-    "winset_with_veto_2d": lambda k: scl.winset_with_veto_2d(0, 0, V, k=k),
+    "winset_2d": lambda k: scl.winset_2d([0, 0], V, k=k),
+    "winset_with_veto_2d": lambda k: scl.winset_with_veto_2d([0, 0], V, k=k),
 }
 
 
 @pytest.mark.parametrize("name", list(K_CALLS))
 def test_k_must_be_a_whole_number(name):
     call = K_CALLS[name]
-    for bad, shown in BAD_WHOLE:
-        assert _message(lambda: call(bad)) == _whole(name, "k", shown, -INT_MAX)
+    # The sentence R gives from .resolve_k. The number -1, which Python read
+    # as a simple majority before F19, is refused like any other number
+    # below 1, and so is "simple" in capital letters.
+    for bad, shown in BAD_WHOLE + [(-1, "-1"), (0, "0"), ("Simple", "'Simple'")]:
+        assert _message(lambda: call(bad)) == (
+            f'{name}: k is {shown}, but it must be "simple" or a single whole '
+            "number from 1 to 2147483647."
+        )
     # A whole number stored as a float is the same as an int, as in R.
     call(3.0)
     call(np.int64(3))
+    call("simple")
 
 
 def _whole_cases():
@@ -320,14 +326,14 @@ def _whole_cases():
     sampler = scl.make_voter_sampler("gaussian")
     ls = scl.level_set_2d(0, 0, -1)
     return [
-        ("winset_2d", "num_samples", 4, INT_MAX, lambda x: scl.winset_2d(0, 0, V, num_samples=x)),
+        ("winset_2d", "num_samples", 4, INT_MAX, lambda x: scl.winset_2d([0, 0], V, num_samples=x)),
         (
             "weighted_winset_2d", "num_samples", 4, INT_MAX,
-            lambda x: scl.weighted_winset_2d(0, 0, V, W, num_samples=x),
+            lambda x: scl.weighted_winset_2d([0, 0], V, W, num_samples=x),
         ),
         (
             "winset_with_veto_2d", "num_samples", 4, INT_MAX,
-            lambda x: scl.winset_with_veto_2d(0, 0, V, num_samples=x),
+            lambda x: scl.winset_with_veto_2d([0, 0], V, num_samples=x),
         ),
         (
             "level_set_to_polygon", "num_samples", 3, INT_MAX,
@@ -410,7 +416,7 @@ def test_the_index_of_an_alternative_must_be_a_whole_number(name):
     prof = scl.profile_build_spatial(A, V)
     for bad, shown in [(1.5, "1.5"), (None, "None"), ("1", "'1'"), (True, "True")]:
         assert _message(lambda: f(prof, bad)) == (
-            f"{name}: alt_idx is {shown}, but the profile has 3 alternatives. "
+            f"{name}: alt_index is {shown}, but the profile has 3 alternatives. "
             "Enter a whole number from 0 to 2."
         )
     assert f(prof, 1.0) == f(prof, 1)
@@ -517,7 +523,7 @@ def test_a_wrong_object_is_named_with_the_argument_it_was_passed_as():
             call()
         assert str(info.value) == sm_msg
 
-    ws = scl.winset_2d(0, 0, V)
+    ws = scl.winset_2d([0, 0], V)
     for op in ("union", "intersection", "difference", "symmetric_difference"):
         with pytest.raises(TypeError) as info:
             getattr(ws, op)(prof)

@@ -12,7 +12,7 @@ library(htmlwidgets)
 # Voters — Gaussian cloud (parallel to Python demo)
 # IC load: 20 voters × 1 seat × 201 frames = 4020 curves (80% of ic_max_curves = 5000).
 sm_voters <- stream_manager(123L, c("voters"))
-voter_cfg  <- make_voter_sampler("gaussian", mean = 0.0, sd = 0.5)
+voter_cfg  <- make_voter_sampler("gaussian", mean = 0.0, stddev = 0.5)
 voters     <- draw_voters(20L, voter_cfg, sm_voters, "voters")
 
 # --------------------------------------------------------------------------
@@ -25,7 +25,7 @@ trace <- competition_run(
   competitor_headings  = headings,
   strategy_kinds       = c("sticker", "hunter", "aggregator", "hunter", "predator"),
   voter_ideals         = voters,
-  dist_config          = make_dist_config(n_dims = 2L),
+  dist_config          = make_dist_config(),
   engine_config        = make_competition_engine_config(
     seat_count  = 1L,
     seat_rule   = "plurality_top_k",

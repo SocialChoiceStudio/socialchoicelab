@@ -59,15 +59,12 @@ test_that("settings: the message names the function, the argument and the value"
   )
 })
 
-test_that("settings: empty weights and a bad n_dims are rejected", {
-  expect_match(.err(make_dist_config(weights = numeric(0))),
+test_that("settings: empty weights are rejected", {
+  expect_match(.err(make_dist_config(salience_weights = numeric(0))),
                "weights must be a numeric vector with at least one value",
                fixed = TRUE)
-  expect_match(.err(make_dist_config(weights = c(1, NA))),
+  expect_match(.err(make_dist_config(salience_weights = c(1, NA))),
                "weights must be a numeric vector with at least one value",
-               fixed = TRUE)
-  expect_match(.err(make_dist_config(n_dims = 0L)),
-               "n_dims must be a single whole number of at least 1",
                fixed = TRUE)
   expect_match(.err(make_competition_termination_config(cycle_memory = NULL)),
                "cycle_memory must be a single whole number", fixed = TRUE)
@@ -77,7 +74,8 @@ test_that("settings: empty weights and a bad n_dims are rejected", {
 
 test_that("settings: valid values are still accepted", {
   expect_identical(make_loss_config(sensitivity = 2L)$sensitivity, 2)
-  expect_identical(make_dist_config(weights = c(2, 1))$n_weights, 2L)
+  expect_identical(make_dist_config(salience_weights = c(2L, 1L))$salience_weights,
+                   c(2, 1))
   # Infinite values are left to the library, which rejects them where they
   # are not allowed and ignores them where they are not used.
   expect_identical(make_dist_config(order_p = Inf)$order_p, Inf)
@@ -105,7 +103,7 @@ test_that("settings lists edited by hand give an error, not a crash", {
                "distance configuration is not valid: 'order_p'", fixed = TRUE)
 
   dc <- make_dist_config()
-  dc$weights <- "a"
+  dc$salience_weights <- "a"
   expect_false(is.na(.err(majority_prefers_2d(c(0, 0), c(1, 0),
                                               c(0, 0, 1, 0, 5, 0), dc))))
 
@@ -137,24 +135,23 @@ test_that("settings lists edited by hand give an error, not a crash", {
 
 test_that("calculate_distance rejects points that do not match the weights", {
   skip_without_lib()
-  # Default settings are two-dimensional; one-coordinate points used to read
-  # a second coordinate from memory and return 3.
-  msg <- .err(calculate_distance(0, 3))
-  expect_match(msg, "ideal has length 1 and alt has length 1", fixed = TRUE)
-  expect_match(msg, "dist_config has 2 weights", fixed = TRUE)
-  expect_match(msg, "make_dist_config(n_dims = 1)", fixed = TRUE)
+  # Since F19 the default settings follow the data, as in Python, so
+  # one-coordinate points are a valid 1D distance. (Long ago they read a
+  # second coordinate from memory.)
+  expect_identical(calculate_distance(0, 3), 3)
 
   expect_match(
-    .err(calculate_distance(c(0, 0), c(3, 4), make_dist_config(weights = 1))),
-    "dist_config has 1 weights", fixed = TRUE
+    .err(calculate_distance(c(0, 0), c(3, 4), make_dist_config(salience_weights = 1))),
+    "dist_config has 1 salience weights, but the points have 2 coordinates",
+    fixed = TRUE
   )
   expect_match(.err(calculate_distance(c(0, 0), c(3, 4, 5))),
-               "alt has length 3", fixed = TRUE)
+               "ideal has 2 coordinates but alt has 3", fixed = TRUE)
   expect_false(is.na(.err(calculate_distance(numeric(0), numeric(0)))))
 
   # The right lengths still work.
   expect_equal(calculate_distance(c(0, 0), c(3, 4)), 5)
-  expect_equal(calculate_distance(0, 3, make_dist_config(n_dims = 1L)), 3)
+  expect_equal(calculate_distance(0, 3, make_dist_config()), 3)
 })
 
 # ---------------------------------------------------------------------------
@@ -314,7 +311,7 @@ for (.name in names(.comp_runners)) {
       skip_without_lib()
       expect_match(
         .err(run(c(0, 0, 1, 1), c("sticker", "sticker"), c(0.2, 0.5, 0.8),
-                 dist_config = make_dist_config(n_dims = 2L))),
+                 dist_config = make_dist_config())),
         "voter_ideals has 3 values, which is not a whole number of voters",
         fixed = TRUE
       )
@@ -330,8 +327,8 @@ for (.name in names(.comp_runners)) {
                    "strategy_kinds is empty", fixed = TRUE)
       # A distance configuration with no weights cannot come from
       # make_dist_config(); built by hand it used to divide by zero.
-      dc <- make_dist_config(n_dims = 1L)
-      dc$weights <- numeric(0)
+      dc <- make_dist_config()
+      dc$salience_weights <- numeric(0)
       expect_match(.err(run(c(0.1, 0.9), c("sticker", "sticker"), voters,
                             dist_config = dc)),
                    "dist_config has 0 weights", fixed = TRUE)
@@ -347,7 +344,8 @@ test_that("the competition glue refuses wrong lengths by itself", {
                make_competition_engine_config(), NULL,
                PACKAGE = "socialchoicelab"))
   }
-  dc1 <- make_dist_config(n_dims = 1L)
+  # The glue takes the configuration in the form .dist_cfg() builds.
+  dc1 <- socialchoicelab:::.dist_cfg(NULL, 1L)
   expect_match(glue(0.1, NULL, c(0L, 0L, 0L), c(0.2, 0.5, 0.8), dc1),
                "competitor_positions must be a numeric vector of length 3",
                fixed = TRUE)
@@ -355,7 +353,7 @@ test_that("the competition glue refuses wrong lengths by itself", {
                "competitor_headings must be a numeric vector of length 2",
                fixed = TRUE)
   expect_match(glue(c(0, 0, 1, 1), NULL, c(0L, 0L), c(0.2, 0.5, 0.8),
-                    make_dist_config(n_dims = 2L)),
+                    socialchoicelab:::.dist_cfg(NULL, 2L)),
                "voter_ideals must be a numeric vector with 2 value(s) per voter",
                fixed = TRUE)
   dc0 <- dc1
@@ -367,7 +365,7 @@ test_that("the competition glue refuses wrong lengths by itself", {
 
 test_that("the other glue routines refuse wrong lengths by themselves", {
   skip_without_lib()
-  dc <- make_dist_config()
+  dc <- socialchoicelab:::.dist_cfg(NULL, 2L)
   expect_match(
     .err(.Call("r_scs_calculate_distance", 0, 3, dc,
                PACKAGE = "socialchoicelab")),

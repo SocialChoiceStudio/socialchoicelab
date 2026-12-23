@@ -44,7 +44,7 @@ class TestContextManagers:
         assert isinstance(val, float)
 
     def test_winset_context_exits_cleanly(self):
-        with scl.winset_2d(0.1, 0.1, _VOTERS) as ws:
+        with scl.winset_2d([0.1, 0.1], _VOTERS) as ws:
             empty = ws.is_empty()
         assert isinstance(empty, bool)
 
@@ -55,7 +55,7 @@ class TestContextManagers:
 
     def test_winset_methods_unavailable_after_exit(self):
         """After __exit__, the internal pointer is NULL so calls must fail."""
-        ws = scl.winset_2d(0.1, 0.1, _VOTERS)
+        ws = scl.winset_2d([0.1, 0.1], _VOTERS)
         ws.__exit__(None, None, None)
         with pytest.raises(Exception):
             ws.is_empty()  # must raise (NULL ptr dereference via cffi error)
@@ -120,7 +120,7 @@ class TestNumpyShapes:
         assert r.dtype == np.int32
 
     def test_winset_boundary_xy_shape(self):
-        ws = scl.winset_2d(0.1, 0.1, _VOTERS)
+        ws = scl.winset_2d([0.1, 0.1], _VOTERS)
         bnd = ws.boundary()
         if bnd is not None:
             assert bnd["xy"].ndim == 2
@@ -167,7 +167,7 @@ class TestErrorPaths:
     def test_winset_zero_voters_raises(self):
         """Empty voter list should raise."""
         with pytest.raises(Exception):
-            scl.winset_2d(0.0, 0.0, [])
+            scl.winset_2d([0.0, 0.0], [])
 
     def test_profile_impartial_culture_zero_voters_raises(self):
         sm = _make_sm()
@@ -186,7 +186,7 @@ class TestErrorPaths:
 
     def test_is_pareto_efficient_out_of_range_raises(self):
         prof = _make_profile()
-        with pytest.raises(ValueError, match="alt_idx is 99"):
+        with pytest.raises(ValueError, match="alt_index is 99"):
             scl.is_pareto_efficient(prof, 99)
 
     def test_make_dist_config_unknown_type_raises(self):
@@ -346,11 +346,11 @@ class TestSalienceWeights:
     @pytest.mark.parametrize("w", [2.0, 0.5])
     def test_winset_equal_non_unit_weights_one_voter(self, w):
         dc = scl.make_dist_config(salience_weights=[w, w])
-        with scl.winset_2d(1.0, 0.0, [0.0, 0.0], dist_config=dc, k=1) as ws:
+        with scl.winset_2d([1.0, 0.0], [0.0, 0.0], dist_config=dc, k=1) as ws:
             assert not ws.contains(1.5, 0.0)
             assert ws.contains(0.9, 0.0)
 
     def test_winset_zero_weight_raises_clear_error(self):
         dc = scl.make_dist_config(salience_weights=[0.0, 1.0])
         with pytest.raises(scl.SCSError, match=re.escape(_ZERO_WEIGHT_MSG)):
-            scl.winset_2d(0.3, 0.5, _VOTERS, dist_config=dc)
+            scl.winset_2d([0.3, 0.5], _VOTERS, dist_config=dc)

@@ -101,7 +101,7 @@
 #' @param voters Flat numeric vector \code{[x0, y0, x1, y1, ...]} of voter
 #'   ideal points (length 2 * n_voters).
 #' @param alternatives Flat numeric vector \code{[x0, y0, ...]} of policy
-#'   alternative coordinates, or \code{numeric(0)}.
+#'   alternative coordinates, or \code{NULL} (default) for none.
 #' @param sq Numeric vector \code{c(x, y)} for the status quo, or \code{NULL}.
 #' @param voter_names Character vector of voter labels. \code{NULL} uses
 #'   \code{"V1"}, \code{"V2"}, etc.
@@ -133,7 +133,7 @@
 #' @importFrom htmlwidgets createWidget sizingPolicy
 #' @export
 plot_spatial_voting <- function(voters,
-                                alternatives = numeric(0),
+                                alternatives = NULL,
                                 sq           = NULL,
                                 voter_names  = NULL,
                                 alt_names    = NULL,
@@ -211,7 +211,7 @@ plot_spatial_voting <- function(voters,
 #' @param color_by_voter Per-voter colours from \code{palette} when \code{TRUE}.
 #' @param fill_color Fill for closed curves; \code{NULL} means no fill unless
 #'   \code{color_by_voter = TRUE}.
-#' @param line_colour,line_color Outline colour when \code{color_by_voter = FALSE}.
+#' @param line_color Outline colour when \code{color_by_voter = FALSE}.
 #' @param line_width Ignored (canvas stroke is fixed); retained for API parity.
 #' @param palette Palette name when \code{color_by_voter = TRUE}.
 #' @param name Legend label when \code{color_by_voter = FALSE}.
@@ -224,14 +224,13 @@ layer_ic <- function(fig,
                      color_by_voter = FALSE,
                      fill_color     = NULL,
                      line_color     = NULL,
-                     line_colour    = NULL,
                      line_width     = 1,
                      palette        = "auto",
                      voter_names    = NULL,
                      name           = "Indifference Curves",
                      theme          = "dark2") {
   .assert_spatial_canvas(fig)
-  lc_in <- line_colour %||% line_color
+  lc_in <- line_color
   vxy <- .flat_to_xy(voters)
   n_v <- length(vxy$x)
   if (is.null(voter_names)) voter_names <- paste0("V", seq_len(n_v))
@@ -293,13 +292,12 @@ layer_preferred_regions <- function(fig,
                                     color_by_voter = FALSE,
                                     fill_color     = NULL,
                                     line_color     = NULL,
-                                    line_colour    = NULL,
                                     palette        = "auto",
                                     voter_names    = NULL,
                                     name           = "Preferred Region",
                                     theme          = "dark2") {
   .assert_spatial_canvas(fig)
-  lc_in <- line_colour %||% line_color
+  lc_in <- line_color
   vxy <- .flat_to_xy(voters)
   n_v <- length(vxy$x)
   if (is.null(voter_names)) voter_names <- paste0("V", seq_len(n_v))
@@ -347,7 +345,6 @@ layer_preferred_regions <- function(fig,
 #' @param fig A widget from \code{\link{plot_spatial_voting}}.
 #' @param winset A \code{\link{Winset}} object, or \code{NULL} for auto-compute.
 #' @param fill_color,line_color Colours; \code{NULL} uses the theme default.
-#' @param fill_colour,line_colour UK spellings accepted.
 #' @param name Ignored (canvas legend uses fixed labels); retained for parity.
 #' @param voters,sq Required when \code{winset} is \code{NULL}.
 #' @param dist_config Used only when auto-computing the winset.
@@ -358,16 +355,14 @@ layer_winset <- function(fig,
                          winset       = NULL,
                          fill_color   = NULL,
                          line_color   = NULL,
-                         fill_colour  = NULL,
-                         line_colour  = NULL,
                          name         = "Winset",
                          voters       = NULL,
                          sq           = NULL,
                          dist_config  = NULL,
                          theme        = "dark2") {
   .assert_spatial_canvas(fig)
-  fc <- fill_colour %||% fill_color
-  lc <- line_colour %||% line_color
+  fc <- fill_color
+  lc <- line_color
   if (is.null(winset)) {
     if (is.null(voters) || is.null(sq)) {
       stop(
@@ -387,7 +382,7 @@ layer_winset <- function(fig,
   bnd     <- winset$boundary()
   xy      <- bnd$xy
   starts  <- bnd$path_starts
-  is_hole <- bnd$is_hole
+  is_hole <- bnd$path_is_hole
   n_paths <- length(starts)
   ends    <- c(starts[-1L] - 1L, nrow(xy))
 
@@ -424,13 +419,11 @@ layer_yolk <- function(fig,
                        radius,
                        fill_color  = NULL,
                        line_color  = NULL,
-                       fill_colour = NULL,
-                       line_colour = NULL,
                        name        = "Yolk",
                        theme       = "dark2") {
   .assert_spatial_canvas(fig)
-  fc <- fill_colour %||% fill_color
-  lc <- line_colour %||% line_color
+  fc <- fill_color
+  lc <- line_color
   fig <- .ensure_layers(fig)
   fig$x$layers$yolk <- list(
     cx = as.double(center_x),
@@ -457,15 +450,13 @@ layer_uncovered_set <- function(fig,
                                 boundary_xy     = NULL,
                                 fill_color      = NULL,
                                 line_color      = NULL,
-                                fill_colour     = NULL,
-                                line_colour     = NULL,
                                 name            = "Uncovered Set",
                                 voters          = NULL,
                                 grid_resolution = 20L,
                                 theme           = "dark2") {
   .assert_spatial_canvas(fig)
-  fc <- fill_colour %||% fill_color
-  lc <- line_colour %||% line_color
+  fc <- fill_color
+  lc <- line_color
   if (is.null(boundary_xy)) {
     if (is.null(voters)) {
       stop(
@@ -511,13 +502,11 @@ layer_convex_hull <- function(fig,
                               hull_xy,
                               fill_color  = NULL,
                               line_color  = NULL,
-                              fill_colour = NULL,
-                              line_colour = NULL,
                               name        = "Pareto Set",
                               theme       = "dark2") {
   .assert_spatial_canvas(fig)
-  fc <- fill_colour %||% fill_color
-  lc <- line_colour %||% line_color
+  fc <- fill_color
+  lc <- line_color
   fill_c <- fc %||% .layer_fill_color("convex_hull", theme)
   line_c <- lc %||% .layer_line_color("convex_hull", theme)
 

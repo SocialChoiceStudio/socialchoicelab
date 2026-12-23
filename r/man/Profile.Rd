@@ -31,8 +31,7 @@ prof$export()      # full 3×3 ranking matrix
 \item \href{#method-Profile-dims}{\code{Profile$dims()}}
 \item \href{#method-Profile-get_ranking}{\code{Profile$get_ranking()}}
 \item \href{#method-Profile-export}{\code{Profile$export()}}
-\item \href{#method-Profile-clone_profile}{\code{Profile$clone_profile()}}
-\item \href{#method-Profile-clone}{\code{Profile$clone()}}
+\item \href{#method-Profile-copy}{\code{Profile$copy()}}
 }
 }
 \if{html}{\out{<hr>}}
@@ -103,33 +102,17 @@ Row names are \code{"voter1", "voter2", ...}; column names are
 }
 }
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-Profile-clone_profile"></a>}}
-\if{latex}{\out{\hypertarget{method-Profile-clone_profile}{}}}
-\subsection{Method \code{clone_profile()}}{
-Deep copy of this profile.
+\if{html}{\out{<a id="method-Profile-copy"></a>}}
+\if{latex}{\out{\hypertarget{method-Profile-copy}{}}}
+\subsection{Method \code{copy()}}{
+A copy of this profile that shares nothing with the
+original. (Python: \code{Profile.copy()}.)
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{Profile$clone_profile()}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{Profile$copy()}\if{html}{\out{</div>}}
 }
 
 \subsection{Returns}{
 A new \code{Profile} object.
-}
-}
-\if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-Profile-clone"></a>}}
-\if{latex}{\out{\hypertarget{method-Profile-clone}{}}}
-\subsection{Method \code{clone()}}{
-The objects of this class are cloneable with this method.
-\subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{Profile$clone(deep = FALSE)}\if{html}{\out{</div>}}
-}
-
-\subsection{Arguments}{
-\if{html}{\out{<div class="arguments">}}
-\describe{
-\item{\code{deep}}{Whether to make a deep clone.}
-}
-\if{html}{\out{</div>}}
 }
 }
 }

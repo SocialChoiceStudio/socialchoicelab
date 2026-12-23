@@ -4,12 +4,12 @@
 \alias{level_set_to_polygon}
 \title{Sample a 2D level set as a closed polygon}
 \usage{
-level_set_to_polygon(level_set, n_samples = 64L)
+level_set_to_polygon(level_set, num_samples = 64L)
 }
 \arguments{
 \item{level_set}{Named list returned by \code{\link{level_set_2d}}.}
 
-\item{n_samples}{Integer >= 3. Number of sample points for smooth shapes.
+\item{num_samples}{Integer >= 3. Number of sample points for smooth shapes.
 Default: 64.}
 }
 \value{
@@ -18,9 +18,9 @@ Numeric matrix (n_vertices × 2) with columns \code{x} and \code{y}.
 \description{
 Converts the result of \code{\link{level_set_2d}} to a matrix of sampled
 vertex coordinates. For circle / ellipse / superellipse shapes,
-\code{n_samples} points are distributed uniformly around the curve. For
+\code{num_samples} points are distributed uniformly around the curve. For
 polygon shapes the 4 exact vertices are returned regardless of
-\code{n_samples}.
+\code{num_samples}.
 }
 \details{
 The list is checked before it is used. A list returned by
@@ -37,7 +37,7 @@ are ignored.
 \examples{
 \dontrun{
 ls   <- level_set_2d(ideal_x = 0, ideal_y = 0, utility_level = -1)
-poly <- level_set_to_polygon(ls, n_samples = 32L)
+poly <- level_set_to_polygon(ls, num_samples = 32L)
 plot(poly, type = "l", asp = 1)
 }
 }

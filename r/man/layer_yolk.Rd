@@ -11,8 +11,6 @@ layer_yolk(
   radius,
   fill_color = NULL,
   line_color = NULL,
-  fill_colour = NULL,
-  line_colour = NULL,
   name = "Yolk",
   theme = "dark2"
 )
@@ -23,8 +21,6 @@ layer_yolk(
 \item{center_x, center_y, radius}{Circle geometry.}
 
 \item{fill_color, line_color}{Colours; \code{NULL} uses the theme default.}
-
-\item{fill_colour, line_colour}{UK spellings accepted.}
 
 \item{name}{Ignored (canvas legend uses fixed labels); retained for parity.}
 

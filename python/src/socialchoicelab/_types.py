@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from socialchoicelab._checks import check_choice, check_points_2d
+from socialchoicelab._checks import check_choice, check_points_2d, describe_value
 from socialchoicelab._error import _check, new_err_buf  # noqa: F401  re-exported
 from socialchoicelab._loader import _ffi, _lib
 
@@ -221,8 +221,21 @@ def _to_cffi_dist(dist: DistanceConfig, n_dims: int = 2) -> tuple:
         ``dist.salience_weights is None`` to provide uniform unit weights
         of the correct length (the C API requires n_weights == n_dims).
 
+    ``dist`` may be ``None``, which means ``DistanceConfig()``.  Anything
+    else that is not a ``DistanceConfig`` is refused with the sentence R gives
+    from ``.dist_cfg``.
+
     The ``keepalive`` list must remain alive for the duration of the C call.
     """
+    if dist is None:
+        dist = DistanceConfig()
+    if not isinstance(dist, DistanceConfig):
+        raise ValueError(
+            "dist_config must be a distance configuration made with "
+            f"make_dist_config(), but got {describe_value(dist)}. Build it "
+            "with make_dist_config(), or leave dist_config out for Euclidean "
+            "distance with a weight of 1 on every dimension."
+        )
     dt_str = check_choice(
         dist.distance_type, "DistanceConfig", "distance_type", list(_DIST_TYPE_INT)
     )

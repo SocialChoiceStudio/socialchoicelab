@@ -40,7 +40,7 @@ trace_1d <- competition_run(
   competitor_headings  = c(1.0, -1.0),
   strategy_kinds       = c("hunter_sticker", "hunter_sticker"),
   voter_ideals         = voters_1d,
-  dist_config          = make_dist_config(n_dims = 1L),
+  dist_config          = make_dist_config(),
   engine_config        = make_competition_engine_config(
     seat_count  = 1L,
     seat_rule   = "plurality_top_k",
@@ -93,7 +93,7 @@ cat("Saved 1D canvas to:", PATH_1D, "\n")
 #   competitor_headings  = headings_2c,
 #   strategy_kinds       = c("hunter", "aggregator"),
 #   voter_ideals         = voters_2d,
-#   dist_config          = make_dist_config(n_dims = 2L),
+#   dist_config          = make_dist_config(),
 #   engine_config        = make_competition_engine_config(
 #     seat_count  = 1L,
 #     seat_rule   = "plurality_top_k",
@@ -147,7 +147,7 @@ trace_3c <- competition_run(
   competitor_headings  = headings_3c,
   strategy_kinds       = c("aggregator", "hunter", "aggregator"),
   voter_ideals         = voters_3c,
-  dist_config          = make_dist_config(n_dims = 2L),
+  dist_config          = make_dist_config(),
   engine_config        = make_competition_engine_config(
     seat_count  = 1L,
     seat_rule   = "plurality_top_k",

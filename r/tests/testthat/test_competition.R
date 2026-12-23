@@ -17,7 +17,7 @@ test_that("competition_run returns a CompetitionTrace with usable exports", {
     competitors,
     c("sticker", "sticker"),
     voters,
-    dist_config = make_dist_config(n_dims = 1L),
+    dist_config = make_dist_config(),
     engine_config = cfg
   )
   expect_s3_class(trace, "CompetitionTrace")
@@ -54,12 +54,14 @@ test_that("trace$dist_config() reports the metric actually used", {
     c(0.0, 0.0, 3.0, 3.0),
     c("sticker", "sticker"),
     c(0.1, 0.1, 0.2, 0.2, 2.9, 2.9),
-    dist_config = make_dist_config(distance_type = "manhattan", weights = c(2.0, 1.0)),
+    dist_config = make_dist_config(distance_type = "manhattan", salience_weights = c(2.0, 1.0)),
     engine_config = cfg
   )
   dc <- trace$dist_config()
   expect_identical(dc$distance_type, 1L)
-  expect_equal(unname(dc$weights), c(2.0, 1.0))
+  expect_equal(unname(dc$salience_weights), c(2.0, 1.0))
+  # The same shape as make_dist_config() returns (F19).
+  expect_named(dc, names(make_dist_config()))
 })
 
 test_that("competition_run_experiment returns summary statistics", {
@@ -83,7 +85,7 @@ test_that("competition_run_experiment returns summary statistics", {
     competitors,
     c("sticker", "sticker"),
     voters,
-    dist_config = make_dist_config(n_dims = 1L),
+    dist_config = make_dist_config(),
     engine_config = cfg,
     master_seed = 2026,
     num_runs = 3L
@@ -127,7 +129,7 @@ test_that("run_final_positions is run x competitor x dimension in 2D", {
     as.double(t(start)),
     c("sticker", "sticker", "sticker"),
     c(0, 0, 1, 1, 0.5, 0.5),
-    dist_config = make_dist_config(n_dims = 2L),
+    dist_config = make_dist_config(),
     master_seed = 7,
     num_runs = 2L
   )
@@ -156,7 +158,7 @@ test_that("hunter_sticker strategy kind round-trips through trace", {
     c(-1.0, 1.0),
     c("hunter_sticker", "hunter_sticker"),
     c(-0.5, 0.0, 0.5),
-    dist_config   = make_dist_config(n_dims = 1L),
+    dist_config   = make_dist_config(),
     engine_config = make_competition_engine_config(
       seat_count  = 1L,
       seat_rule   = "plurality_top_k",
@@ -175,7 +177,7 @@ test_that("hunter_sticker seat winner freezes in subsequent rounds", {
     c(-0.1, 1.5),
     c("hunter_sticker", "hunter_sticker"),
     c(-0.3, 0.0, 0.3),
-    dist_config   = make_dist_config(n_dims = 1L),
+    dist_config   = make_dist_config(),
     engine_config = make_competition_engine_config(
       seat_count  = 1L,
       seat_rule   = "plurality_top_k",
@@ -205,7 +207,7 @@ test_that("hunter_sticker seat winner freezes in subsequent rounds", {
                      voters = c(0.1, 0.2, 2.9), ...) {
   competition_run(
     competitors, strategies, voters,
-    dist_config = make_dist_config(n_dims = 1L),
+    dist_config = make_dist_config(),
     engine_config = make_competition_engine_config(...)
   )
 }
@@ -283,7 +285,7 @@ test_that("competition_run_experiment names the input that is not finite", {
       strategy_kinds = c("sticker", "sticker"),
       voter_ideals = voters,
       competitor_headings = headings,
-      dist_config = make_dist_config(n_dims = 2L),
+      dist_config = make_dist_config(),
       engine_config = make_competition_engine_config(max_rounds = max_rounds),
       num_runs = 2L
     )

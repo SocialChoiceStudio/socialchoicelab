@@ -4,7 +4,7 @@
 \alias{make_voter_sampler}
 \title{Create a voter sampler configuration}
 \usage{
-make_voter_sampler(kind = "gaussian", mean = 0, sd = 1, lo = -1, hi = 1)
+make_voter_sampler(kind = "gaussian", mean = 0, stddev = 1, lo = -1, hi = 1)
 }
 \arguments{
 \item{kind}{Character scalar. Distribution to draw from: \code{"gaussian"}
@@ -13,13 +13,17 @@ make_voter_sampler(kind = "gaussian", mean = 0, sd = 1, lo = -1, hi = 1)
 \item{mean}{Numeric scalar. Mean for the Gaussian distribution (ignored for
 \code{"uniform"}).}
 
-\item{sd}{Numeric scalar (> 0). Standard deviation for the Gaussian
+\item{stddev}{Numeric scalar (> 0). Standard deviation for the Gaussian
 distribution.}
 
 \item{lo}{Numeric scalar. Lower bound for the Uniform distribution (ignored
 for \code{"gaussian"}).}
 
-\item{hi}{Numeric scalar (> lo). Upper bound for the Uniform distribution.}
+\item{hi}{Numeric scalar (> lo). Upper bound for the Uniform distribution.
+
+The values of the chosen distribution are checked when the sampler is
+made: a mean, bound or standard deviation that is not finite, a standard
+deviation that is not greater than 0, or \code{lo >= hi} is an error.}
 }
 \value{
 An object of class \code{VoterSamplerConfig} (a list) for use with
@@ -31,7 +35,7 @@ drawing voter ideal points.  Pass the result to \code{\link{draw_voters}}.
 }
 \examples{
 \dontrun{
-s <- make_voter_sampler("gaussian", mean = 0, sd = 0.4)
+s <- make_voter_sampler("gaussian", mean = 0, stddev = 0.4)
 s <- make_voter_sampler("uniform", lo = -1, hi = 1)
 }
 }

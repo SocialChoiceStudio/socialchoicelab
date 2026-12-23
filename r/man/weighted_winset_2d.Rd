@@ -8,9 +8,9 @@ weighted_winset_2d(
   status_quo,
   voter_ideals,
   weights,
+  dist_config = NULL,
   threshold = 0.5,
-  dist_config = make_dist_config(),
-  n_samples = 64L
+  num_samples = 64L
 )
 }
 \arguments{
@@ -22,12 +22,14 @@ A matrix with one row per point and 2 columns means the same.}
 \item{weights}{Positive numeric vector of voter weights, exactly one per
 voter. Any other length is an error.}
 
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
+
 \item{threshold}{Weight fraction in (0, 1] required for majority. Use 0.5
 for simple weighted majority.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
-
-\item{n_samples}{Boundary quality (>= 4). Default: 64.}
+\item{num_samples}{Boundary quality (>= 4). Default: 64.}
 }
 \value{
 A \code{\link{Winset}} object.

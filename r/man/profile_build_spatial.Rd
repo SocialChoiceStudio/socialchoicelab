@@ -4,10 +4,10 @@
 \alias{profile_build_spatial}
 \title{Build an ordinal preference profile from a 2D spatial model}
 \usage{
-profile_build_spatial(alt_xy, voter_ideals, dist_config = make_dist_config())
+profile_build_spatial(alts, voter_ideals, dist_config = NULL)
 }
 \arguments{
-\item{alt_xy}{Numeric vector \code{[x0, y0, x1, y1, ...]} of alternative
+\item{alts}{Numeric vector \code{[x0, y0, x1, y1, ...]} of alternative
 coordinates (length = 2 * n_alts).
 A matrix with one row per point and 2 columns means the same.}
 
@@ -15,7 +15,9 @@ A matrix with one row per point and 2 columns means the same.}
 point coordinates (length = 2 * n_voters).
 A matrix with one row per point and 2 columns means the same.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 }
 \value{
 A \code{\link{Profile}} object.

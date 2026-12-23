@@ -11,7 +11,7 @@
     competitor_positions = c(0.0, 2.0),
     strategy_kinds       = c("sticker", "sticker"),
     voter_ideals         = .voters_sl_1d,
-    dist_config          = make_dist_config(n_dims = 1L),
+    dist_config          = make_dist_config(),
     engine_config        = make_competition_engine_config(
       seat_count  = 1L,
       seat_rule   = "plurality_top_k",
@@ -28,7 +28,7 @@
     competitor_positions = c(0.0, 0.0,  2.0, 0.0),
     strategy_kinds       = c("sticker", "sticker"),
     voter_ideals         = .voters_sl_2d,
-    dist_config          = make_dist_config(n_dims = 2L),
+    dist_config          = make_dist_config(),
     engine_config        = make_competition_engine_config(
       seat_count  = 1L,
       seat_rule   = "plurality_top_k",

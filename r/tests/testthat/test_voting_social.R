@@ -182,10 +182,10 @@ test_that("is_pareto_efficient errors on out-of-range alt", {
   skip_without_lib()
   expect_error(
     is_pareto_efficient(.prof(), 0L),
-    "is_pareto_efficient: alt is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
+    "is_pareto_efficient: alt_index is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
     fixed = TRUE
   )
-  expect_error(is_pareto_efficient(.prof(), 4L), "alt is 4, but the profile has 3",
+  expect_error(is_pareto_efficient(.prof(), 4L), "alt_index is 4, but the profile has 3",
                fixed = TRUE)
 })
 
@@ -242,13 +242,13 @@ test_that("is_condorcet_consistent errors on out-of-range alt", {
   for (prof in list(.prof(), .cycle_prof())) {
     expect_error(
       is_condorcet_consistent(prof, 0L),
-      "is_condorcet_consistent: alt is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
+      "is_condorcet_consistent: alt_index is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
       fixed = TRUE
     )
     expect_error(is_condorcet_consistent(prof, 4L),
-                 "alt is 4, but the profile has 3", fixed = TRUE)
+                 "alt_index is 4, but the profile has 3", fixed = TRUE)
     expect_error(is_condorcet_consistent(prof, 100L),
-                 "alt is 100, but the profile has 3", fixed = TRUE)
+                 "alt_index is 100, but the profile has 3", fixed = TRUE)
   }
 })
 
@@ -257,13 +257,13 @@ test_that("is_majority_consistent errors on out-of-range alt", {
   for (prof in list(.prof(), .cycle_prof())) {
     expect_error(
       is_majority_consistent(prof, 0L),
-      "is_majority_consistent: alt is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
+      "is_majority_consistent: alt_index is 0, but the profile has 3 alternatives. Enter a whole number from 1 to 3.",
       fixed = TRUE
     )
     expect_error(is_majority_consistent(prof, 4L),
-                 "alt is 4, but the profile has 3", fixed = TRUE)
+                 "alt_index is 4, but the profile has 3", fixed = TRUE)
     expect_error(is_majority_consistent(prof, 100L),
-                 "alt is 100, but the profile has 3", fixed = TRUE)
+                 "alt_index is 100, but the profile has 3", fixed = TRUE)
   }
 })
 

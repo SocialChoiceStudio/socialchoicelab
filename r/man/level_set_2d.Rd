@@ -9,7 +9,7 @@ level_set_2d(
   ideal_y,
   utility_level,
   loss_config = make_loss_config(),
-  dist_config = make_dist_config()
+  dist_config = NULL
 )
 }
 \arguments{
@@ -19,7 +19,9 @@ level_set_2d(
 
 \item{loss_config}{Loss configuration from \code{\link{make_loss_config}}.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 }
 \value{
 Named list with elements: \code{type} (character), \code{center_x},

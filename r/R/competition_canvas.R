@@ -206,7 +206,7 @@ NULL
     n_voters <- length(voters_x)
     if (n_voters == 0L) stop("compute_ic = TRUE requires voters to be provided.")
     if (is.null(ic_loss_config)) ic_loss_config <- make_loss_config()
-    if (is.null(ic_dist_config)) ic_dist_config <- make_dist_config(n_dims = 1L)
+    if (is.null(ic_dist_config)) ic_dist_config <- make_dist_config()
     ic_num_samples <- as.integer(ic_num_samples)
     if (ic_num_samples < 3L) stop("ic_num_samples must be >= 3, got ", ic_num_samples, ".")
 
@@ -237,7 +237,7 @@ NULL
           voter_x_v <- voters_x[v]
           pts <- .Call("r_scs_ic_interval_1d",
                        as.double(voter_x_v), as.double(seat_x),
-                       ic_loss_config, ic_dist_config,
+                       ic_loss_config, .dist_cfg(ic_dist_config, 1L),
                        PACKAGE = "socialchoicelab")
           voter_curves[[v]] <- as.list(unname(pts))
         }
@@ -340,7 +340,8 @@ NULL
 #' runs (hundreds or thousands of rounds) without large HTML payloads.
 #'
 #' @param trace A \code{\link{CompetitionTrace}} object.
-#' @param voters Optional flat numeric voter vector or \code{numeric(0)}.
+#' @param voters Optional flat numeric voter vector, or \code{NULL} (default)
+#'   for no voters.
 #' @param competitor_names Optional character labels for competitors.
 #' @param title Plot title (used for layout; currently not drawn on canvas).
 #' @param theme Colour theme (same options as \code{\link{plot_spatial_voting}}).
@@ -413,13 +414,13 @@ NULL
 #' @return An \code{htmlwidget} object of class \code{competition_canvas}.
 #' @export
 animate_competition_canvas <- function(trace,
-                                      voters = numeric(0),
+                                      voters = NULL,
                                       competitor_names = NULL,
                                       title = "Competition Trajectories",
                                       theme = "dark2",
                                       width = NULL,
                                       height = NULL,
-                                      trail = c("fade", "full", "none"),
+                                      trail = "fade",
                                       trail_length = "medium",
                                       dim_names = c("Dimension 1", "Dimension 2"),
                                       overlays = NULL,
@@ -463,7 +464,9 @@ animate_competition_canvas <- function(trace,
       competitor_names, strategy_kinds
     )
   }
-  trail <- match.arg(trail)
+  # Spelled exactly, as in Python; match.arg() also took a prefix such as "fa".
+  .check_choice(trail, "trail", "animate_competition_canvas",
+                c("fade", "full", "none"))
   if (!is.character(trail_length) && !is.numeric(trail_length)) {
     stop('trail_length must be an integer or one of "short", "medium", "long".')
   }
@@ -501,8 +504,10 @@ animate_competition_canvas <- function(trace,
   .is_euclidean_uniform <- function(dc) {
     type_ok <- identical(dc$distance_type, 0L) ||
                identical(dc$distance_type, "euclidean")
-    weights <- as.numeric(dc$weights)
-    type_ok && length(weights) >= 2L && length(unique(weights)) == 1L
+    # No salience weights means a weight of 1 on every dimension.
+    weights <- dc$salience_weights
+    type_ok && (is.null(weights) ||
+                  (length(weights) >= 2L && length(unique(weights)) == 1L))
   }
 
   .dist_type_label <- function(code) {
@@ -520,7 +525,7 @@ animate_competition_canvas <- function(trace,
         "compute_voronoi = TRUE requires the competition trace to have run ",
         "under Euclidean (L2) distance with uniform salience, but this ",
         "trace's distance_type was ", .dist_type_label(trace_dist_config$distance_type),
-        " with weights ", paste(trace_dist_config$weights, collapse = ", "),
+        " with weights ", paste(trace_dist_config$salience_weights, collapse = ", "),
         ". Voronoi candidate regions are only valid relative to the metric ",
         "the competition actually used, so they cannot be drawn for this trace."
       )
@@ -666,7 +671,7 @@ animate_competition_canvas <- function(trace,
                           voter_ideals_flat,
                           .resolve_k(winset_k, "animate_competition_canvas"),
                           as.integer(winset_num_samples),
-                          winset_dist_config,
+                          .dist_cfg(winset_dist_config),
                           PACKAGE = "socialchoicelab")
         if (isTRUE(bnd_wrap$empty)) {
           frame_ws[[s_i]] <- NULL

@@ -107,9 +107,9 @@
     }
   ),
   profile_build_spatial = list(
-    args = c("alt_xy", "voter_ideals"),
-    call = function(alt_xy, voter_ideals) {
-      profile_build_spatial(alt_xy, voter_ideals)$export()
+    args = c("alts", "voter_ideals"),
+    call = function(alts, voter_ideals) {
+      profile_build_spatial(alts, voter_ideals)$export()
     }
   ),
   approval_scores_spatial = list(
@@ -221,12 +221,12 @@ test_that("a single point must be exactly 2 numbers", {
   expect_identical(.f17_err(winset_with_veto_2d(1, .f17_v)),
                    point_msg("winset_with_veto_2d", "status_quo", "1"))
   expect_identical(.f17_err(majority_prefers_2d(c(0, 0, 1), c(1, 1), .f17_v)),
-                   point_msg("majority_prefers_2d", "a", three))
+                   point_msg("majority_prefers_2d", "point_a", three))
   expect_identical(.f17_err(majority_prefers_2d(c(0, 0), "x", .f17_v)),
-                   point_msg("majority_prefers_2d", "b", "\"x\""))
+                   point_msg("majority_prefers_2d", "point_b", "\"x\""))
   expect_identical(
     .f17_err(weighted_majority_prefers_2d(c(0, 0), c(1, 1, 1), .f17_v, .f17_w)),
-    point_msg("weighted_majority_prefers_2d", "b", three)
+    point_msg("weighted_majority_prefers_2d", "point_b", three)
   )
 })
 
@@ -252,7 +252,7 @@ test_that("calculate_distance takes two flat points", {
   expect_equal(calculate_distance(c(0, 0), c(3, 4)), 5)
   m <- matrix(as.double(1:6), nrow = 2)
   expect_identical(
-    .f17_err(calculate_distance(m, m, make_dist_config(n_dims = 6L))),
+    .f17_err(calculate_distance(m, m, make_dist_config())),
     paste0("calculate_distance: ideal must be one point given as a flat list ",
            "of coordinates, but got an array of shape 2 x 3. Supply one ",
            "number per dimension, for example ideal = c(0, 1).")
@@ -354,18 +354,18 @@ test_that("counts and sample sizes must be whole numbers", {
   sampler <- make_voter_sampler("gaussian")
   ls <- level_set_2d(0, 0, -1)
   cases <- list(
-    list("winset_2d", "n_samples", 4,
-         function(x) winset_2d(c(0, 0), .f17_v, n_samples = x)),
-    list("weighted_winset_2d", "n_samples", 4,
-         function(x) weighted_winset_2d(c(0, 0), .f17_v, .f17_w, n_samples = x)),
-    list("winset_with_veto_2d", "n_samples", 4,
-         function(x) winset_with_veto_2d(c(0, 0), .f17_v, n_samples = x)),
-    list("level_set_to_polygon", "n_samples", 3,
-         function(x) level_set_to_polygon(ls, n_samples = x)),
-    list("level_set_polygon_2d", "n_samples", 3,
-         function(x) level_set_polygon_2d(0, 0, -1, n_samples = x)),
-    list("ic_polygon_2d", "n_samples", 3,
-         function(x) ic_polygon_2d(0, 0, 1, 1, n_samples = x)),
+    list("winset_2d", "num_samples", 4,
+         function(x) winset_2d(c(0, 0), .f17_v, num_samples = x)),
+    list("weighted_winset_2d", "num_samples", 4,
+         function(x) weighted_winset_2d(c(0, 0), .f17_v, .f17_w, num_samples = x)),
+    list("winset_with_veto_2d", "num_samples", 4,
+         function(x) winset_with_veto_2d(c(0, 0), .f17_v, num_samples = x)),
+    list("level_set_to_polygon", "num_samples", 3,
+         function(x) level_set_to_polygon(ls, num_samples = x)),
+    list("level_set_polygon_2d", "num_samples", 3,
+         function(x) level_set_polygon_2d(0, 0, -1, num_samples = x)),
+    list("ic_polygon_2d", "num_samples", 3,
+         function(x) ic_polygon_2d(0, 0, 1, 1, num_samples = x)),
     list("uncovered_set_boundary_2d", "grid_resolution", -2147483647,
          function(x) uncovered_set_boundary_2d(.f17_v, grid_resolution = x)),
     list("profile_impartial_culture", "n_voters", 1,
@@ -415,12 +415,12 @@ test_that("the index of an alternative must be a whole number", {
     f <- get(fn)
     expect_identical(
       .f17_err(f(prof, 1.5)),
-      paste0(fn, ": alt is 1.5, but the profile has 3 alternatives. Enter a ",
+      paste0(fn, ": alt_index is 1.5, but the profile has 3 alternatives. Enter a ",
              "whole number from 1 to 3.")
     )
     expect_identical(
       .f17_err(f(prof, NA)),
-      paste0(fn, ": alt is NA, but the profile has 3 alternatives. Enter a ",
+      paste0(fn, ": alt_index is NA, but the profile has 3 alternatives. Enter a ",
              "whole number from 1 to 3.")
     )
     expect_identical(f(prof, 2), f(prof, 2L))
@@ -518,9 +518,9 @@ test_that("tie_break must be one of its two names", {
 test_that("make_voter_sampler names a missing number", {
   skip_without_lib()
   expect_identical(
-    .f17_err(make_voter_sampler("gaussian", sd = NULL)),
-    paste0("make_voter_sampler: sd must be a single number, but got NULL. ",
-           "Supply one number, for example sd = 1.")
+    .f17_err(make_voter_sampler("gaussian", stddev = NULL)),
+    paste0("make_voter_sampler: stddev must be a single number, but got NULL. ",
+           "Supply one number, for example stddev = 1.")
   )
   expect_identical(
     .f17_err(make_voter_sampler("uniform", lo = "a")),
@@ -571,13 +571,13 @@ test_that("a direct .Call does not drop a value or a fraction", {
     fixed = TRUE
   )
   expect_error(
-    .Call("r_scs_core_2d", .f17_v, make_dist_config(), 2.5,
+    .Call("r_scs_core_2d", .f17_v, socialchoicelab:::.dist_cfg(NULL), 2.5,
           PACKAGE = "socialchoicelab"),
     "k must be a single whole number", fixed = TRUE
   )
   expect_error(
-    .Call("r_scs_winset_2d", 0, 0, .f17_v, 3L, NA_integer_, make_dist_config(),
+    .Call("r_scs_winset_2d", 0, 0, .f17_v, 3L, NA_integer_, socialchoicelab:::.dist_cfg(NULL),
           PACKAGE = "socialchoicelab"),
-    "n_samples must be a single whole number", fixed = TRUE
+    "num_samples must be a single whole number", fixed = TRUE
   )
 })

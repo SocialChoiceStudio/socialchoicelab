@@ -4,12 +4,12 @@
 \alias{is_condorcet_consistent}
 \title{Test whether an alternative is Condorcet-consistent}
 \usage{
-is_condorcet_consistent(profile, alt)
+is_condorcet_consistent(profile, alt_index)
 }
 \arguments{
 \item{profile}{A \code{\link{Profile}} object.}
 
-\item{alt}{Integer (1-based). The alternative to test. A value outside
+\item{alt_index}{Integer (1-based). The alternative to test. A value outside
 1 to the number of alternatives is an error.}
 }
 \value{

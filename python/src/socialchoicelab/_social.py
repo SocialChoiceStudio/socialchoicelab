@@ -35,17 +35,17 @@ def _prof_ptr(profile):
     return check_profile(profile)._handle()
 
 
-def _check_alt_index(profile, alt_idx, fn: str) -> int:
-    """Return ``alt_idx`` as an int, or raise if the profile has no such alternative.
+def _check_alt_index(profile, alt_index, fn: str) -> int:
+    """Return ``alt_index`` as an int, or raise if the profile has no such alternative.
 
     The message text is the same in the R binding (``.check_alt_index``),
     apart from the argument name and the numbering (review finding S02c-004).
     """
     n_alts = check_profile(profile).dims()[1]
-    idx = _whole_in(alt_idx, 0, n_alts - 1)
+    idx = _whole_in(alt_index, 0, n_alts - 1)
     if idx is None:
         raise ValueError(
-            f"{fn}: alt_idx is {_show_value(alt_idx)}, but the profile has "
+            f"{fn}: alt_index is {_show_value(alt_index)}, but the profile has "
             f"{n_alts} alternatives. Enter a whole number from 0 to {n_alts - 1}."
         )
     return idx
@@ -191,14 +191,14 @@ def pareto_set(profile) -> np.ndarray:
     return result
 
 
-def is_pareto_efficient(profile, alt_idx: int) -> bool:
+def is_pareto_efficient(profile, alt_index: int) -> bool:
     """Check whether a single alternative is Pareto-efficient.
 
     Parameters
     ----------
     profile:
         A :class:`~socialchoicelab.Profile` instance.
-    alt_idx:
+    alt_index:
         0-based index of the alternative to test.
 
     Returns
@@ -208,12 +208,12 @@ def is_pareto_efficient(profile, alt_idx: int) -> bool:
     Raises
     ------
     ValueError
-        If ``alt_idx`` is not the index of an alternative in the profile.
+        If ``alt_index`` is not the index of an alternative in the profile.
     """
     check_profile(profile)
     out = _ffi.new("int *")
     err = new_err_buf()
-    idx = _check_alt_index(profile, alt_idx, "is_pareto_efficient")
+    idx = _check_alt_index(profile, alt_index, "is_pareto_efficient")
     _check(_lib.scs_is_pareto_efficient(_prof_ptr(profile), idx, out, err, _ERR), err)
     return bool(out[0])
 
@@ -268,7 +268,7 @@ def condorcet_winner_profile(profile) -> int | None:
     return int(out_winner[0])
 
 
-def is_condorcet_consistent(profile, alt_idx: int) -> bool:
+def is_condorcet_consistent(profile, alt_index: int) -> bool:
     """Check whether an alternative is Condorcet-consistent.
 
     Returns ``True`` if no Condorcet winner exists (vacuously consistent)
@@ -278,7 +278,7 @@ def is_condorcet_consistent(profile, alt_idx: int) -> bool:
     ----------
     profile:
         A :class:`~socialchoicelab.Profile` instance.
-    alt_idx:
+    alt_index:
         0-based index of the alternative to test.
 
     Returns
@@ -288,10 +288,10 @@ def is_condorcet_consistent(profile, alt_idx: int) -> bool:
     Raises
     ------
     ValueError
-        If ``alt_idx`` is not the index of an alternative in the profile.
+        If ``alt_index`` is not the index of an alternative in the profile.
     """
     check_profile(profile)
-    idx = _check_alt_index(profile, alt_idx, "is_condorcet_consistent")
+    idx = _check_alt_index(profile, alt_index, "is_condorcet_consistent")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(
@@ -303,7 +303,7 @@ def is_condorcet_consistent(profile, alt_idx: int) -> bool:
     return bool(out[0])
 
 
-def is_majority_consistent(profile, alt_idx: int) -> bool:
+def is_majority_consistent(profile, alt_index: int) -> bool:
     """Check whether an alternative is majority-consistent.
 
     Returns ``True`` only if the alternative IS the Condorcet winner.
@@ -314,7 +314,7 @@ def is_majority_consistent(profile, alt_idx: int) -> bool:
     ----------
     profile:
         A :class:`~socialchoicelab.Profile` instance.
-    alt_idx:
+    alt_index:
         0-based index of the alternative to test.
 
     Returns
@@ -324,10 +324,10 @@ def is_majority_consistent(profile, alt_idx: int) -> bool:
     Raises
     ------
     ValueError
-        If ``alt_idx`` is not the index of an alternative in the profile.
+        If ``alt_index`` is not the index of an alternative in the profile.
     """
     check_profile(profile)
-    idx = _check_alt_index(profile, alt_idx, "is_majority_consistent")
+    idx = _check_alt_index(profile, alt_index, "is_majority_consistent")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(

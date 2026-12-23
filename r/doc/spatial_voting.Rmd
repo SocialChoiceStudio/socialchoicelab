@@ -105,7 +105,7 @@ centroid_2d(voters)           # coordinate-wise arithmetic mean (centre of mass)
 Build an ordinal profile from the spatial layout, then apply voting rules:
 
 ```{r profile}
-prof <- profile_build_spatial(alt_xy = alts, voter_ideals = voters)
+prof <- profile_build_spatial(alts = alts, voter_ideals = voters)
 prof$dims()     # list(n_voters = 5, n_alts = 3)
 prof$export()   # 5×3 ranking matrix (1 = most preferred)
 ```

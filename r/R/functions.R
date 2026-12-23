@@ -30,11 +30,11 @@ scs_version <- function() {
 #'
 #' @param ideal Numeric vector of length n (ideal point coordinates).
 #' @param alt Numeric vector of length n (alternative coordinates).
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
-#'   \code{ideal} and \code{alt} must each have one coordinate per weight in
-#'   \code{dist_config}; any other length is an error. The default
-#'   configuration is two-dimensional, so for points in another dimension
-#'   pass, for example, \code{make_dist_config(n_dims = 3L)}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension. \code{ideal} and \code{alt} must have the same number
+#'   of coordinates. A configuration with salience weights must have one
+#'   weight per coordinate; any other number is an error.
 #' @return Scalar double.
 #' @examples
 #' \dontrun{
@@ -45,22 +45,29 @@ scs_version <- function() {
 #' calculate_distance(c(0, 0), c(3, 4), make_dist_config("manhattan"))
 #' }
 #' @export
-calculate_distance <- function(ideal, alt, dist_config = make_dist_config()) {
+calculate_distance <- function(ideal, alt, dist_config = NULL) {
   .check_flat_point(ideal, "ideal", "calculate_distance")
   .check_flat_point(alt, "alt", "calculate_distance")
-  n_weights <- length(dist_config[["weights"]])
-  if (length(ideal) != n_weights || length(alt) != n_weights) {
+  n_dims <- length(ideal)
+  if (length(alt) != n_dims) {
     stop(
-      "calculate_distance: ideal has length ", length(ideal), " and alt has ",
-      "length ", length(alt), ", but dist_config has ", n_weights,
-      " weights (one per dimension). Supply points with ", n_weights,
-      " coordinates each, or build dist_config with make_dist_config(n_dims",
-      " = ", length(ideal), ").",
+      "calculate_distance: ideal has ", n_dims, " coordinates but alt has ",
+      length(alt), ". Supply two points with the same number of coordinates.",
+      call. = FALSE
+    )
+  }
+  cfg <- .dist_cfg(dist_config, n_dims)
+  if (cfg$n_weights != n_dims) {
+    stop(
+      "calculate_distance: dist_config has ", cfg$n_weights,
+      " salience weights, but the points have ", n_dims, " coordinates. ",
+      "Supply one weight per coordinate, or leave salience_weights out for a ",
+      "weight of 1 on every dimension.",
       call. = FALSE
     )
   }
   .Call("r_scs_calculate_distance",
-        as.double(ideal), as.double(alt), dist_config,
+        as.double(ideal), as.double(alt), cfg,
       PACKAGE = "socialchoicelab")
 }
 
@@ -129,7 +136,7 @@ normalize_utility <- function(utility, max_distance,
 #' level_set_1d(ideal = 0, weight = 1, utility_level = -1)
 #' }
 #' @export
-level_set_1d <- function(ideal, weight = 1.0, utility_level,
+level_set_1d <- function(ideal, weight, utility_level,
                           loss_config = make_loss_config()) {
   .Call("r_scs_level_set_1d",
         as.double(ideal), as.double(weight), as.double(utility_level),
@@ -144,23 +151,24 @@ level_set_1d <- function(ideal, weight = 1.0, utility_level,
 #' order. The curve is built from the distance itself, so it is exact for every
 #' loss type and every reference point. The loss and distance settings are
 #' still checked, and a setting that is not valid is an error. The distance
-#' configuration must be 1D (\code{n_weights == 1}) with a weight greater
+#' configuration must be 1D (no salience weights, or exactly one) with a weight greater
 #' than 0.
 #'
 #' @param ideal Voter ideal coordinate (scalar).
 #' @param reference_x Reference coordinate (status quo or seat).
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}
-#'   with \code{n_dims = 1L}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default). A configuration with salience weights must
+#'   have exactly one weight.
 #' @return Numeric vector of length 2, or of length 1 when \code{reference_x}
 #'   is the ideal.
 #' @export
 ic_interval_1d <- function(ideal, reference_x,
                              loss_config = make_loss_config(),
-                             dist_config = make_dist_config(n_dims = 1L)) {
+                             dist_config = NULL) {
   .Call("r_scs_ic_interval_1d",
         as.double(ideal), as.double(reference_x),
-        loss_config, dist_config,
+        loss_config, .dist_cfg(dist_config, 1L),
         PACKAGE = "socialchoicelab")
 }
 
@@ -182,7 +190,9 @@ ic_interval_1d <- function(ideal, reference_x,
 #' @param ideal_x,ideal_y Ideal point coordinates.
 #' @param utility_level Target utility level.
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @return Named list with elements: \code{type} (character), \code{center_x},
 #'   \code{center_y} (the ideal point, for every type), \code{param0} (radius
 #'   of a circle, or first semi-axis), \code{param1} (second semi-axis),
@@ -198,10 +208,10 @@ ic_interval_1d <- function(ideal, reference_x,
 #' @export
 level_set_2d <- function(ideal_x, ideal_y, utility_level,
                           loss_config = make_loss_config(),
-                          dist_config = make_dist_config()) {
+                          dist_config = NULL) {
   .Call("r_scs_level_set_2d",
         as.double(ideal_x), as.double(ideal_y), as.double(utility_level),
-        loss_config, dist_config,
+        loss_config, .dist_cfg(dist_config),
       PACKAGE = "socialchoicelab")
 }
 
@@ -209,9 +219,9 @@ level_set_2d <- function(ideal_x, ideal_y, utility_level,
 #'
 #' Converts the result of \code{\link{level_set_2d}} to a matrix of sampled
 #' vertex coordinates. For circle / ellipse / superellipse shapes,
-#' \code{n_samples} points are distributed uniformly around the curve. For
+#' \code{num_samples} points are distributed uniformly around the curve. For
 #' polygon shapes the 4 exact vertices are returned regardless of
-#' \code{n_samples}.
+#' \code{num_samples}.
 #'
 #' The list is checked before it is used. A list returned by
 #' \code{\link{level_set_2d}} always passes. A list that was edited or built by
@@ -225,21 +235,21 @@ level_set_2d <- function(ideal_x, ideal_y, utility_level,
 #' are ignored.
 #'
 #' @param level_set Named list returned by \code{\link{level_set_2d}}.
-#' @param n_samples Integer >= 3. Number of sample points for smooth shapes.
+#' @param num_samples Integer >= 3. Number of sample points for smooth shapes.
 #'   Default: 64.
 #' @return Numeric matrix (n_vertices × 2) with columns \code{x} and \code{y}.
 #' @examples
 #' \dontrun{
 #' ls   <- level_set_2d(ideal_x = 0, ideal_y = 0, utility_level = -1)
-#' poly <- level_set_to_polygon(ls, n_samples = 32L)
+#' poly <- level_set_to_polygon(ls, num_samples = 32L)
 #' plot(poly, type = "l", asp = 1)
 #' }
 #' @export
-level_set_to_polygon <- function(level_set, n_samples = 64L) {
+level_set_to_polygon <- function(level_set, num_samples = 64L) {
   level_set <- .check_level_set(level_set, "level_set_to_polygon")
-  n_samples <- .check_whole(n_samples, "level_set_to_polygon", "n_samples",
+  num_samples <- .check_whole(num_samples, "level_set_to_polygon", "num_samples",
                             3, .Machine$integer.max)
-  .Call("r_scs_level_set_to_polygon", level_set, as.integer(n_samples),
+  .Call("r_scs_level_set_to_polygon", level_set, as.integer(num_samples),
       PACKAGE = "socialchoicelab")
 }
 
@@ -252,27 +262,29 @@ level_set_to_polygon <- function(level_set, n_samples = 64L) {
 #' @param ideal_x,ideal_y Ideal point coordinates.
 #' @param utility_level Target utility level (same as \code{\link{level_set_2d}}).
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
-#' @param n_samples Integer. Sample count for smooth shapes; ignored for polygon
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
+#' @param num_samples Integer. Sample count for smooth shapes; ignored for polygon
 #'   level sets (Manhattan / Chebyshev). Default: 64.
 #' @return Numeric matrix (n_pts × 2) with columns \code{x} and \code{y}.
 #' @examples
 #' \dontrun{
 #' lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
-#' dc <- make_dist_config(distance_type = "euclidean", weights = c(1, 1))
-#' poly <- level_set_polygon_2d(1, -0.5, utility_level = -0.5, lc, dc, n_samples = 32L)
+#' dc <- make_dist_config(distance_type = "euclidean", salience_weights = c(1, 1))
+#' poly <- level_set_polygon_2d(1, -0.5, utility_level = -0.5, lc, dc, num_samples = 32L)
 #' plot(poly, type = "l", asp = 1)
 #' }
 #' @export
 level_set_polygon_2d <- function(ideal_x, ideal_y, utility_level,
                                     loss_config = make_loss_config(),
-                                    dist_config = make_dist_config(),
-                                    n_samples = 64L) {
-  n_samples <- .check_whole(n_samples, "level_set_polygon_2d", "n_samples",
+                                    dist_config = NULL,
+                                    num_samples = 64L) {
+  num_samples <- .check_whole(num_samples, "level_set_polygon_2d", "num_samples",
                             3, .Machine$integer.max)
   .Call("r_scs_level_set_polygon_2d",
         as.double(ideal_x), as.double(ideal_y), as.double(utility_level),
-        loss_config, dist_config, as.integer(n_samples),
+        loss_config, .dist_cfg(dist_config), as.integer(num_samples),
         PACKAGE = "socialchoicelab")
 }
 
@@ -287,21 +299,23 @@ level_set_polygon_2d <- function(ideal_x, ideal_y, utility_level,
 #' @param ideal_x,ideal_y Voter's ideal point coordinates.
 #' @param sq_x,sq_y Reference point coordinates (status quo or seat position).
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
-#' @param n_samples Integer >= 3. Boundary samples for smooth shapes.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
+#' @param num_samples Integer >= 3. Boundary samples for smooth shapes.
 #'   Ignored for polygon shapes (exact 4 vertices). Default: 64.
 #' @return Numeric matrix (n_pts x 2) with columns \code{x} and \code{y}.
 #' @export
 ic_polygon_2d <- function(ideal_x, ideal_y, sq_x, sq_y,
                            loss_config = make_loss_config(),
-                           dist_config = make_dist_config(),
-                           n_samples = 64L) {
-  n_samples <- .check_whole(n_samples, "ic_polygon_2d", "n_samples",
+                           dist_config = NULL,
+                           num_samples = 64L) {
+  num_samples <- .check_whole(num_samples, "ic_polygon_2d", "num_samples",
                             3, .Machine$integer.max)
   .Call("r_scs_ic_polygon_2d",
         as.double(ideal_x), as.double(ideal_y),
         as.double(sq_x), as.double(sq_y),
-        loss_config, dist_config, as.integer(n_samples),
+        loss_config, .dist_cfg(dist_config), as.integer(num_samples),
         PACKAGE = "socialchoicelab")
 }
 
@@ -340,12 +354,14 @@ convex_hull_2d <- function(points) {
 #' Voter \code{i} strictly prefers \code{A} iff
 #' \code{d(ideal_i, A) < d(ideal_i, B)}. Ties in distance contribute 0 votes.
 #'
-#' @param a Numeric vector of length 2: \code{c(x, y)} of point A.
-#' @param b Numeric vector of length 2: \code{c(x, y)} of point B.
+#' @param point_a Numeric vector of length 2: \code{c(x, y)} of point A.
+#' @param point_b Numeric vector of length 2: \code{c(x, y)} of point B.
 #' @param voter_ideals Flat numeric vector \code{[x0, y0, ...]} of voter
 #'   ideal points (length = 2 * n_voters).
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param k Majority threshold: \code{"simple"} for ⌊n/2⌋ + 1, or a positive
 #'   integer.
 #' @return Logical scalar: \code{TRUE} if at least \code{k} voters prefer A.
@@ -356,15 +372,15 @@ convex_hull_2d <- function(points) {
 #' majority_prefers_2d(c(0, 0), c(5, 0), voters)  # TRUE
 #' }
 #' @export
-majority_prefers_2d <- function(a, b, voter_ideals,
-                                 dist_config = make_dist_config(),
+majority_prefers_2d <- function(point_a, point_b, voter_ideals,
+                                 dist_config = NULL,
                                  k = "simple") {
   fn <- "majority_prefers_2d"
-  av <- .point_2d(a, "a", fn)
-  bv <- .point_2d(b, "b", fn)
+  av <- .point_2d(point_a, "point_a", fn)
+  bv <- .point_2d(point_b, "point_b", fn)
   .Call("r_scs_majority_prefers_2d",
         av[1], av[2], bv[1], bv[2],
-        .points_2d(voter_ideals, "voter_ideals", fn), dist_config,
+        .points_2d(voter_ideals, "voter_ideals", fn), .dist_cfg(dist_config),
         .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
 }
@@ -380,7 +396,9 @@ majority_prefers_2d <- function(a, b, voter_ideals,
 #'   A matrix with one row per point and 2 columns means the same.
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param k Majority threshold.
 #' @return Integer matrix (n_alts × n_alts) with row and column names
 #'   \code{"alt1", "alt2", ...}.
@@ -393,14 +411,14 @@ majority_prefers_2d <- function(a, b, voter_ideals,
 #' }
 #' @export
 pairwise_matrix_2d <- function(alts, voter_ideals,
-                                dist_config = make_dist_config(),
+                                dist_config = NULL,
                                 k = "simple") {
   fn <- "pairwise_matrix_2d"
   alt_xy <- .points_2d(alts, "alts", fn)
   n_alts <- length(alt_xy) %/% 2L
   result <- .Call("r_scs_pairwise_matrix_2d",
                   alt_xy, .points_2d(voter_ideals, "voter_ideals", fn),
-                  dist_config, .resolve_k(k, fn),
+                  .dist_cfg(dist_config), .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
   alt_names <- paste0("alt", seq_len(n_alts))
   dimnames(result) <- list(alt_names, alt_names)
@@ -412,12 +430,15 @@ pairwise_matrix_2d <- function(alts, voter_ideals,
 #' Returns \code{TRUE} if the total weight of voters preferring A meets or
 #' exceeds \code{threshold * sum(weights)}.
 #'
-#' @param a,b Numeric vectors of length 2: ideal-point coordinates.
+#' @param point_a,point_b Numeric vectors of length 2: \code{c(x, y)} of each
+#'   point.
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
 #'   A matrix with one row per point and 2 columns means the same.
 #' @param weights Positive numeric vector of voter weights, exactly one per
 #'   voter. Any other length is an error.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param threshold Weight fraction in \code{(0, 1]}. Use 0.5 for simple
 #'   weighted majority.
 #' @return Logical scalar.
@@ -429,18 +450,19 @@ pairwise_matrix_2d <- function(alts, voter_ideals,
 #' weighted_majority_prefers_2d(c(-0.5, -0.5), c(2, 0), voters, weights)
 #' }
 #' @export
-weighted_majority_prefers_2d <- function(a, b, voter_ideals, weights,
-                                          dist_config = make_dist_config(),
+weighted_majority_prefers_2d <- function(point_a, point_b, voter_ideals,
+                                          weights,
+                                          dist_config = NULL,
                                           threshold = 0.5) {
   fn <- "weighted_majority_prefers_2d"
-  av <- .point_2d(a, "a", fn)
-  bv <- .point_2d(b, "b", fn)
+  av <- .point_2d(point_a, "point_a", fn)
+  bv <- .point_2d(point_b, "point_b", fn)
   vi <- .points_2d(voter_ideals, "voter_ideals", fn)
   .check_weights_length(weights, vi, fn)
   .Call("r_scs_weighted_majority_prefers_2d",
         av[1], av[2], bv[1], bv[2],
         vi, as.double(weights),
-        dist_config, as.double(threshold),
+        .dist_cfg(dist_config), as.double(threshold),
       PACKAGE = "socialchoicelab")
 }
 
@@ -460,8 +482,10 @@ weighted_majority_prefers_2d <- function(a, b, voter_ideals, weights,
 #' Drag the plot with the mouse to rotate the surface.
 #'
 #' @param ideal_x,ideal_y Numeric scalars: voter ideal-point coordinates.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
-#'   \code{n_weights} must be 2.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
+#'   salience weights, if given, must be 2.
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
 #' @param xlim,ylim Numeric vectors of length 2: policy-space extents.
 #'   Defaults to \code{c(-3, 3)} for both axes.
@@ -472,8 +496,8 @@ weighted_majority_prefers_2d <- function(a, b, voter_ideals, weights,
 #' @param axis_labels Character vector of length 2: labels for the two policy
 #'   dimensions. Default \code{c("Dimension 1", "Dimension 2")}.
 #' @param title Optional character string for a plot title.
-#' @param width,height Widget width and height in pixels. Passed to
-#'   \code{\link[htmlwidgets]{createWidget}}.
+#' @param width,height Widget width and height in pixels. Defaults 700 and
+#'   580, the same as in Python.
 #' @return An htmlwidget object (invisible in scripts; displayed in RStudio /
 #'   Shiny / \code{knitr}).
 #' @examples
@@ -496,7 +520,7 @@ weighted_majority_prefers_2d <- function(a, b, voter_ideals, weights,
 #' }
 #' @export
 plot_utility_surface <- function(ideal_x, ideal_y,
-                                 dist_config  = make_dist_config(),
+                                 dist_config  = NULL,
                                  loss_config  = make_loss_config("quadratic"),
                                  xlim         = c(-3, 3),
                                  ylim         = c(-3, 3),
@@ -504,8 +528,8 @@ plot_utility_surface <- function(ideal_x, ideal_y,
                                  n_levels     = 5L,
                                  axis_labels  = c("Dimension 1", "Dimension 2"),
                                  title        = NULL,
-                                 width        = NULL,
-                                 height       = NULL) {
+                                 width        = 700L,
+                                 height       = 580L) {
   stopifnot(
     is.numeric(ideal_x), length(ideal_x) == 1L,
     is.numeric(ideal_y), length(ideal_y) == 1L,

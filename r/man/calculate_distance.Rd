@@ -4,18 +4,18 @@
 \alias{calculate_distance}
 \title{Compute the distance between two n-dimensional points}
 \usage{
-calculate_distance(ideal, alt, dist_config = make_dist_config())
+calculate_distance(ideal, alt, dist_config = NULL)
 }
 \arguments{
 \item{ideal}{Numeric vector of length n (ideal point coordinates).}
 
 \item{alt}{Numeric vector of length n (alternative coordinates).}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.
-\code{ideal} and \code{alt} must each have one coordinate per weight in
-\code{dist_config}; any other length is an error. The default
-configuration is two-dimensional, so for points in another dimension
-pass, for example, \code{make_dist_config(n_dims = 3L)}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension. \code{ideal} and \code{alt} must have the same number
+of coordinates. A configuration with salience weights must have one
+weight per coordinate; any other number is an error.}
 }
 \value{
 Scalar double.

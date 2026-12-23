@@ -4,12 +4,7 @@
 \alias{approval_scores_spatial}
 \title{Compute approval scores under the spatial threshold model}
 \usage{
-approval_scores_spatial(
-  alts,
-  voter_ideals,
-  threshold,
-  dist_config = make_dist_config()
-)
+approval_scores_spatial(alts, voter_ideals, threshold, dist_config = NULL)
 }
 \arguments{
 \item{alts}{Flat numeric vector \code{[x0, y0, ...]} of alternative
@@ -21,7 +16,9 @@ A matrix with one row per point and 2 columns means the same.}
 
 \item{threshold}{Non-negative approval radius.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 }
 \value{
 Integer vector of length n_alts (approval counts).

@@ -144,7 +144,7 @@ test_that("competition_run_experiment applies the seed rule", {
       competitor_positions = c(-0.5, 0.5),
       strategy_kinds = c("sticker", "sticker"),
       voter_ideals = c(-1, 0, 1),
-      dist_config = make_dist_config(n_dims = 1L),
+      dist_config = make_dist_config(),
       master_seed = seed,
       num_runs = 2L
     )

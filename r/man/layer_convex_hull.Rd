@@ -9,8 +9,6 @@ layer_convex_hull(
   hull_xy,
   fill_color = NULL,
   line_color = NULL,
-  fill_colour = NULL,
-  line_colour = NULL,
   name = "Pareto Set",
   theme = "dark2"
 )
@@ -21,8 +19,6 @@ layer_convex_hull(
 \item{hull_xy}{Matrix \code{(n x 2)} with columns \code{x}, \code{y}.}
 
 \item{fill_color, line_color}{Colours; \code{NULL} uses the theme default.}
-
-\item{fill_colour, line_colour}{UK spellings accepted.}
 
 \item{name}{Display name for API parity; the static canvas uses the fixed label
 \dQuote{Pareto Set}.}

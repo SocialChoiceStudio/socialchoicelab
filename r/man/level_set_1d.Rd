@@ -4,12 +4,7 @@
 \alias{level_set_1d}
 \title{Compute the 1D level set (indifference points)}
 \usage{
-level_set_1d(
-  ideal,
-  weight = 1,
-  utility_level,
-  loss_config = make_loss_config()
-)
+level_set_1d(ideal, weight, utility_level, loss_config = make_loss_config())
 }
 \arguments{
 \item{ideal}{Ideal point coordinate (scalar).}

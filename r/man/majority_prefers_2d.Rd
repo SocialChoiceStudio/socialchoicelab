@@ -5,23 +5,25 @@
 \title{Test whether a k-majority of voters prefer point A to point B}
 \usage{
 majority_prefers_2d(
-  a,
-  b,
+  point_a,
+  point_b,
   voter_ideals,
-  dist_config = make_dist_config(),
+  dist_config = NULL,
   k = "simple"
 )
 }
 \arguments{
-\item{a}{Numeric vector of length 2: \code{c(x, y)} of point A.}
+\item{point_a}{Numeric vector of length 2: \code{c(x, y)} of point A.}
 
-\item{b}{Numeric vector of length 2: \code{c(x, y)} of point B.}
+\item{point_b}{Numeric vector of length 2: \code{c(x, y)} of point B.}
 
 \item{voter_ideals}{Flat numeric vector \code{[x0, y0, ...]} of voter
 ideal points (length = 2 * n_voters).
 A matrix with one row per point and 2 columns means the same.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 
 \item{k}{Majority threshold: \code{"simple"} for ⌊n/2⌋ + 1, or a positive
 integer.}

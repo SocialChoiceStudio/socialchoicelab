@@ -38,11 +38,11 @@ CompetitionTrace <- R6::R6Class(
     },
 
     #' @description Return competitor positions for a given round.
-    #' @param round 1-based round index.
+    #' @param round_index 1-based round index.
     #' @return Numeric matrix with one row per competitor and one column per dimension.
-    round_positions = function(round) {
+    round_positions = function(round_index) {
       d <- self$dims()
-      round <- .check_round(round, d$n_rounds, "round_positions")
+      round <- .check_round(round_index, d$n_rounds, "round_positions")
       .Call("r_scs_competition_trace_round_positions", private$ptr, round - 1L,
             PACKAGE = "socialchoicelab")
     },
@@ -55,41 +55,41 @@ CompetitionTrace <- R6::R6Class(
     },
 
     #' @description Return vote shares for a given round.
-    #' @param round 1-based round index.
+    #' @param round_index 1-based round index.
     #' @return Named numeric vector of vote shares by competitor.
-    round_vote_shares = function(round) {
+    round_vote_shares = function(round_index) {
       d <- self$dims()
-      round <- .check_round(round, d$n_rounds, "round_vote_shares")
+      round <- .check_round(round_index, d$n_rounds, "round_vote_shares")
       .Call("r_scs_competition_trace_round_vote_shares", private$ptr, round - 1L,
             PACKAGE = "socialchoicelab")
     },
 
     #' @description Return seat shares for a given round.
-    #' @param round 1-based round index.
+    #' @param round_index 1-based round index.
     #' @return Named numeric vector of seat shares by competitor.
-    round_seat_shares = function(round) {
+    round_seat_shares = function(round_index) {
       d <- self$dims()
-      round <- .check_round(round, d$n_rounds, "round_seat_shares")
+      round <- .check_round(round_index, d$n_rounds, "round_seat_shares")
       .Call("r_scs_competition_trace_round_seat_shares", private$ptr, round - 1L,
             PACKAGE = "socialchoicelab")
     },
 
     #' @description Return integer vote totals for a given round.
-    #' @param round 1-based round index.
+    #' @param round_index 1-based round index.
     #' @return Named integer vector of vote totals by competitor.
-    round_vote_totals = function(round) {
+    round_vote_totals = function(round_index) {
       d <- self$dims()
-      round <- .check_round(round, d$n_rounds, "round_vote_totals")
+      round <- .check_round(round_index, d$n_rounds, "round_vote_totals")
       .Call("r_scs_competition_trace_round_vote_totals", private$ptr, round - 1L,
             PACKAGE = "socialchoicelab")
     },
 
     #' @description Return integer seat totals for a given round.
-    #' @param round 1-based round index.
+    #' @param round_index 1-based round index.
     #' @return Named integer vector of seat totals by competitor.
-    round_seat_totals = function(round) {
+    round_seat_totals = function(round_index) {
       d <- self$dims()
-      round <- .check_round(round, d$n_rounds, "round_seat_totals")
+      round <- .check_round(round_index, d$n_rounds, "round_seat_totals")
       .Call("r_scs_competition_trace_round_seat_totals", private$ptr, round - 1L,
             PACKAGE = "socialchoicelab")
     },
@@ -124,8 +124,13 @@ CompetitionTrace <- R6::R6Class(
     #' @return A distance-configuration list in the same shape as
     #'   \code{\link{make_dist_config}}'s return value.
     dist_config = function() {
-      .Call("r_scs_competition_trace_dist_config", private$ptr,
-            PACKAGE = "socialchoicelab")
+      raw <- .Call("r_scs_competition_trace_dist_config", private$ptr,
+                   PACKAGE = "socialchoicelab")
+      list(
+        distance_type    = raw$distance_type,
+        salience_weights = raw$weights,
+        order_p          = raw$order_p
+      )
     }
   )
 )
@@ -229,7 +234,7 @@ CompetitionExperiment <- R6::R6Class(
 # The 1-based round number of a trace with `n_rounds` rounds, returned as an
 # integer. The sentence is the one .check_whole() gives (review package F16).
 .check_round <- function(round, n_rounds, fn) {
-  as.integer(.check_whole(round, fn, "round", 1, n_rounds))
+  as.integer(.check_whole(round, fn, "round_index", 1, n_rounds))
 }
 
 # Map strategy names to the library's numbers. `kinds` is the set this
@@ -258,8 +263,9 @@ CompetitionExperiment <- R6::R6Class(
 # (review package F16). The number of competitors is length(strategy_kinds).
 # The number of dimensions follows the data: it is the number of position
 # values per competitor, and must be 1 or 2. Every other vector must fit it.
-# dist_config = NULL means a weight of 1 on every dimension; a dist_config
-# must carry exactly one weight per dimension. Returns the dist_config to use.
+# dist_config = NULL, or a dist_config without salience weights, means a
+# weight of 1 on every dimension; salience weights must be exactly one per
+# dimension. Returns the dist_config in the form the C glue reads.
 # The sentences are the same in the Python binding
 # (socialchoicelab._competition._prepare_competition_args).
 # A competition input as a flat vector read item by item. A matrix has one
@@ -308,19 +314,16 @@ CompetitionExperiment <- R6::R6Class(
       call. = FALSE
     )
   }
-  if (is.null(dist_config)) {
-    dist_config <- make_dist_config(n_dims = n_dims)
-  } else {
-    n_weights <- length(dist_config[["weights"]])
-    if (n_weights != n_dims) {
-      stop(
-        fn, ": dist_config has ", n_weights, " weights, but the positions ",
-        "have ", n_dims, " dimensions (", n_values, " values for ",
-        n_competitors, " competitors). Supply one weight per dimension, or ",
-        "leave dist_config out to use a weight of 1 on every dimension.",
-        call. = FALSE
-      )
-    }
+  dist_config <- .dist_cfg(dist_config, n_dims)
+  n_weights <- dist_config$n_weights
+  if (n_weights != n_dims) {
+    stop(
+      fn, ": dist_config has ", n_weights, " weights, but the positions ",
+      "have ", n_dims, " dimensions (", n_values, " values for ",
+      n_competitors, " competitors). Supply one weight per dimension, or ",
+      "leave dist_config out to use a weight of 1 on every dimension.",
+      call. = FALSE
+    )
   }
   if (!is.null(competitor_headings)) {
     head <- .competition_rows(competitor_headings, "competitor_headings", fn)
@@ -399,9 +402,8 @@ CompetitionExperiment <- R6::R6Class(
 #' @param dist_config Distance configuration from
 #'   \code{\link{make_dist_config}}, or \code{NULL} (the default) for
 #'   Euclidean distance with a weight of 1 on every dimension. A
-#'   configuration must carry exactly one weight per dimension of the data;
-#'   for one-dimensional data build it with
-#'   \code{make_dist_config(n_dims = 1L)}.
+#'   configuration without salience weights follows the data. Salience
+#'   weights must be exactly one per dimension of the data.
 #' @param engine_config Competition engine configuration from
 #'   \code{\link{make_competition_engine_config}}.
 #' @param stream_manager Optional \code{\link{StreamManager}} for stochastic

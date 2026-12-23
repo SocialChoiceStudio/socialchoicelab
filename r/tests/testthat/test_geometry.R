@@ -65,19 +65,16 @@ test_that("has/condorcet_winner_2d agree", {
 # core_2d
 # ---------------------------------------------------------------------------
 
-test_that("core_2d returns a list with found, x, y", {
+test_that("core_2d returns list(x, y), or NULL when the core is empty", {
   skip_without_lib()
-  res <- core_2d(.voters)
-  expect_type(res, "list")
-  expect_true(all(c("found", "x", "y") %in% names(res)))
-  expect_type(res$found, "logical")
-  if (res$found) {
-    expect_true(is.finite(res$x))
-    expect_true(is.finite(res$y))
-  } else {
-    expect_true(is.na(res$x))
-    expect_true(is.na(res$y))
-  }
+  # Three voters at the corners of a triangle: no core. Before F19 R
+  # returned list(found = FALSE, x = NA, y = NA) and Python returned None.
+  expect_null(core_2d(.voters))
+  # Three voters at one point: that point is the core.
+  res <- core_2d(c(0.5, -1, 0.5, -1, 0.5, -1))
+  expect_named(res, c("x", "y"))
+  expect_equal(res$x, 0.5)
+  expect_equal(res$y, -1)
 })
 
 # ---------------------------------------------------------------------------
@@ -214,7 +211,7 @@ test_that("ic_polygon_2d with equal non-unit weights passes through sq", {
   skip_without_lib()
   lc <- make_loss_config(loss_type = "quadratic")
   for (w in c(2, 0.5)) {
-    dc <- make_dist_config(weights = c(w, w))
+    dc <- make_dist_config(salience_weights = c(w, w))
     p <- ic_polygon_2d(0, 0, 1, 0, lc, dc, 64L)
     expect_equal(as.numeric(p[1, ]), c(1, 0), tolerance = 1e-12)
     expect_equal(sqrt(p[, 1]^2 + p[, 2]^2), rep(1, nrow(p)), tolerance = 1e-9)
@@ -224,7 +221,7 @@ test_that("ic_polygon_2d with equal non-unit weights passes through sq", {
 test_that("winset_2d with equal non-unit weights has the right size", {
   skip_without_lib()
   for (w in c(2, 0.5)) {
-    dc <- make_dist_config(weights = c(w, w))
+    dc <- make_dist_config(salience_weights = c(w, w))
     ws <- winset_2d(c(1, 0), c(0, 0), dist_config = dc, k = 1L)
     expect_false(ws$contains(1.5, 0))
     expect_true(ws$contains(0.9, 0))
@@ -233,7 +230,7 @@ test_that("winset_2d with equal non-unit weights has the right size", {
 
 test_that("winset_2d with a zero salience weight gives a clear error", {
   skip_without_lib()
-  dc <- make_dist_config(weights = c(0, 1))
+  dc <- make_dist_config(salience_weights = c(0, 1))
   expect_error(winset_2d(c(0.3, 0.5), .voters, dist_config = dc),
                .zero_weight_msg, fixed = TRUE)
 })

@@ -26,7 +26,7 @@ voters     <- draw_voters(10L, voter_cfg, sm_voters, "voters")
 #   competitor_positions = c(-1.5, -1.2,   1.5, 1.2),
 #   strategy_kinds       = c("aggregator", "aggregator"),
 #   voter_ideals         = voters,
-#   dist_config          = make_dist_config(n_dims = 2L),
+#   dist_config          = make_dist_config(),
 #   engine_config        = make_competition_engine_config(
 #     seat_count  = 1L,
 #     seat_rule   = "plurality_top_k",
@@ -51,7 +51,7 @@ trace <- competition_run(
   competitor_headings  = headings,
   strategy_kinds       = c("hunter", "aggregator"),
   voter_ideals         = voters,
-  dist_config          = make_dist_config(n_dims = 2L),
+  dist_config          = make_dist_config(),
   engine_config        = make_competition_engine_config(
     seat_count  = 1L,
     seat_rule   = "plurality_top_k",

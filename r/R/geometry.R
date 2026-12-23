@@ -22,7 +22,9 @@
 #'   A matrix with one row per point and 2 columns means the same.
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param k Majority threshold: \code{"simple"} or a positive integer.
 #' @return Integer vector of length n_alts. Names are \code{"alt1", "alt2", ...}.
 #' @examples
@@ -33,14 +35,14 @@
 #' }
 #' @export
 copeland_scores_2d <- function(alts, voter_ideals,
-                                dist_config = make_dist_config(),
+                                dist_config = NULL,
                                 k = "simple") {
   fn <- "copeland_scores_2d"
   alt_xy <- .points_2d(alts, "alts", fn)
   n_alts <- length(alt_xy) %/% 2L
   scores <- .Call("r_scs_copeland_scores_2d",
                   alt_xy, .points_2d(voter_ideals, "voter_ideals", fn),
-                  dist_config, .resolve_k(k, fn),
+                  .dist_cfg(dist_config), .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
   names(scores) <- paste0("alt", seq_len(n_alts))
   scores
@@ -60,13 +62,13 @@ copeland_scores_2d <- function(alts, voter_ideals,
 #' }
 #' @export
 copeland_winner_2d <- function(alts, voter_ideals,
-                                dist_config = make_dist_config(),
+                                dist_config = NULL,
                                 k = "simple") {
   fn <- "copeland_winner_2d"
   .Call("r_scs_copeland_winner_2d",
         .points_2d(alts, "alts", fn),
         .points_2d(voter_ideals, "voter_ideals", fn),
-        dist_config, .resolve_k(k, fn),
+        .dist_cfg(dist_config), .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
 }
 
@@ -88,13 +90,13 @@ copeland_winner_2d <- function(alts, voter_ideals,
 #' }
 #' @export
 has_condorcet_winner_2d <- function(alts, voter_ideals,
-                                     dist_config = make_dist_config(),
+                                     dist_config = NULL,
                                      k = "simple") {
   fn <- "has_condorcet_winner_2d"
   .Call("r_scs_has_condorcet_winner_2d",
         .points_2d(alts, "alts", fn),
         .points_2d(voter_ideals, "voter_ideals", fn),
-        dist_config, .resolve_k(k, fn),
+        .dist_cfg(dist_config), .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
 }
 
@@ -111,13 +113,13 @@ has_condorcet_winner_2d <- function(alts, voter_ideals,
 #' }
 #' @export
 condorcet_winner_2d <- function(alts, voter_ideals,
-                                 dist_config = make_dist_config(),
+                                 dist_config = NULL,
                                  k = "simple") {
   fn <- "condorcet_winner_2d"
   .Call("r_scs_condorcet_winner_2d",
         .points_2d(alts, "alts", fn),
         .points_2d(voter_ideals, "voter_ideals", fn),
-        dist_config, .resolve_k(k, fn),
+        .dist_cfg(dist_config), .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
 }
 
@@ -132,27 +134,29 @@ condorcet_winner_2d <- function(alts, voter_ideals,
 #'
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param k Majority threshold.
-#' @return Named list \code{list(found, x, y)}.
-#'   \code{found} is \code{TRUE} if the core is non-empty; \code{x} and
-#'   \code{y} are \code{NA} when \code{found == FALSE}.
+#' @return Named list \code{list(x, y)} with the core point, or \code{NULL}
+#'   when the core is empty.
 #' @examples
 #' \dontrun{
 #' # 3 symmetric voters: core will typically be empty.
 #' voters <- c(-1, -1, 1, -1, 1, 1)
 #' res <- core_2d(voters)
-#' res$found  # TRUE or FALSE
-#' if (res$found) cat("Core at:", res$x, res$y, "\n")
+#' if (!is.null(res)) cat("Core at:", res$x, res$y, "\n")
 #' }
 #' @export
 core_2d <- function(voter_ideals,
-                    dist_config = make_dist_config(),
+                    dist_config = NULL,
                     k = "simple") {
-  .Call("r_scs_core_2d",
-        .points_2d(voter_ideals, "voter_ideals", "core_2d"), dist_config,
-        .resolve_k(k, "core_2d"),
-      PACKAGE = "socialchoicelab")
+  res <- .Call("r_scs_core_2d",
+               .points_2d(voter_ideals, "voter_ideals", "core_2d"),
+               .dist_cfg(dist_config), .resolve_k(k, "core_2d"),
+               PACKAGE = "socialchoicelab")
+  if (!isTRUE(res$found)) return(NULL)
+  list(x = res$x, y = res$y)
 }
 
 # ---------------------------------------------------------------------------
@@ -178,13 +182,13 @@ core_2d <- function(voter_ideals,
 #' }
 #' @export
 uncovered_set_2d <- function(alts, voter_ideals,
-                              dist_config = make_dist_config(),
+                              dist_config = NULL,
                               k = "simple") {
   fn <- "uncovered_set_2d"
   .Call("r_scs_uncovered_set_2d",
         .points_2d(alts, "alts", fn),
         .points_2d(voter_ideals, "voter_ideals", fn),
-        dist_config, .resolve_k(k, fn),
+        .dist_cfg(dist_config), .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
 }
 
@@ -195,7 +199,9 @@ uncovered_set_2d <- function(alts, voter_ideals,
 #'
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param grid_resolution Integer. Grid resolution for the approximation.
 #'   Default: 15 (the library's \code{SCS_DEFAULT_BOUNDARY_GRID_RESOLUTION}).
 #' @param k Majority threshold.
@@ -208,14 +214,14 @@ uncovered_set_2d <- function(alts, voter_ideals,
 #' }
 #' @export
 uncovered_set_boundary_2d <- function(voter_ideals,
-                                       dist_config = make_dist_config(),
+                                       dist_config = NULL,
                                        grid_resolution = 15L,
                                        k = "simple") {
   fn <- "uncovered_set_boundary_2d"
   grid_resolution <- .check_whole(grid_resolution, fn, "grid_resolution",
                                   -.Machine$integer.max, .Machine$integer.max)
   .Call("r_scs_uncovered_set_boundary_2d",
-        .points_2d(voter_ideals, "voter_ideals", fn), dist_config,
+        .points_2d(voter_ideals, "voter_ideals", fn), .dist_cfg(dist_config),
         as.integer(grid_resolution), .resolve_k(k, fn),
       PACKAGE = "socialchoicelab")
 }

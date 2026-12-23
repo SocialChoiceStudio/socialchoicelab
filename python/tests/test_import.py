@@ -117,32 +117,32 @@ _IDEALS = [0.0, 0.0,  0.5, 0.0,  0.5, 0.5]
 
 
 def test_winset_non_empty():
-    with scl.winset_2d(0.0, 0.0, _IDEALS) as w:
+    with scl.winset_2d([0.0, 0.0], _IDEALS) as w:
         assert not w.is_empty()
 
 
 def test_winset_empty():
     # Symmetric 4-voter configuration — no policy beats the centre.
     sym_ideals = [1.0, 0.0,  -1.0, 0.0,  0.0, 1.0,  0.0, -1.0]
-    with scl.winset_2d(0.0, 0.0, sym_ideals) as w:
+    with scl.winset_2d([0.0, 0.0], sym_ideals) as w:
         assert w.is_empty()
 
 
 def test_winset_bbox_returns_dict():
-    with scl.winset_2d(0.0, 0.0, _IDEALS) as w:
+    with scl.winset_2d([0.0, 0.0], _IDEALS) as w:
         bb = w.bbox()
         assert set(bb.keys()) == {"min_x", "min_y", "max_x", "max_y"}
         assert bb["max_x"] >= bb["min_x"]
 
 
 def test_winset_contains():
-    with scl.winset_2d(0.0, 0.0, _IDEALS) as w:
+    with scl.winset_2d([0.0, 0.0], _IDEALS) as w:
         assert w.contains(0.4, 0.1)
         assert not w.contains(10.0, 10.0)
 
 
 def test_winset_boundary():
-    with scl.winset_2d(0.0, 0.0, _IDEALS) as w:
+    with scl.winset_2d([0.0, 0.0], _IDEALS) as w:
         bnd = w.boundary()
         assert "xy" in bnd
         assert bnd["xy"].ndim == 2
@@ -151,21 +151,21 @@ def test_winset_boundary():
 
 
 def test_winset_clone():
-    with scl.winset_2d(0.0, 0.0, _IDEALS) as w:
-        with w.clone() as w2:
+    with scl.winset_2d([0.0, 0.0], _IDEALS) as w:
+        with w.copy() as w2:
             assert not w2.is_empty()
 
 
 def test_winset_union():
-    with scl.winset_2d(0.0, 0.0, _IDEALS) as w1:
-        with scl.winset_2d(0.5, 0.0, _IDEALS) as w2:
+    with scl.winset_2d([0.0, 0.0], _IDEALS) as w1:
+        with scl.winset_2d([0.5, 0.0], _IDEALS) as w2:
             with w1.union(w2) as u:
                 assert not u.is_empty()
 
 
 def test_winset_intersection():
-    with scl.winset_2d(0.0, 0.0, _IDEALS) as w1:
-        with scl.winset_2d(0.5, 0.0, _IDEALS) as w2:
+    with scl.winset_2d([0.0, 0.0], _IDEALS) as w1:
+        with scl.winset_2d([0.5, 0.0], _IDEALS) as w2:
             with w1.intersection(w2) as i:
                 assert isinstance(i.is_empty(), bool)
 
@@ -173,12 +173,12 @@ def test_winset_intersection():
 def test_weighted_winset_2d():
     ideals = [0.0, 0.0,  1.0, 0.0,  1.0, 1.0]
     weights = [1.0, 2.0, 2.0]
-    with scl.weighted_winset_2d(0.0, 0.0, ideals, weights) as w:
+    with scl.weighted_winset_2d([0.0, 0.0], ideals, weights) as w:
         assert isinstance(w.is_empty(), bool)
 
 
 def test_winset_with_veto():
-    with scl.winset_with_veto_2d(0.0, 0.0, _IDEALS) as w:
+    with scl.winset_with_veto_2d([0.0, 0.0], _IDEALS) as w:
         assert isinstance(w.is_empty(), bool)
 
 
@@ -219,7 +219,7 @@ def test_profile_export_shape():
 
 def test_profile_clone():
     with scl.profile_build_spatial(_ALTS, _VTR) as p:
-        with p.clone() as p2:
+        with p.copy() as p2:
             assert p2.dims() == p.dims()
 
 

@@ -15,7 +15,9 @@ import numpy as np
 from socialchoicelab._checks import (
     INT_MAX,
     check_flat_point,
+    check_point_2d,
     check_whole,
+    resolve_k,
     describe_value as _describe_value,
 )
 from socialchoicelab._error import SCSError, _check, new_err_buf
@@ -181,37 +183,44 @@ def scs_version() -> dict:
 
 
 def calculate_distance(
-    ideal_point,
-    alt_point,
+    ideal,
+    alt,
     dist_config: DistanceConfig | None = None,
 ) -> float:
     """Compute the distance between two N-dimensional points.
 
     Parameters
     ----------
-    ideal_point:
+    ideal:
         Array of n_dims floats (voter ideal point).
-    alt_point:
+    alt:
         Array of n_dims floats (alternative position).
     dist_config:
-        Distance configuration.  ``None`` defaults to Euclidean.
+        Distance configuration.  ``None`` defaults to Euclidean with a weight
+        of 1 on every dimension.  A configuration with salience weights must
+        have one weight per coordinate.
 
     Returns
     -------
     float
     """
-    ip = check_flat_point(ideal_point, "calculate_distance", "ideal_point")
-    ap = check_flat_point(alt_point, "calculate_distance", "alt_point")
+    ip = check_flat_point(ideal, "calculate_distance", "ideal")
+    ap = check_flat_point(alt, "calculate_distance", "alt")
     n_dims = len(ip)
     if len(ap) != n_dims:
         raise ValueError(
-            f"calculate_distance: ideal_point has {n_dims} coordinates but "
-            f"alt_point has {len(ap)}. Supply two points with the same number "
-            "of coordinates."
+            f"calculate_distance: ideal has {n_dims} coordinates but alt has "
+            f"{len(ap)}. Supply two points with the same number of coordinates."
         )
-    if dist_config is None:
-        dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=n_dims)
+    if cfg.n_weights != n_dims:
+        # Same sentence as R's calculate_distance.
+        raise ValueError(
+            f"calculate_distance: dist_config has {cfg.n_weights} salience "
+            f"weights, but the points have {n_dims} coordinates. Supply one "
+            "weight per coordinate, or leave salience_weights out for a "
+            "weight of 1 on every dimension."
+        )
     ip_buf = _ffi.cast("double *", _ffi.from_buffer(ip))
     ap_buf = _ffi.cast("double *", _ffi.from_buffer(ap))
     out = _ffi.new("double *")
@@ -656,46 +665,45 @@ def convex_hull_2d(points) -> np.ndarray:
 
 
 def majority_prefers_2d(
-    point_a_x: float,
-    point_a_y: float,
-    point_b_x: float,
-    point_b_y: float,
-    voter_ideals_xy,
+    point_a,
+    point_b,
+    voter_ideals,
     dist_config: DistanceConfig | None = None,
-    k: int = -1,
+    k: int | str = "simple",
 ) -> bool:
     """Test whether a k-majority of voters prefer point A to point B.
 
     Parameters
     ----------
-    point_a_x, point_a_y:
-        First alternative.
-    point_b_x, point_b_y:
-        Second alternative.
-    voter_ideals_xy:
+    point_a:
+        First alternative: one 2D point, exactly 2 numbers ``(x, y)``.
+    point_b:
+        Second alternative: one 2D point, exactly 2 numbers ``(x, y)``.
+    voter_ideals:
         Flat ``[x0, y0, …]`` array of voter ideal points.
         An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
-        Majority threshold: ``-1`` means simple majority.
+        Majority threshold: ``"simple"`` (default) for a simple majority, or a
+        whole number of at least 1.
 
     Returns
     -------
     bool
         ``True`` if A defeats B under k-majority.
     """
-    k = check_whole(k, "majority_prefers_2d", "k", -INT_MAX, INT_MAX)
-    if dist_config is None:
-        dist_config = DistanceConfig()
+    pa = check_point_2d(point_a, "majority_prefers_2d", "point_a")
+    pb = check_point_2d(point_b, "majority_prefers_2d", "point_b")
+    xy_buf, xy_arr, n_voters = _c_points(voter_ideals, "majority_prefers_2d", "voter_ideals")
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    xy_buf, xy_arr, n_voters = _c_points(voter_ideals_xy, "majority_prefers_2d", "voter_ideals_xy")
+    k = resolve_k(k, "majority_prefers_2d")
     out = _ffi.new("int *")
     err = new_err_buf()
     _check(
         _lib.scs_majority_prefers_2d(
-            float(point_a_x), float(point_a_y),
-            float(point_b_x), float(point_b_y),
+            float(pa[0]), float(pa[1]),
+            float(pb[0]), float(pb[1]),
             xy_buf, n_voters, cfg, int(k), out, err, _ERR,
         ),
         err,
@@ -704,11 +712,9 @@ def majority_prefers_2d(
 
 
 def weighted_majority_prefers_2d(
-    point_a_x: float,
-    point_a_y: float,
-    point_b_x: float,
-    point_b_y: float,
-    voter_ideals_xy,
+    point_a,
+    point_b,
+    voter_ideals,
     weights,
     dist_config: DistanceConfig | None = None,
     threshold: float = 0.5,
@@ -717,11 +723,11 @@ def weighted_majority_prefers_2d(
 
     Parameters
     ----------
-    point_a_x, point_a_y:
-        First alternative.
-    point_b_x, point_b_y:
-        Second alternative.
-    voter_ideals_xy:
+    point_a:
+        First alternative: one 2D point, exactly 2 numbers ``(x, y)``.
+    point_b:
+        Second alternative: one 2D point, exactly 2 numbers ``(x, y)``.
+    voter_ideals:
         Flat ``[x0, y0, …]`` voter ideal points.
         An array of shape ``(n, 2)``, one row per point, means the same.
     weights:
@@ -736,11 +742,11 @@ def weighted_majority_prefers_2d(
     -------
     bool
     """
-    if dist_config is None:
-        dist_config = DistanceConfig()
+    pa = check_point_2d(point_a, "weighted_majority_prefers_2d", "point_a")
+    pb = check_point_2d(point_b, "weighted_majority_prefers_2d", "point_b")
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
     xy_buf, xy_arr, n_voters = _c_points(
-        voter_ideals_xy, "weighted_majority_prefers_2d", "voter_ideals_xy"
+        voter_ideals, "weighted_majority_prefers_2d", "voter_ideals"
     )
     w_buf, w_arr = _c_double_array(weights)
     _check_weights_length(w_arr, n_voters, "weighted_majority_prefers_2d")
@@ -748,8 +754,8 @@ def weighted_majority_prefers_2d(
     err = new_err_buf()
     _check(
         _lib.scs_weighted_majority_prefers_2d(
-            float(point_a_x), float(point_a_y),
-            float(point_b_x), float(point_b_y),
+            float(pa[0]), float(pa[1]),
+            float(pb[0]), float(pb[1]),
             xy_buf, n_voters, w_buf, cfg, float(threshold), out, err, _ERR,
         ),
         err,
@@ -758,10 +764,10 @@ def weighted_majority_prefers_2d(
 
 
 def pairwise_matrix_2d(
-    alt_xy,
-    voter_ideals_xy,
+    alts,
+    voter_ideals,
     dist_config: DistanceConfig | None = None,
-    k: int = -1,
+    k: int | str = "simple",
 ) -> np.ndarray:
     """Compute the n_alts × n_alts pairwise preference matrix.
 
@@ -774,27 +780,28 @@ def pairwise_matrix_2d(
 
     Parameters
     ----------
-    alt_xy:
+    alts:
         Flat ``[x0, y0, …]`` alternative positions.
         An array of shape ``(n, 2)``, one row per point, means the same.
-    voter_ideals_xy:
+    voter_ideals:
         Flat ``[x0, y0, …]`` voter ideal points.
         An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
-        Majority threshold (``-1`` = simple majority).
+        Majority threshold: ``"simple"`` (default) for a simple majority, or a
+        whole number of at least 1.
 
     Returns
     -------
     numpy.ndarray of shape ``(n_alts, n_alts)`` and dtype ``int32``.
     """
-    k = check_whole(k, "pairwise_matrix_2d", "k", -INT_MAX, INT_MAX)
+    k = resolve_k(k, "pairwise_matrix_2d")
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "pairwise_matrix_2d", "alt_xy")
-    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals_xy, "pairwise_matrix_2d", "voter_ideals_xy")
+    alt_buf, alt_arr, n_alts = _c_points(alts, "pairwise_matrix_2d", "alts")
+    vtr_buf, vtr_arr, n_voters = _c_points(voter_ideals, "pairwise_matrix_2d", "voter_ideals")
     # C API returns row-major; numpy is also row-major, so no transposition needed.
     mat = np.zeros((n_alts, n_alts), dtype=np.int32)
     mat_buf = _ffi.cast("int *", _ffi.from_buffer(mat))

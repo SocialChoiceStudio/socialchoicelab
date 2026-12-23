@@ -36,12 +36,11 @@ plot(bnd$xy, type = "l", asp = 1)
 \item \href{#method-Winset-contains}{\code{Winset$contains()}}
 \item \href{#method-Winset-bbox}{\code{Winset$bbox()}}
 \item \href{#method-Winset-boundary}{\code{Winset$boundary()}}
-\item \href{#method-Winset-clone_winset}{\code{Winset$clone_winset()}}
+\item \href{#method-Winset-copy}{\code{Winset$copy()}}
 \item \href{#method-Winset-union}{\code{Winset$union()}}
 \item \href{#method-Winset-intersection}{\code{Winset$intersection()}}
 \item \href{#method-Winset-difference}{\code{Winset$difference()}}
 \item \href{#method-Winset-symmetric_difference}{\code{Winset$symmetric_difference()}}
-\item \href{#method-Winset-clone}{\code{Winset$clone()}}
 }
 }
 \if{html}{\out{<hr>}}
@@ -124,17 +123,18 @@ Named list with elements:
 \code{y}.}
 \item{path_starts}{Integer vector of 1-based row indices where each
 boundary path starts.}
-\item{is_hole}{Logical vector; \code{TRUE} if the path is a hole.}
+\item{path_is_hole}{Logical vector; \code{TRUE} if the path is a hole.}
 }
 }
 }
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-Winset-clone_winset"></a>}}
-\if{latex}{\out{\hypertarget{method-Winset-clone_winset}{}}}
-\subsection{Method \code{clone_winset()}}{
-Deep copy of this winset.
+\if{html}{\out{<a id="method-Winset-copy"></a>}}
+\if{latex}{\out{\hypertarget{method-Winset-copy}{}}}
+\subsection{Method \code{copy()}}{
+A copy of this winset that shares nothing with the
+original. (Python: \code{Winset.copy()}.)
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{Winset$clone_winset()}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{Winset$copy()}\if{html}{\out{</div>}}
 }
 
 \subsection{Returns}{
@@ -219,23 +219,6 @@ Symmetric difference (this △ other).
 }
 \subsection{Returns}{
 A new \code{Winset}.
-}
-}
-\if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-Winset-clone"></a>}}
-\if{latex}{\out{\hypertarget{method-Winset-clone}{}}}
-\subsection{Method \code{clone()}}{
-The objects of this class are cloneable with this method.
-\subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{Winset$clone(deep = FALSE)}\if{html}{\out{</div>}}
-}
-
-\subsection{Arguments}{
-\if{html}{\out{<div class="arguments">}}
-\describe{
-\item{\code{deep}}{Whether to make a deep clone.}
-}
-\if{html}{\out{</div>}}
 }
 }
 }

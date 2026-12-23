@@ -25,8 +25,8 @@ b  = np.array([-0.5, 0.3])  # reform B
 scl.majority_prefers_2d(a, sq, voters)   # True/False
 
 # Winset
-ws = scl.winset_2d(sq[0], sq[1], voters)
-scl.winset_is_empty(ws)                  # True if SQ is an equilibrium
+ws = scl.winset_2d(sq, voters)
+ws.is_empty()                            # True if SQ is an equilibrium
 
 # Copeland and Condorcet
 alts = np.concatenate([sq, a, b])

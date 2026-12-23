@@ -42,7 +42,7 @@ rank_by_scores <- function(scores,
 
 #' Rank alternatives by Copeland score derived from a pairwise matrix
 #'
-#' @param matrix Square matrix (n_alts × n_alts) of pairwise results.
+#' @param pairwise_matrix Square matrix (n_alts × n_alts) of pairwise results.
 #'   Typically the output of \code{\link{pairwise_matrix_2d}}.
 #'   Values: \code{1} = WIN, \code{0} = TIE, \code{-1} = LOSS. Any other
 #'   value, a missing value, or a matrix that is not square is an error. The
@@ -60,7 +60,7 @@ rank_by_scores <- function(scores,
 #' pairwise_ranking_from_matrix(mat)
 #' }
 #' @export
-pairwise_ranking_from_matrix <- function(matrix,
+pairwise_ranking_from_matrix <- function(pairwise_matrix,
                                           tie_break      = "smallest_index",
                                           stream_manager = NULL,
                                           stream_name    = NULL) {
@@ -69,23 +69,23 @@ pairwise_ranking_from_matrix <- function(matrix,
   mgr <- if (is.null(stream_manager)) NULL else .sm_ptr(stream_manager)
   sn  <- if (is.null(stream_name)) character(0L) else .check_stream_name(stream_name)
   fn <- "pairwise_ranking_from_matrix"
-  if (!is.matrix(matrix) || !is.numeric(matrix) ||
-      nrow(matrix) != ncol(matrix) || nrow(matrix) < 1L) {
+  if (!is.matrix(pairwise_matrix) || !is.numeric(pairwise_matrix) ||
+      nrow(pairwise_matrix) != ncol(pairwise_matrix) || nrow(pairwise_matrix) < 1L) {
     stop(
-      fn, ": matrix must be a square numeric matrix with at least one row, ",
+      fn, ": pairwise_matrix must be a square numeric matrix with at least one row, ",
       "but got ",
-      if (is.matrix(matrix)) {
-        paste0("a ", nrow(matrix), " by ", ncol(matrix), " ",
-               class(matrix[0L])[1L], " matrix")
+      if (is.matrix(pairwise_matrix)) {
+        paste0("a ", nrow(pairwise_matrix), " by ", ncol(pairwise_matrix), " ",
+               class(pairwise_matrix[0L])[1L], " matrix")
       } else {
-        .describe_value(matrix)
+        .describe_value(pairwise_matrix)
       },
       ". Supply the matrix that pairwise_matrix_2d() returns.",
       call. = FALSE
     )
   }
   # Same message text as the Python binding.
-  if (anyNA(matrix) || !all(matrix %in% c(-1, 0, 1))) {
+  if (anyNA(pairwise_matrix) || !all(pairwise_matrix %in% c(-1, 0, 1))) {
     stop(
       fn, ": every entry of the pairwise matrix must be -1 (loss), 0 (tie) ",
       "or 1 (win), but other values were found. Supply the matrix that ",
@@ -93,7 +93,7 @@ pairwise_ranking_from_matrix <- function(matrix,
       call. = FALSE
     )
   }
-  int_matrix <- matrix
+  int_matrix <- pairwise_matrix
   storage.mode(int_matrix) <- "integer"
   dimnames(int_matrix) <- NULL
   .Call("r_scs_pairwise_ranking_from_matrix",
@@ -126,7 +126,7 @@ pareto_set <- function(profile) {
 #' Test whether a single alternative is Pareto-efficient
 #'
 #' @param profile A \code{\link{Profile}} object.
-#' @param alt Integer (1-based). The alternative to test. A value outside
+#' @param alt_index Integer (1-based). The alternative to test. A value outside
 #'   1 to the number of alternatives is an error.
 #' @return Logical scalar.
 #' @examples
@@ -135,9 +135,9 @@ pareto_set <- function(profile) {
 #' is_pareto_efficient(prof, 1L)
 #' }
 #' @export
-is_pareto_efficient <- function(profile, alt) {
+is_pareto_efficient <- function(profile, alt_index) {
   ptr <- .prof_ptr(profile)
-  alt <- .check_alt_index(alt, profile$dims()$n_alts, "is_pareto_efficient")
+  alt <- .check_alt_index(alt_index, profile$dims()$n_alts, "is_pareto_efficient")
   .Call("r_scs_is_pareto_efficient", ptr, alt - 1L,
       PACKAGE = "socialchoicelab")
 }
@@ -186,7 +186,7 @@ condorcet_winner_profile <- function(profile) {
 #' consistent) or the given alternative IS the Condorcet winner.
 #'
 #' @param profile A \code{\link{Profile}} object.
-#' @param alt Integer (1-based). The alternative to test. A value outside
+#' @param alt_index Integer (1-based). The alternative to test. A value outside
 #'   1 to the number of alternatives is an error.
 #' @return Logical scalar.
 #' @examples
@@ -195,9 +195,9 @@ condorcet_winner_profile <- function(profile) {
 #' is_condorcet_consistent(prof, 1L)
 #' }
 #' @export
-is_condorcet_consistent <- function(profile, alt) {
+is_condorcet_consistent <- function(profile, alt_index) {
   ptr <- .prof_ptr(profile)
-  alt <- .check_alt_index(alt, profile$dims()$n_alts, "is_condorcet_consistent")
+  alt <- .check_alt_index(alt_index, profile$dims()$n_alts, "is_condorcet_consistent")
   .Call("r_scs_is_condorcet_consistent", ptr, alt - 1L,
       PACKAGE = "socialchoicelab")
 }
@@ -209,7 +209,7 @@ is_condorcet_consistent <- function(profile, alt) {
 #' for every candidate when no Condorcet winner exists.
 #'
 #' @param profile A \code{\link{Profile}} object.
-#' @param alt Integer (1-based). The alternative to test. A value outside
+#' @param alt_index Integer (1-based). The alternative to test. A value outside
 #'   1 to the number of alternatives is an error.
 #' @return Logical scalar.
 #' @examples
@@ -218,9 +218,9 @@ is_condorcet_consistent <- function(profile, alt) {
 #' is_majority_consistent(prof, 1L)
 #' }
 #' @export
-is_majority_consistent <- function(profile, alt) {
+is_majority_consistent <- function(profile, alt_index) {
   ptr <- .prof_ptr(profile)
-  alt <- .check_alt_index(alt, profile$dims()$n_alts, "is_majority_consistent")
+  alt <- .check_alt_index(alt_index, profile$dims()$n_alts, "is_majority_consistent")
   .Call("r_scs_is_majority_consistent", ptr, alt - 1L,
       PACKAGE = "socialchoicelab")
 }

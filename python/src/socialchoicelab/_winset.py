@@ -13,7 +13,13 @@ from __future__ import annotations
 
 import numpy as np
 
-from socialchoicelab._checks import INT_MAX, check_whole, check_winset
+from socialchoicelab._checks import (
+    INT_MAX,
+    check_point_2d,
+    check_whole,
+    check_winset,
+    resolve_k,
+)
 from socialchoicelab._error import SCSError, _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab._types import (
@@ -257,8 +263,10 @@ class Winset:
             raise SCSError(f"scs_winset_symmetric_difference failed: {_ffi_string(err)}")
         return Winset(ptr)
 
-    def clone(self) -> "Winset":
-        """Return a deep copy of this winset.
+    def copy(self) -> "Winset":
+        """Return a copy of this winset that shares nothing with the original.
+
+        (R: ``Winset$copy()``.)
 
         Returns
         -------
@@ -285,28 +293,27 @@ class Winset:
 
 
 def winset_2d(
-    status_quo_x: float,
-    status_quo_y: float,
-    voter_ideals_xy,
+    status_quo,
+    voter_ideals,
     dist_config: DistanceConfig | None = None,
-    k: int = -1,
+    k: int | str = "simple",
     num_samples: int = 64,
 ) -> Winset:
     """Compute the 2D k-majority winset of a status quo point.
 
     Parameters
     ----------
-    status_quo_x, status_quo_y:
-        Status quo coordinates.
-    voter_ideals_xy:
+    status_quo:
+        The status quo: one 2D point, exactly 2 numbers ``(x, y)``.
+    voter_ideals:
         Flat array ``[x0, y0, x1, y1, …]`` of voter ideal points, length
         ``2 * n_voters``.
         An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
-        Majority threshold: ``-1`` means simple majority (⌊n/2⌋ + 1).
-        Pass an integer in ``[1, n_voters]`` for a k-majority.
+        Majority threshold: ``"simple"`` (default) for a simple majority
+        (⌊n/2⌋ + 1), or a whole number in ``[1, n_voters]`` for a k-majority.
     num_samples:
         Boundary approximation quality (≥ 4).
 
@@ -315,15 +322,14 @@ def winset_2d(
     Winset
         Caller owns; use as a context manager for deterministic cleanup.
     """
-    k = check_whole(k, "winset_2d", "k", -INT_MAX, INT_MAX)
+    k = resolve_k(k, "winset_2d")
+    sq = check_point_2d(status_quo, "winset_2d", "status_quo")
     num_samples = check_whole(num_samples, "winset_2d", "num_samples", 4, INT_MAX)
-    if dist_config is None:
-        dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    xy_buf, xy_arr, n_voters = _c_points(voter_ideals_xy, "winset_2d", "voter_ideals_xy")
+    xy_buf, xy_arr, n_voters = _c_points(voter_ideals, "winset_2d", "voter_ideals")
     err = new_err_buf()
     ptr = _lib.scs_winset_2d(
-        float(status_quo_x), float(status_quo_y),
+        float(sq[0]), float(sq[1]),
         xy_buf, n_voters, cfg, int(k), int(num_samples),
         err, _ERR_BUF_SIZE,
     )
@@ -334,9 +340,8 @@ def winset_2d(
 
 
 def weighted_winset_2d(
-    status_quo_x: float,
-    status_quo_y: float,
-    voter_ideals_xy,
+    status_quo,
+    voter_ideals,
     weights,
     dist_config: DistanceConfig | None = None,
     threshold: float = 0.5,
@@ -346,9 +351,9 @@ def weighted_winset_2d(
 
     Parameters
     ----------
-    status_quo_x, status_quo_y:
-        Status quo coordinates.
-    voter_ideals_xy:
+    status_quo:
+        The status quo: one 2D point, exactly 2 numbers ``(x, y)``.
+    voter_ideals:
         Flat ``[x0, y0, …]`` voter ideal points.
         An array of shape ``(n, 2)``, one row per point, means the same.
     weights:
@@ -366,16 +371,15 @@ def weighted_winset_2d(
     -------
     Winset
     """
+    sq = check_point_2d(status_quo, "weighted_winset_2d", "status_quo")
     num_samples = check_whole(num_samples, "weighted_winset_2d", "num_samples", 4, INT_MAX)
-    if dist_config is None:
-        dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    xy_buf, xy_arr, n_voters = _c_points(voter_ideals_xy, "weighted_winset_2d", "voter_ideals_xy")
+    xy_buf, xy_arr, n_voters = _c_points(voter_ideals, "weighted_winset_2d", "voter_ideals")
     w_buf, w_arr = _c_double_array(weights)
     _check_weights_length(w_arr, n_voters, "weighted_winset_2d")
     err = new_err_buf()
     ptr = _lib.scs_weighted_winset_2d(
-        float(status_quo_x), float(status_quo_y),
+        float(sq[0]), float(sq[1]),
         xy_buf, n_voters, w_buf, cfg,
         float(threshold), int(num_samples),
         err, _ERR_BUF_SIZE,
@@ -387,31 +391,31 @@ def weighted_winset_2d(
 
 
 def winset_with_veto_2d(
-    status_quo_x: float,
-    status_quo_y: float,
-    voter_ideals_xy,
+    status_quo,
+    voter_ideals,
     dist_config: DistanceConfig | None = None,
-    veto_ideals_xy=None,
-    k: int = -1,
+    veto_ideals=None,
+    k: int | str = "simple",
     num_samples: int = 64,
 ) -> Winset:
     """Compute the k-majority winset constrained by veto players.
 
     Parameters
     ----------
-    status_quo_x, status_quo_y:
-        Status quo coordinates.
-    voter_ideals_xy:
+    status_quo:
+        The status quo: one 2D point, exactly 2 numbers ``(x, y)``.
+    voter_ideals:
         Flat ``[x0, y0, …]`` voter ideal points.
         An array of shape ``(n, 2)``, one row per point, means the same.
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
-    veto_ideals_xy:
+    veto_ideals:
         Flat ``[x0, y0, …]`` veto player ideal points, or ``None`` for
         no veto constraint (equivalent to :func:`winset_2d`).
         An array of shape ``(n, 2)``, one row per point, means the same.
     k:
-        Majority threshold (``-1`` = simple majority).
+        Majority threshold: ``"simple"`` (default) for a simple majority, or a
+        whole number of at least 1.
     num_samples:
         Boundary approximation quality (≥ 4).
 
@@ -419,25 +423,24 @@ def winset_with_veto_2d(
     -------
     Winset
     """
-    k = check_whole(k, "winset_with_veto_2d", "k", -INT_MAX, INT_MAX)
+    k = resolve_k(k, "winset_with_veto_2d")
+    sq = check_point_2d(status_quo, "winset_with_veto_2d", "status_quo")
     num_samples = check_whole(num_samples, "winset_with_veto_2d", "num_samples", 4, INT_MAX)
-    if dist_config is None:
-        dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    xy_buf, xy_arr, n_voters = _c_points(voter_ideals_xy, "winset_with_veto_2d", "voter_ideals_xy")
+    xy_buf, xy_arr, n_voters = _c_points(voter_ideals, "winset_with_veto_2d", "voter_ideals")
 
-    if veto_ideals_xy is None:
+    if veto_ideals is None:
         veto_buf = _ffi.NULL
         n_veto = 0
         veto_arr = None
     else:
         veto_buf, veto_arr, n_veto = _c_points(
-            veto_ideals_xy, "winset_with_veto_2d", "veto_ideals_xy"
+            veto_ideals, "winset_with_veto_2d", "veto_ideals"
         )
 
     err = new_err_buf()
     ptr = _lib.scs_winset_with_veto_2d(
-        float(status_quo_x), float(status_quo_y),
+        float(sq[0]), float(sq[1]),
         xy_buf, n_voters, cfg,
         veto_buf, n_veto,
         int(k), int(num_samples),

@@ -7,11 +7,11 @@
 profile_gaussian_spatial(
   n_voters,
   n_alts,
+  stream_manager,
+  stream_name,
   mean = 0,
   stddev = 1,
-  dist_config = make_dist_config(),
-  stream_manager,
-  stream_name
+  dist_config = NULL
 )
 }
 \arguments{
@@ -19,13 +19,15 @@ profile_gaussian_spatial(
 
 \item{n_alts}{Integer. Number of alternatives.}
 
-\item{mean, stddev}{Numeric. Normal distribution parameters.}
-
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
-
 \item{stream_manager}{A \code{\link{StreamManager}} object.}
 
 \item{stream_name}{Character. Named stream to use for randomness.}
+
+\item{mean, stddev}{Numeric. Normal distribution parameters.}
+
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 }
 \value{
 A \code{\link{Profile}} object.
@@ -38,8 +40,8 @@ normal distribution per dimension. Only 2D is supported.
 \dontrun{
 sm   <- stream_manager(99, "gaussian")
 prof <- profile_gaussian_spatial(n_voters = 30L, n_alts = 3L,
-                                 mean = 0, stddev = 1,
-                                 stream_manager = sm, stream_name = "gaussian")
+                                 stream_manager = sm, stream_name = "gaussian",
+                                 mean = 0, stddev = 1)
 prof$dims()
 }
 }

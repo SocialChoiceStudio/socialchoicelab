@@ -10,11 +10,14 @@ All indices are 0-based throughout (no index translation; the C API is
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from socialchoicelab._checks import (
     INT_MAX,
     _numeric_array,
+    _show_value,
     check_choice,
     check_stream_manager,
     check_stream_name,
@@ -134,8 +137,10 @@ class Profile:
             n_voters, n_alts
         ).copy()
 
-    def clone(self) -> "Profile":
-        """Return a deep copy of this profile.
+    def copy(self) -> "Profile":
+        """Return a copy of this profile that shares nothing with the original.
+
+        (R: ``Profile$copy()``.)
 
         Returns
         -------
@@ -162,8 +167,8 @@ class Profile:
 
 
 def profile_build_spatial(
-    alt_xy,
-    voter_ideals_xy,
+    alts,
+    voter_ideals,
     dist_config: DistanceConfig | None = None,
 ) -> Profile:
     """Build an ordinal preference profile from a 2D spatial model.
@@ -173,11 +178,11 @@ def profile_build_spatial(
 
     Parameters
     ----------
-    alt_xy:
+    alts:
         Flat ``[x0, y0, x1, y1, …]`` array of alternative positions,
         length ``2 * n_alts``.
         An array of shape ``(n, 2)``, one row per point, means the same.
-    voter_ideals_xy:
+    voter_ideals:
         Flat ``[x0, y0, …]`` array of voter ideal points,
         length ``2 * n_voters``.
         An array of shape ``(n, 2)``, one row per point, means the same.
@@ -191,9 +196,9 @@ def profile_build_spatial(
     if dist_config is None:
         dist_config = DistanceConfig()
     cfg, ka = _to_cffi_dist(dist_config, n_dims=2)
-    alt_buf, alt_arr, n_alts = _c_points(alt_xy, "profile_build_spatial", "alt_xy")
+    alt_buf, alt_arr, n_alts = _c_points(alts, "profile_build_spatial", "alts")
     vtr_buf, vtr_arr, n_voters = _c_points(
-        voter_ideals_xy, "profile_build_spatial", "voter_ideals_xy"
+        voter_ideals, "profile_build_spatial", "voter_ideals"
     )
     err = new_err_buf()
     ptr = _lib.scs_profile_build_spatial(
@@ -432,8 +437,7 @@ class VoterSamplerConfig:
 
 
 def make_voter_sampler(
-    kind: str,
-    *,
+    kind: str = "gaussian",
     mean: float = 0.0,
     stddev: float = 1.0,
     lo: float = -1.0,
@@ -461,13 +465,38 @@ def make_voter_sampler(
     """
     fn = "make_voter_sampler"
     kind = check_choice(kind, fn, "kind", ["gaussian", "uniform"])
+    # The values are checked here, when the sampler is made, with the
+    # sentences R gives (review finding S06b-015).
     if kind == "gaussian":
-        return VoterSamplerConfig(
-            kind=1, param1=_number(mean, "mean", fn), param2=_number(stddev, "stddev", fn)
+        mean = _number(mean, "mean", fn)
+        stddev = _number(stddev, "stddev", fn)
+        if not math.isfinite(mean):
+            raise ValueError(
+                f"make_voter_sampler: mean must be a finite number, but got "
+                f"{_show_value(mean)}. Supply a finite number, for example mean = 0."
+            )
+        if not math.isfinite(stddev) or stddev <= 0:
+            raise ValueError(
+                "make_voter_sampler: stddev must be a finite number greater "
+                f"than 0, but got {_show_value(stddev)}. Supply for example "
+                "stddev = 1."
+            )
+        return VoterSamplerConfig(kind=1, param1=mean, param2=stddev)
+    lo = _number(lo, "lo", fn)
+    hi = _number(hi, "hi", fn)
+    if not math.isfinite(lo) or not math.isfinite(hi):
+        raise ValueError(
+            "make_voter_sampler: lo and hi must be finite numbers, but got "
+            f"lo = {_show_value(lo)} and hi = {_show_value(hi)}. Supply "
+            "finite bounds, for example lo = -1 and hi = 1."
         )
-    return VoterSamplerConfig(
-        kind=0, param1=_number(lo, "lo", fn), param2=_number(hi, "hi", fn)
-    )
+    if lo >= hi:
+        raise ValueError(
+            "make_voter_sampler: lo must be less than hi, but got "
+            f"lo = {_show_value(lo)} and hi = {_show_value(hi)}. Supply bounds "
+            "with lo < hi, for example lo = -1 and hi = 1."
+        )
+    return VoterSamplerConfig(kind=0, param1=lo, param2=hi)
 
 
 def draw_voters(

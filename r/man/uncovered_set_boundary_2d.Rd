@@ -6,7 +6,7 @@
 \usage{
 uncovered_set_boundary_2d(
   voter_ideals,
-  dist_config = make_dist_config(),
+  dist_config = NULL,
   grid_resolution = 15L,
   k = "simple"
 )
@@ -15,7 +15,9 @@ uncovered_set_boundary_2d(
 \item{voter_ideals}{Flat numeric vector of voter ideal coordinates.
 A matrix with one row per point and 2 columns means the same.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 
 \item{grid_resolution}{Integer. Grid resolution for the approximation.
 Default: 15 (the library's \code{SCS_DEFAULT_BOUNDARY_GRID_RESOLUTION}).}

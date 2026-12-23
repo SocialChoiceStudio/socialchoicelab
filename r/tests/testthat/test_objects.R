@@ -116,7 +116,7 @@ test_that("Profile$export returns integer matrix with correct dimnames", {
 test_that("Profile$clone_profile creates an independent copy", {
   skip_without_lib()
   prof  <- profile_build_spatial(.alts, .voters)
-  clone <- prof$clone_profile()
+  clone <- prof$copy()
   expect_s3_class(clone, "Profile")
   expect_equal(prof$export(), clone$export())
   expect_false(identical(prof, clone))
@@ -226,14 +226,14 @@ test_that("Winset$boundary returns a list with xy matrix", {
     expect_true(is.matrix(bnd$xy))
     expect_identical(ncol(bnd$xy), 2L)
     expect_type(bnd$path_starts, "integer")
-    expect_type(bnd$is_hole, "logical")
+    expect_type(bnd$path_is_hole, "logical")
   }
 })
 
 test_that("Winset$clone_winset produces an independent copy", {
   skip_without_lib()
   ws    <- winset_2d(c(0.1, 0.1), .voters)
-  clone <- ws$clone_winset()
+  clone <- ws$copy()
   expect_s3_class(clone, "Winset")
   expect_identical(ws$is_empty(), clone$is_empty())
 })

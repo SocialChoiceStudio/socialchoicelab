@@ -21,6 +21,9 @@
 #' @export
 Winset <- R6::R6Class(
   "Winset",
+  # R6's built-in clone() would share the C handle with the original; use
+  # copy() (review note in stage 5b; F19).
+  cloneable = FALSE,
   private = list(
     ptr = NULL,
     finalize = function() {
@@ -70,16 +73,17 @@ Winset <- R6::R6Class(
     #'       \code{y}.}
     #'     \item{path_starts}{Integer vector of 1-based row indices where each
     #'       boundary path starts.}
-    #'     \item{is_hole}{Logical vector; \code{TRUE} if the path is a hole.}
+    #'     \item{path_is_hole}{Logical vector; \code{TRUE} if the path is a hole.}
     #'   }
     boundary = function() {
       .Call("r_scs_winset_boundary_2d", private$ptr,
       PACKAGE = "socialchoicelab")
     },
 
-    #' @description Deep copy of this winset.
+    #' @description A copy of this winset that shares nothing with the
+    #'   original. (Python: \code{Winset.copy()}.)
     #' @return A new \code{Winset} object.
-    clone_winset = function() {
+    copy = function() {
       Winset$new(.Call("r_scs_winset_clone", private$ptr,
       PACKAGE = "socialchoicelab"))
     },
@@ -132,10 +136,12 @@ Winset <- R6::R6Class(
 #' @param voter_ideals Numeric vector \code{[x0, y0, x1, y1, ...]} of length
 #'   2 * n_voters.
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param k Majority threshold: \code{"simple"} for ⌊n/2⌋ + 1 voters, or a
 #'   positive integer.
-#' @param n_samples Boundary approximation quality (>= 4). Higher values give
+#' @param num_samples Boundary approximation quality (>= 4). Higher values give
 #'   smoother boundaries at the cost of computation. Default: 64.
 #' @return A \code{\link{Winset}} object.
 #' @examples
@@ -148,19 +154,19 @@ Winset <- R6::R6Class(
 #' @export
 winset_2d <- function(status_quo,
                       voter_ideals,
-                      dist_config = make_dist_config(),
+                      dist_config = NULL,
                       k           = "simple",
-                      n_samples   = 64L) {
+                      num_samples = 64L) {
   fn <- "winset_2d"
   sq <- .point_2d(status_quo, "status_quo", fn)
   vi <- .points_2d(voter_ideals, "voter_ideals", fn)
-  n_samples <- .check_whole(n_samples, fn, "n_samples", 4,
+  num_samples <- .check_whole(num_samples, fn, "num_samples", 4,
                             .Machine$integer.max)
   Winset$new(.Call("r_scs_winset_2d",
                    sq[1], sq[2], vi,
                    .resolve_k(k, fn),
-                   as.integer(n_samples),
-                   dist_config,
+                   as.integer(num_samples),
+                   .dist_cfg(dist_config),
       PACKAGE = "socialchoicelab"))
 }
 
@@ -175,10 +181,12 @@ winset_2d <- function(status_quo,
 #'   A matrix with one row per point and 2 columns means the same.
 #' @param weights Positive numeric vector of voter weights, exactly one per
 #'   voter. Any other length is an error.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param threshold Weight fraction in (0, 1] required for majority. Use 0.5
 #'   for simple weighted majority.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
-#' @param n_samples Boundary quality (>= 4). Default: 64.
+#' @param num_samples Boundary quality (>= 4). Default: 64.
 #' @return A \code{\link{Winset}} object.
 #' @examples
 #' \dontrun{
@@ -191,21 +199,21 @@ winset_2d <- function(status_quo,
 weighted_winset_2d <- function(status_quo,
                                voter_ideals,
                                weights,
+                               dist_config = NULL,
                                threshold   = 0.5,
-                               dist_config = make_dist_config(),
-                               n_samples   = 64L) {
+                               num_samples = 64L) {
   fn <- "weighted_winset_2d"
   sq <- .point_2d(status_quo, "status_quo", fn)
   vi <- .points_2d(voter_ideals, "voter_ideals", fn)
   .check_weights_length(weights, vi, fn)
-  n_samples <- .check_whole(n_samples, fn, "n_samples", 4,
+  num_samples <- .check_whole(num_samples, fn, "num_samples", 4,
                             .Machine$integer.max)
   w  <- as.double(weights)
   Winset$new(.Call("r_scs_weighted_winset_2d",
                    sq[1], sq[2], vi, w,
                    as.double(threshold),
-                   as.integer(n_samples),
-                   dist_config,
+                   as.integer(num_samples),
+                   .dist_cfg(dist_config),
       PACKAGE = "socialchoicelab"))
 }
 
@@ -217,27 +225,29 @@ weighted_winset_2d <- function(status_quo,
 #' @param status_quo Numeric vector of length 2.
 #' @param voter_ideals Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.
 #'   A matrix with one row per point and 2 columns means the same.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @param veto_ideals Numeric vector of veto player ideal points
 #'   \code{[x0, y0, ...]}, or \code{NULL} for no veto constraint.
 #'   A matrix with one row per point and 2 columns means the same.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
 #' @param k Majority threshold: \code{"simple"} or a positive integer.
-#' @param n_samples Boundary quality (>= 4). Default: 64.
+#' @param num_samples Boundary quality (>= 4). Default: 64.
 #' @return A \code{\link{Winset}} object.
 #' @examples
 #' \dontrun{
 #' voters <- c(-1, -1, 1, -1, 1, 1)
 #' veto   <- c(0.5, 0.5)  # one veto player at (0.5, 0.5)
-#' ws     <- winset_with_veto_2d(c(0, 0), voters, veto)
+#' ws     <- winset_with_veto_2d(c(0, 0), voters, veto_ideals = veto)
 #' ws$is_empty()
 #' }
 #' @export
 winset_with_veto_2d <- function(status_quo,
                                 voter_ideals,
+                                dist_config = NULL,
                                 veto_ideals = NULL,
-                                dist_config = make_dist_config(),
                                 k           = "simple",
-                                n_samples   = 64L) {
+                                num_samples = 64L) {
   fn   <- "winset_with_veto_2d"
   sq   <- .point_2d(status_quo, "status_quo", fn)
   vi   <- .points_2d(voter_ideals, "voter_ideals", fn)
@@ -246,12 +256,12 @@ winset_with_veto_2d <- function(status_quo,
   } else {
     .points_2d(veto_ideals, "veto_ideals", fn)
   }
-  n_samples <- .check_whole(n_samples, fn, "n_samples", 4,
+  num_samples <- .check_whole(num_samples, fn, "num_samples", 4,
                             .Machine$integer.max)
   Winset$new(.Call("r_scs_winset_with_veto_2d",
                    sq[1], sq[2], vi, veto,
                    .resolve_k(k, fn),
-                   as.integer(n_samples),
-                   dist_config,
+                   as.integer(num_samples),
+                   .dist_cfg(dist_config),
       PACKAGE = "socialchoicelab"))
 }

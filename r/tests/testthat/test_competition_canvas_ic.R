@@ -8,7 +8,7 @@
     competitor_positions = c(0.0, 0.0, 2.0, 0.0),
     strategy_kinds       = c("sticker", "sticker"),
     voter_ideals         = c(-0.5, 0.0, 0.0, 0.2, 1.8, 0.1),
-    dist_config          = make_dist_config(n_dims = 2L),
+    dist_config          = make_dist_config(),
     engine_config        = make_competition_engine_config(
       seat_count = 1L,
       seat_rule  = "plurality_top_k",
@@ -147,7 +147,7 @@ test_that("compute_ic with manhattan dist produces non-circular ICs", {
     competitor_positions = c(0.0, 0.0, 2.0, 0.0),
     strategy_kinds       = c("sticker", "sticker"),
     voter_ideals         = c(-0.5, 0.0, 0.0, 0.2, 1.8, 0.1),
-    dist_config          = make_dist_config("manhattan", n_dims = 2L),
+    dist_config          = make_dist_config("manhattan"),
     engine_config        = make_competition_engine_config(
       seat_count = 1L,
       seat_rule  = "plurality_top_k",
@@ -160,7 +160,7 @@ test_that("compute_ic with manhattan dist produces non-circular ICs", {
     trace_manh,
     voters         = IC_VOTERS,
     compute_ic     = TRUE,
-    ic_dist_config = make_dist_config("manhattan", n_dims = 2L),
+    ic_dist_config = make_dist_config("manhattan"),
     ic_num_samples = 32L
   )
   # The polygon type for Manhattan is a rotated square; level_set_to_polygon

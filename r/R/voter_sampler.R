@@ -18,22 +18,26 @@ NULL
 #'   (default) or \code{"uniform"}.
 #' @param mean Numeric scalar. Mean for the Gaussian distribution (ignored for
 #'   \code{"uniform"}).
-#' @param sd Numeric scalar (> 0). Standard deviation for the Gaussian
+#' @param stddev Numeric scalar (> 0). Standard deviation for the Gaussian
 #'   distribution.
 #' @param lo Numeric scalar. Lower bound for the Uniform distribution (ignored
 #'   for \code{"gaussian"}).
 #' @param hi Numeric scalar (> lo). Upper bound for the Uniform distribution.
+#'
+#' The values of the chosen distribution are checked when the sampler is
+#' made: a mean, bound or standard deviation that is not finite, a standard
+#' deviation that is not greater than 0, or \code{lo >= hi} is an error.
 #' @return An object of class \code{VoterSamplerConfig} (a list) for use with
 #'   \code{\link{draw_voters}}.
 #'
 #' @examples
 #' \dontrun{
-#' s <- make_voter_sampler("gaussian", mean = 0, sd = 0.4)
+#' s <- make_voter_sampler("gaussian", mean = 0, stddev = 0.4)
 #' s <- make_voter_sampler("uniform", lo = -1, hi = 1)
 #' }
 #' @export
 make_voter_sampler <- function(kind = "gaussian",
-                               mean = 0.0, sd = 1.0,
+                               mean = 0.0, stddev = 1.0,
                                lo = -1.0, hi = 1.0) {
   fn <- "make_voter_sampler"
   kind <- c("gaussian", "uniform")[
@@ -41,21 +45,43 @@ make_voter_sampler <- function(kind = "gaussian",
   ]
   if (kind == "gaussian") {
     .check_number(mean, "mean", fn)
-    .check_number(sd, "sd", fn)
-    if (!is.finite(mean))
-      stop("make_voter_sampler: mean must be finite.")
-    if (!is.finite(sd) || sd <= 0)
-      stop("make_voter_sampler: sd must be a positive finite number, got ", sd, ".")
+    .check_number(stddev, "stddev", fn)
+    if (!is.finite(mean)) {
+      stop(
+        "make_voter_sampler: mean must be a finite number, but got ",
+        .show_value(mean), ". Supply a finite number, for example mean = 0.",
+        call. = FALSE
+      )
+    }
+    if (!is.finite(stddev) || stddev <= 0) {
+      stop(
+        "make_voter_sampler: stddev must be a finite number greater than 0, ",
+        "but got ", .show_value(stddev), ". Supply for example stddev = 1.",
+        call. = FALSE
+      )
+    }
     kind_int <- 1L
     param1   <- as.double(mean)
-    param2   <- as.double(sd)
+    param2   <- as.double(stddev)
   } else {
     .check_number(lo, "lo", fn)
     .check_number(hi, "hi", fn)
-    if (!is.finite(lo) || !is.finite(hi))
-      stop("make_voter_sampler: lo and hi must be finite.")
-    if (lo >= hi)
-      stop("make_voter_sampler: lo must be < hi (got lo=", lo, ", hi=", hi, ").")
+    if (!is.finite(lo) || !is.finite(hi)) {
+      stop(
+        "make_voter_sampler: lo and hi must be finite numbers, but got lo = ",
+        .show_value(lo), " and hi = ", .show_value(hi), ". Supply finite ",
+        "bounds, for example lo = -1 and hi = 1.",
+        call. = FALSE
+      )
+    }
+    if (lo >= hi) {
+      stop(
+        "make_voter_sampler: lo must be less than hi, but got lo = ",
+        .show_value(lo), " and hi = ", .show_value(hi), ". Supply bounds ",
+        "with lo < hi, for example lo = -1 and hi = 1.",
+        call. = FALSE
+      )
+    }
     kind_int <- 0L
     param1   <- as.double(lo)
     param2   <- as.double(hi)
@@ -88,7 +114,7 @@ make_voter_sampler <- function(kind = "gaussian",
 #' @examples
 #' \dontrun{
 #' sm     <- stream_manager(42L, "voters")
-#' s      <- make_voter_sampler("gaussian", mean = 0, sd = 0.4)
+#' s      <- make_voter_sampler("gaussian", mean = 0, stddev = 0.4)
 #' voters <- draw_voters(100L, s, sm, "voters")
 #' # voters is a length-200 numeric vector ready for competition_run()
 #' }

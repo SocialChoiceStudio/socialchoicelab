@@ -4,12 +4,7 @@
 \alias{approval_all_winners_spatial}
 \title{Return all winners under spatial approval voting}
 \usage{
-approval_all_winners_spatial(
-  alts,
-  voter_ideals,
-  threshold,
-  dist_config = make_dist_config()
-)
+approval_all_winners_spatial(alts, voter_ideals, threshold, dist_config = NULL)
 }
 \arguments{
 \item{alts}{Flat numeric vector \code{[x0, y0, ...]} of alternative
@@ -21,7 +16,9 @@ A matrix with one row per point and 2 columns means the same.}
 
 \item{threshold}{Non-negative approval radius.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 }
 \value{
 Integer vector of 1-based alternative indices (those with the

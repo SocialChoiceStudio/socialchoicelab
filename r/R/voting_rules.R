@@ -312,7 +312,9 @@ scoring_rule_one_winner <- function(profile, score_weights,
 #' @param voter_ideals Flat numeric vector of voter ideal coordinates.
 #'   A matrix with one row per point and 2 columns means the same.
 #' @param threshold Non-negative approval radius.
-#' @param dist_config Distance configuration from \code{\link{make_dist_config}}.
+#' @param dist_config Distance configuration from \code{\link{make_dist_config}},
+#'   or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+#'   every dimension.
 #' @return Integer vector of length n_alts (approval counts).
 #' @examples
 #' \dontrun{
@@ -322,12 +324,12 @@ scoring_rule_one_winner <- function(profile, score_weights,
 #' }
 #' @export
 approval_scores_spatial <- function(alts, voter_ideals, threshold,
-                                     dist_config = make_dist_config()) {
+                                     dist_config = NULL) {
   fn <- "approval_scores_spatial"
   scores <- .Call("r_scs_approval_scores_spatial",
                   .points_2d(alts, "alts", fn),
                   .points_2d(voter_ideals, "voter_ideals", fn),
-                  as.double(threshold), dist_config,
+                  as.double(threshold), .dist_cfg(dist_config),
       PACKAGE = "socialchoicelab")
   names(scores) <- paste0("alt", seq_along(scores))
   scores
@@ -346,12 +348,12 @@ approval_scores_spatial <- function(alts, voter_ideals, threshold,
 #' }
 #' @export
 approval_all_winners_spatial <- function(alts, voter_ideals, threshold,
-                                          dist_config = make_dist_config()) {
+                                          dist_config = NULL) {
   fn <- "approval_all_winners_spatial"
   .Call("r_scs_approval_all_winners_spatial",
         .points_2d(alts, "alts", fn),
         .points_2d(voter_ideals, "voter_ideals", fn),
-        as.double(threshold), dist_config,
+        as.double(threshold), .dist_cfg(dist_config),
       PACKAGE = "socialchoicelab")
 }
 

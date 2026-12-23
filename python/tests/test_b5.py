@@ -356,13 +356,13 @@ def test_convex_hull_2d_square():
 
 def test_majority_prefers_2d_basic():
     # Voters at (-1,-1),(1,-1),(1,1): 2 out of 3 are closer to A=(0,0) than B=(5,0)
-    result = scl.majority_prefers_2d(0.0, 0.0, 5.0, 0.0, _VOTERS_XY)
+    result = scl.majority_prefers_2d([0.0, 0.0], [5.0, 0.0], _VOTERS_XY)
     assert isinstance(result, bool)
 
 
 def test_weighted_majority_prefers_2d_basic():
     weights = [1.0, 1.0, 1.0]
-    result = scl.weighted_majority_prefers_2d(0.0, 0.0, 5.0, 0.0, _VOTERS_XY, weights)
+    result = scl.weighted_majority_prefers_2d([0.0, 0.0], [5.0, 0.0], _VOTERS_XY, weights)
     assert isinstance(result, bool)
 
 
@@ -605,7 +605,7 @@ def test_pareto_set_nonempty(ic_profile):
 
 
 def test_is_pareto_efficient_type(ic_profile):
-    result = scl.is_pareto_efficient(ic_profile, alt_idx=0)
+    result = scl.is_pareto_efficient(ic_profile, alt_index=0)
     assert isinstance(result, bool)
 
 
@@ -621,12 +621,12 @@ def test_condorcet_winner_profile_none_or_int(ic_profile):
 
 
 def test_is_condorcet_consistent_type(ic_profile):
-    result = scl.is_condorcet_consistent(ic_profile, alt_idx=0)
+    result = scl.is_condorcet_consistent(ic_profile, alt_index=0)
     assert isinstance(result, bool)
 
 
 def test_is_majority_consistent_type(ic_profile):
-    result = scl.is_majority_consistent(ic_profile, alt_idx=0)
+    result = scl.is_majority_consistent(ic_profile, alt_index=0)
     assert isinstance(result, bool)
 
 
@@ -655,7 +655,7 @@ def test_predicates_reject_an_alternative_that_does_not_exist(spatial_profile, f
         with pytest.raises(ValueError) as excinfo:
             fn(prof, bad)
         assert str(excinfo.value) == (
-            f"{fn_name}: alt_idx is {bad}, but the profile has 3 alternatives. "
+            f"{fn_name}: alt_index is {bad}, but the profile has 3 alternatives. "
             "Enter a whole number from 0 to 2."
         )
 
@@ -801,8 +801,8 @@ def test_no_alternatives_is_an_error(call):
         lambda: scl.approval_scores_spatial(_F12_ALTS, [], 1.0),
         lambda: scl.approval_all_winners_spatial(_F12_ALTS, [], 1.0),
         lambda: scl.core_2d([]),
-        lambda: scl.winset_2d(0.0, 0.0, []),
-        lambda: scl.majority_prefers_2d(0.0, 0.0, 1.0, 1.0, []),
+        lambda: scl.winset_2d([0.0, 0.0], []),
+        lambda: scl.majority_prefers_2d([0.0, 0.0], [1.0, 1.0], []),
     ],
 )
 def test_no_voters_is_an_error(call):

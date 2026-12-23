@@ -290,7 +290,7 @@ def test_layer_uncovered_set_error_no_args():
 
 
 def test_layer_winset_non_empty():
-    ws = scl.winset_2d(SQ[0], SQ[1], VOTERS)
+    ws = scl.winset_2d([SQ[0], SQ[1]], VOTERS)
     fig = sclp.plot_spatial_voting(VOTERS, ALTS, sq=SQ)
     fig = sclp.layer_winset(fig, ws)
     assert fig["layers"]["winset_paths"]
@@ -298,7 +298,7 @@ def test_layer_winset_non_empty():
 
 def test_layer_winset_empty():
     voters_same = np.zeros(6, dtype=np.float64)
-    ws = scl.winset_2d(0.0, 0.0, voters_same)
+    ws = scl.winset_2d([0.0, 0.0], voters_same)
     fig = sclp.plot_spatial_voting(voters_same, ALTS[:2])
     fig = sclp.layer_winset(fig, ws)
     assert "winset_paths" not in fig["layers"]
@@ -492,7 +492,7 @@ def test_save_plot_unsupported_extension():
 
 
 def test_full_composition():
-    ws = scl.winset_2d(SQ[0], SQ[1], VOTERS)
+    ws = scl.winset_2d([SQ[0], SQ[1]], VOTERS)
     hull = scl.convex_hull_2d(VOTERS)
     bnd = scl.uncovered_set_boundary_2d(VOTERS, grid_resolution=8)
 

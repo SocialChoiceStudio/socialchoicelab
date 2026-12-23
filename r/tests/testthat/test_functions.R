@@ -112,7 +112,7 @@ test_that("level_set_1d gives an error for a bad loss setting", {
 test_that("ic_interval_1d matches three-call path", {
   skip_without_lib()
   lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
-  dc <- make_dist_config(n_dims = 1L, weights = 1)
+  dc <- make_dist_config(salience_weights = 1)
   ideal <- 0.5
   ref <- 1.2
   p1 <- ic_interval_1d(ideal, ref, lc, dc)
@@ -141,7 +141,7 @@ test_that("level_set_2d returns a named list with expected elements", {
 test_that("level_set_to_polygon returns a n×2 numeric matrix", {
   skip_without_lib()
   ls   <- level_set_2d(0, 0, utility_level = -1)
-  poly <- level_set_to_polygon(ls, n_samples = 16L)
+  poly <- level_set_to_polygon(ls, num_samples = 16L)
   expect_true(is.matrix(poly))
   expect_identical(ncol(poly), 2L)
   expect_gte(nrow(poly), 3L)
@@ -152,7 +152,7 @@ test_that("level_set_to_polygon returns a n×2 numeric matrix", {
 
 f11_polygon <- function() {
   level_set_2d(3, 4, -1, make_loss_config(loss_type = "linear"),
-               make_dist_config(distance_type = "manhattan", weights = c(1, 1)))
+               make_dist_config(distance_type = "manhattan", salience_weights = c(1, 1)))
 }
 f11_circle <- function() {
   level_set_2d(0, 0, -1, make_loss_config(loss_type = "linear"))
@@ -170,7 +170,7 @@ test_that("a polygon level set reports the ideal point as its centre", {
   lc <- make_loss_config(loss_type = "linear")
   for (dt in c("manhattan", "chebyshev")) {
     ls <- level_set_2d(3, 4, -1, lc,
-                       make_dist_config(distance_type = dt, weights = c(1, 1)))
+                       make_dist_config(distance_type = dt, salience_weights = c(1, 1)))
     expect_identical(ls$type, "polygon")
     expect_identical(ls$center_x, 3)
     expect_identical(ls$center_y, 4)
@@ -288,11 +288,11 @@ test_that("every level set from level_set_2d still converts, also at utility 0",
   skip_without_lib()
   lc <- make_loss_config(loss_type = "linear")
   configs <- list(
-    make_dist_config(distance_type = "euclidean", weights = c(1, 1)),
-    make_dist_config(distance_type = "euclidean", weights = c(1, 2)),
-    make_dist_config(distance_type = "minkowski", order_p = 3, weights = c(1, 2)),
-    make_dist_config(distance_type = "manhattan", weights = c(1, 2)),
-    make_dist_config(distance_type = "chebyshev", weights = c(1, 2))
+    make_dist_config(distance_type = "euclidean", salience_weights = c(1, 1)),
+    make_dist_config(distance_type = "euclidean", salience_weights = c(1, 2)),
+    make_dist_config(distance_type = "minkowski", order_p = 3, salience_weights = c(1, 2)),
+    make_dist_config(distance_type = "manhattan", salience_weights = c(1, 2)),
+    make_dist_config(distance_type = "chebyshev", salience_weights = c(1, 2))
   )
   for (dc in configs) {
     for (level in c(0, -1)) {
@@ -312,7 +312,7 @@ test_that("every level set from level_set_2d still converts, also at utility 0",
 test_that("level_set_polygon_2d matches level_set_2d + level_set_to_polygon", {
   skip_without_lib()
   lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
-  dc <- make_dist_config(distance_type = "euclidean", weights = c(1, 1))
+  dc <- make_dist_config(distance_type = "euclidean", salience_weights = c(1, 1))
   n  <- 24L
   ul <- -0.5
   p1 <- level_set_polygon_2d(1, -0.5, ul, lc, dc, n)
@@ -328,7 +328,7 @@ test_that("level_set_polygon_2d matches level_set_2d + level_set_to_polygon", {
 test_that("ic_polygon_2d matches four-call path", {
   skip_without_lib()
   lc <- make_loss_config(loss_type = "linear", sensitivity = 1)
-  dc <- make_dist_config(distance_type = "euclidean", weights = c(1, 1))
+  dc <- make_dist_config(distance_type = "euclidean", salience_weights = c(1, 1))
   n  <- 32L
   p1 <- ic_polygon_2d(1, 2, 4, 6, lc, dc, n)
   d  <- calculate_distance(c(1, 2), c(4, 6), dc)
@@ -483,7 +483,7 @@ test_that("plot_utility_surface accepts manhattan dist_config", {
 test_that("Gaussian ic_interval_1d works for a reference point 7 away", {
   skip_without_lib()
   lc <- make_loss_config(loss_type = "gaussian")
-  dc <- make_dist_config(n_dims = 1L, weights = 1)
+  dc <- make_dist_config(salience_weights = 1)
   # Before the fix this returned no points.
   expect_identical(as.numeric(ic_interval_1d(0, 7, lc, dc)), c(-7, 7))
 })
@@ -491,7 +491,7 @@ test_that("Gaussian ic_interval_1d works for a reference point 7 away", {
 test_that("Gaussian ic_polygon_2d works for a reference point 7 away", {
   skip_without_lib()
   lc <- make_loss_config(loss_type = "gaussian")
-  dc <- make_dist_config(distance_type = "euclidean", weights = c(1, 1))
+  dc <- make_dist_config(distance_type = "euclidean", salience_weights = c(1, 1))
   # Before the fix this was an error.
   poly <- ic_polygon_2d(0, 0, 7, 0, lc, dc, 64L)
   expect_equal(dim(poly), c(64L, 2L))

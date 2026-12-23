@@ -41,7 +41,7 @@ SEXP r_scs_winset_2d(SEXP sqx, SEXP sqy, SEXP voter_xy, SEXP k_s,
     int n_voters = scs_len_div(voter_xy, 2);
     SCS_Winset *ws =
         scs_winset_2d(asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                      scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), err,
+                      scs_r_int(k_s, "k"), scs_r_int(samples_s, "num_samples"), err,
                       SCS_ERR_BUF_SIZE);
     return wrap_winset(ws, err);
 }
@@ -57,7 +57,7 @@ SEXP r_scs_weighted_winset_2d(SEXP sqx, SEXP sqy, SEXP voter_xy, SEXP weights,
                        "one weight per voter");
     SCS_Winset *ws = scs_weighted_winset_2d(
         asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, REAL(weights), &dc,
-        asReal(threshold_s), scs_r_int(samples_s, "n_samples"), err, SCS_ERR_BUF_SIZE);
+        asReal(threshold_s), scs_r_int(samples_s, "num_samples"), err, SCS_ERR_BUF_SIZE);
     return wrap_winset(ws, err);
 }
 
@@ -71,7 +71,7 @@ SEXP r_scs_winset_with_veto_2d(SEXP sqx, SEXP sqy, SEXP voter_xy,
     const double *veto_ptr = (n_veto > 0) ? REAL(veto_xy) : NULL;
     SCS_Winset *ws = scs_winset_with_veto_2d(
         asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc, veto_ptr,
-        n_veto, scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), err, SCS_ERR_BUF_SIZE);
+        n_veto, scs_r_int(k_s, "k"), scs_r_int(samples_s, "num_samples"), err, SCS_ERR_BUF_SIZE);
     return wrap_winset(ws, err);
 }
 
@@ -146,7 +146,7 @@ SEXP r_scs_winset_bbox_2d(SEXP ptr) {
  * Returns a named list:
  *   $xy           numeric matrix (n_vertices × 2), columns named "x" and "y"
  *   $path_starts  integer vector of 1-based row offsets where each path starts
- *   $is_hole      logical vector; TRUE if the path is a hole
+ *   $path_is_hole logical vector; TRUE if the path is a hole
  */
 SEXP r_scs_winset_boundary_2d(SEXP ptr) {
     SCS_Winset *ws = (SCS_Winset *)get_extptr(ptr);
@@ -204,7 +204,7 @@ SEXP r_scs_winset_boundary_2d(SEXP ptr) {
     SET_VECTOR_ELT(result, 1, starts_sexp);
     SET_STRING_ELT(rnames, 1, mkChar("path_starts"));
     SET_VECTOR_ELT(result, 2, is_hole_sexp);
-    SET_STRING_ELT(rnames, 2, mkChar("is_hole"));
+    SET_STRING_ELT(rnames, 2, mkChar("path_is_hole"));
     setAttrib(result, R_NamesSymbol, rnames);
     UNPROTECT(5); /* xy_mat, starts_sexp, is_hole_sexp, result, rnames */
     return result;
@@ -221,7 +221,7 @@ SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
     int is_empty = 0, nx = 0, np = 0;
     scs_check(scs_winset_2d_export_boundary(
                   asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), &is_empty, NULL, 0, NULL,
+                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "num_samples"), &is_empty, NULL, 0, NULL,
                   0, NULL, &nx, &np, err, SCS_ERR_BUF_SIZE),
               err);
 
@@ -246,7 +246,7 @@ SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
     is_empty = 0;
     scs_check(scs_winset_2d_export_boundary(
                   asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "n_samples"), &is_empty, tmp_xy, nx,
+                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "num_samples"), &is_empty, tmp_xy, nx,
                   tmp_starts, np, tmp_holes, &nx2, &np2, err, SCS_ERR_BUF_SIZE),
               err);
 

@@ -4,12 +4,12 @@
 \alias{is_pareto_efficient}
 \title{Test whether a single alternative is Pareto-efficient}
 \usage{
-is_pareto_efficient(profile, alt)
+is_pareto_efficient(profile, alt_index)
 }
 \arguments{
 \item{profile}{A \code{\link{Profile}} object.}
 
-\item{alt}{Integer (1-based). The alternative to test. A value outside
+\item{alt_index}{Integer (1-based). The alternative to test. A value outside
 1 to the number of alternatives is an error.}
 }
 \value{

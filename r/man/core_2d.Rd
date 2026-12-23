@@ -4,20 +4,21 @@
 \alias{core_2d}
 \title{Compute the core in continuous 2D space}
 \usage{
-core_2d(voter_ideals, dist_config = make_dist_config(), k = "simple")
+core_2d(voter_ideals, dist_config = NULL, k = "simple")
 }
 \arguments{
 \item{voter_ideals}{Flat numeric vector of voter ideal coordinates.
 A matrix with one row per point and 2 columns means the same.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
 
 \item{k}{Majority threshold.}
 }
 \value{
-Named list \code{list(found, x, y)}.
-\code{found} is \code{TRUE} if the core is non-empty; \code{x} and
-\code{y} are \code{NA} when \code{found == FALSE}.
+Named list \code{list(x, y)} with the core point, or \code{NULL}
+when the core is empty.
 }
 \description{
 The core is non-empty only when a Condorcet point exists in the policy
@@ -28,7 +29,6 @@ space. For most voter configurations the core is empty.
 # 3 symmetric voters: core will typically be empty.
 voters <- c(-1, -1, 1, -1, 1, 1)
 res <- core_2d(voters)
-res$found  # TRUE or FALSE
-if (res$found) cat("Core at:", res$x, res$y, "\n")
+if (!is.null(res)) cat("Core at:", res$x, res$y, "\n")
 }
 }

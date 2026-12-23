@@ -74,8 +74,8 @@ print(f"Normalized utility (max_distance=5): {utility_norm}")
 
 print("\n=== 3. MAJORITY PREFERENCE ===")
 
-a_beats_sq = scl.majority_prefers_2d(110.0, 110.0, sq[0], sq[1], voters)
-b_beats_sq = scl.majority_prefers_2d( 60.0,  60.0, sq[0], sq[1], voters)
+a_beats_sq = scl.majority_prefers_2d([110.0, 110.0], [sq[0], sq[1]], voters)
+b_beats_sq = scl.majority_prefers_2d([60.0, 60.0], [sq[0], sq[1]], voters)
 
 print("Majority preference (5 voters):")
 print(f"  (110, 110) beats SQ: {a_beats_sq}")
@@ -110,7 +110,7 @@ print(f"Uncovered set (0-based indices): {uncovered}")
 
 print("\n=== 5. WINSET ===")
 
-ws = scl.winset_2d(sq[0], sq[1], voters)
+ws = scl.winset_2d([sq[0], sq[1]], voters)
 
 print(f"Winset of SQ at {sq}:")
 print(f"  Empty: {ws.is_empty()}")

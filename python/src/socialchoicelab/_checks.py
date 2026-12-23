@@ -235,14 +235,48 @@ def check_flat_point(x, fn: str, arg: str):
     return arr.ravel()
 
 
-def check_choice(x, where: str, name: str, choices) -> str:
-    """One of a fixed set of option names. Returns it in lower case.
+def check_point_2d(x, fn: str, arg: str):
+    """One 2D point: exactly 2 numbers. Returns them as a float64 array.
 
-    The sentence is the one R gives from ``.check_choice``. ``None`` or a
-    number used to fail inside ``.lower()`` with a raw ``AttributeError``
-    (review finding S05d-016).
+    The sentence is the one R gives from ``.point_2d``.
     """
-    key = x.lower() if isinstance(x, str) else None
+    arr = _numeric_array(x)
+    if arr is None or arr.ndim != 1 or arr.size != 2:
+        raise ValueError(
+            f"{fn}: {arg} must be one 2D point, which is exactly 2 numbers "
+            f"(x, y), but got {describe_value(x)}. Supply for example "
+            f"{arg} = [0, 0]."
+        )
+    return arr
+
+
+def resolve_k(k, fn: str) -> int:
+    """The majority threshold: ``"simple"`` gives -1, a whole number k of at
+    least 1 gives k. Anything else is an error.
+
+    The sentence is the one R gives from ``.resolve_k``. The library reads
+    -1 as a simple majority; the number -1 itself is refused here, as in R
+    (review finding S05c-005).
+    """
+    if isinstance(k, str) and k == "simple":
+        return -1
+    v = _whole_in(k, 1, INT_MAX)
+    if v is None:
+        raise ValueError(
+            f'{fn}: k is {_show_value(k)}, but it must be "simple" or a '
+            "single whole number from 1 to 2147483647."
+        )
+    return v
+
+
+def check_choice(x, where: str, name: str, choices) -> str:
+    """One of a fixed set of option names, spelled exactly (lower case).
+
+    The sentence is the one R gives from ``.check_choice``. A name in
+    capital letters is refused, as in R (review finding S06b-007). ``None``
+    or a number used to fail with a raw ``AttributeError`` (S05d-016).
+    """
+    key = x if isinstance(x, str) else None
     if key not in choices:
         shown = f"'{x}'" if isinstance(x, str) else _show_value(x)
         raise ValueError(

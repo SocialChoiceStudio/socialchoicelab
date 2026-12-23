@@ -7,10 +7,10 @@
 winset_with_veto_2d(
   status_quo,
   voter_ideals,
+  dist_config = NULL,
   veto_ideals = NULL,
-  dist_config = make_dist_config(),
   k = "simple",
-  n_samples = 64L
+  num_samples = 64L
 )
 }
 \arguments{
@@ -19,15 +19,17 @@ winset_with_veto_2d(
 \item{voter_ideals}{Numeric vector \code{[x0, y0, ...]} of length 2 * n_voters.
 A matrix with one row per point and 2 columns means the same.}
 
+\item{dist_config}{Distance configuration from \code{\link{make_dist_config}},
+or \code{NULL} (default) for Euclidean distance with a weight of 1 on
+every dimension.}
+
 \item{veto_ideals}{Numeric vector of veto player ideal points
 \code{[x0, y0, ...]}, or \code{NULL} for no veto constraint.
 A matrix with one row per point and 2 columns means the same.}
 
-\item{dist_config}{Distance configuration from \code{\link{make_dist_config}}.}
-
 \item{k}{Majority threshold: \code{"simple"} or a positive integer.}
 
-\item{n_samples}{Boundary quality (>= 4). Default: 64.}
+\item{num_samples}{Boundary quality (>= 4). Default: 64.}
 }
 \value{
 A \code{\link{Winset}} object.
@@ -40,7 +42,7 @@ A veto player at point \code{v} blocks any move to point \code{x} unless
 \dontrun{
 voters <- c(-1, -1, 1, -1, 1, 1)
 veto   <- c(0.5, 0.5)  # one veto player at (0.5, 0.5)
-ws     <- winset_with_veto_2d(c(0, 0), voters, veto)
+ws     <- winset_with_veto_2d(c(0, 0), voters, veto_ideals = veto)
 ws$is_empty()
 }
 }

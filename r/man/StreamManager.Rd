@@ -184,9 +184,9 @@ Scalar double.
 \if{html}{\out{<a id="method-StreamManager-normal"></a>}}
 \if{latex}{\out{\hypertarget{method-StreamManager-normal}{}}}
 \subsection{Method \code{normal()}}{
-Draw a normal variate N(mean, sd^2).
+Draw a normal variate N(mean, stddev^2).
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{StreamManager$normal(stream_name, mean = 0, sd = 1)}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{StreamManager$normal(stream_name, mean = 0, stddev = 1)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{
@@ -194,7 +194,7 @@ Draw a normal variate N(mean, sd^2).
 \describe{
 \item{\code{stream_name}}{Character.}
 
-\item{\code{mean, sd}}{Distribution parameters.}
+\item{\code{mean, stddev}}{Distribution parameters.}
 }
 \if{html}{\out{</div>}}
 }
@@ -208,7 +208,7 @@ Scalar double.
 \subsection{Method \code{bernoulli()}}{
 Draw a Bernoulli variate.
 \subsection{Usage}{
-\if{html}{\out{<div class="r">}}\preformatted{StreamManager$bernoulli(stream_name, prob)}\if{html}{\out{</div>}}
+\if{html}{\out{<div class="r">}}\preformatted{StreamManager$bernoulli(stream_name, probability)}\if{html}{\out{</div>}}
 }
 
 \subsection{Arguments}{
@@ -216,7 +216,7 @@ Draw a Bernoulli variate.
 \describe{
 \item{\code{stream_name}}{Character.}
 
-\item{\code{prob}}{Probability of \code{TRUE}.}
+\item{\code{probability}}{Probability of \code{TRUE}.}
 }
 \if{html}{\out{</div>}}
 }

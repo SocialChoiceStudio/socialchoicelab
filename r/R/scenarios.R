@@ -84,7 +84,9 @@ load_scenario <- function(name) {
   # voters: JSON array of [x, y] pairs → matrix → flat numeric vector [x0,y0,x1,y1,...]
   voters <- as.numeric(t(raw$voters))
 
-  status_quo <- if (!is.null(raw$status_quo)) as.numeric(raw$status_quo) else NULL
+  # An empty JSON object arrives from jsonlite as an empty list, which is not
+  # NULL; an empty status quo is NULL, as documented (S05c-004).
+  status_quo <- if (length(raw$status_quo) > 0L) as.numeric(raw$status_quo) else NULL
 
   list(
     name          = raw$name,

@@ -4,27 +4,26 @@
 
 #' Create a distance configuration
 #'
-#' Returns a named list understood by all C API wrappers that accept a distance
-#' configuration. The list element order is fixed by contract with the C helper
-#' \code{build_dist_config()} in \file{src/scs_r_helpers.h}; do not reorder.
+#' Returns a named list accepted by every function that takes a
+#' \code{dist_config} argument.
 #'
-#' @param distance_type Character. Any other value, including a number, is
-#'   an error. One of \code{"euclidean"} (L2, default),
-#'   \code{"manhattan"} (L1), \code{"chebyshev"} (L∞), or
+#' @param distance_type Character. Any other value, including a number or a
+#'   name in capital letters, is an error. One of \code{"euclidean"} (L2,
+#'   default), \code{"manhattan"} (L1), \code{"chebyshev"} (L∞), or
 #'   \code{"minkowski"} (general Lp).
-#' @param weights Numeric vector of salience weights, one per dimension.
-#'   Default: all-ones vector of length \code{n_dims}. Weights must be finite
+#' @param salience_weights Numeric vector of salience weights, one per
+#'   dimension, or \code{NULL} (default). \code{NULL} means a weight of 1 on
+#'   every dimension of the data the configuration is used with, so the same
+#'   configuration works for 1D and 2D data. Weights must be finite
 #'   and >= 0; a weight of 0 turns that dimension off in distance-only
 #'   functions. Functions that build a 2D shape (indifference curves, winsets,
 #'   \code{core_2d}, uncovered-set and Heart boundaries) need every
 #'   weight > 0 and give an error otherwise.
-#' @param n_dims Integer. Number of dimensions; used only when \code{weights}
-#'   is \code{NULL}.
 #' @param order_p Numeric. Minkowski exponent p (>= 1); ignored for other
 #'   distance types. Must be a single number; \code{NULL}, \code{NA} or an
 #'   empty vector is an error.
-#' @return A named list accepted by all functions that take a distance
-#'   configuration argument.
+#' @return A named list with elements \code{distance_type},
+#'   \code{salience_weights} and \code{order_p}.
 #' @examples
 #' # Euclidean (default):
 #' cfg <- make_dist_config()
@@ -33,37 +32,63 @@
 #' cfg_l1 <- make_dist_config(distance_type = "manhattan")
 #'
 #' # Euclidean with asymmetric salience weights:
-#' cfg_w <- make_dist_config(weights = c(2.0, 1.0))
+#' cfg_w <- make_dist_config(salience_weights = c(2.0, 1.0))
 #' @export
-make_dist_config <- function(distance_type = "euclidean",
-                             weights       = NULL,
-                             n_dims        = 2L,
-                             order_p       = 2.0) {
+make_dist_config <- function(distance_type    = "euclidean",
+                             salience_weights = NULL,
+                             order_p          = 2.0) {
   type_int <- .check_choice(
     distance_type, "distance_type", "make_dist_config",
     c("euclidean", "manhattan", "chebyshev", "minkowski")
   ) - 1L
-  if (is.null(weights)) {
-    .check_count(n_dims, "n_dims", "make_dist_config", min = 1L)
-    weights <- rep(1.0, as.integer(n_dims))
+  if (!is.null(salience_weights)) {
+    if (!is.numeric(salience_weights) || length(salience_weights) < 1L ||
+        anyNA(salience_weights)) {
+      stop(
+        "make_dist_config: salience_weights must be a numeric vector with at ",
+        "least one value (one per dimension) and no NA, but got ",
+        .describe_value(salience_weights), ". Supply for example ",
+        "salience_weights = c(1, 1), or leave salience_weights = NULL for a ",
+        "weight of 1 on every dimension.",
+        call. = FALSE
+      )
+    }
+    salience_weights <- as.double(salience_weights)
   }
-  if (!is.numeric(weights) || length(weights) < 1L || anyNA(weights)) {
+  .check_number(order_p, "order_p", "make_dist_config")
+  list(
+    distance_type    = type_int,
+    salience_weights = salience_weights,
+    order_p          = as.double(order_p)
+  )
+}
+
+# The distance configuration in the form the C glue reads: build_dist_config()
+# in src/scs_r_helpers.h takes the elements by position (distance_type,
+# weights, n_weights, order_p), so do not reorder. dist_config = NULL is the
+# default configuration. A configuration without salience weights gets a
+# weight of 1 on each of the n_dims dimensions of the data (the Python
+# binding does the same in _to_cffi_dist).
+.dist_cfg <- function(dist_config, n_dims = 2L) {
+  if (is.null(dist_config)) dist_config <- make_dist_config()
+  if (!is.list(dist_config) ||
+      !all(c("distance_type", "salience_weights", "order_p") %in%
+             names(dist_config))) {
     stop(
-      "make_dist_config: weights must be a numeric vector with at least one ",
-      "value (one per dimension) and no NA, but got ",
-      .describe_value(weights), ". Supply for example weights = c(1, 1), or ",
-      "leave weights = NULL and set n_dims.",
+      "dist_config must be a distance configuration made with ",
+      "make_dist_config(), but got ", .describe_value(dist_config),
+      ". Build it with make_dist_config(), or leave dist_config out for ",
+      "Euclidean distance with a weight of 1 on every dimension.",
       call. = FALSE
     )
   }
-  .check_number(order_p, "order_p", "make_dist_config")
-  weights <- as.double(weights)
-  # Element order matches build_dist_config() in src/scs_r_helpers.h.
+  w <- dist_config[["salience_weights"]]
+  if (is.null(w)) w <- rep(1.0, as.integer(n_dims))
   list(
-    distance_type = type_int,
-    weights       = weights,
-    n_weights     = length(weights),
-    order_p       = as.double(order_p)
+    distance_type = dist_config[["distance_type"]],
+    weights       = w,
+    n_weights     = length(w),
+    order_p       = dist_config[["order_p"]]
   )
 }
 
@@ -329,7 +354,7 @@ make_competition_engine_config <- function(
 .check_alt_index <- function(alt, n_alts, fn) {
   if (!.is_whole_in(alt, 1, n_alts)) {
     stop(
-      fn, ": alt is ",
+      fn, ": alt_index is ",
       if (is.numeric(alt) && length(alt) == 1L && !is.na(alt)) {
         format(alt)
       } else {

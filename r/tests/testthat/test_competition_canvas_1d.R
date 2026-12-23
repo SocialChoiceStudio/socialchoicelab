@@ -11,7 +11,7 @@
     competitor_positions = c(0.0, 2.0),
     strategy_kinds       = c("sticker", "sticker"),
     voter_ideals         = .voters_1d,
-    dist_config          = make_dist_config(n_dims = 1L),
+    dist_config          = make_dist_config(),
     engine_config        = make_competition_engine_config(
       seat_count  = 1L,
       seat_rule   = "plurality_top_k",
@@ -136,7 +136,7 @@ test_that("1D IC boundaries are symmetric around the voter ideal", {
     competitor_positions = 0.0,
     strategy_kinds       = "sticker",
     voter_ideals         = 0.5,
-    dist_config          = make_dist_config(n_dims = 1L),
+    dist_config          = make_dist_config(),
     engine_config        = make_competition_engine_config(
       seat_count  = 1L,
       seat_rule   = "plurality_top_k",
@@ -149,7 +149,7 @@ test_that("1D IC boundaries are symmetric around the voter ideal", {
     voters         = 0.5,
     compute_ic     = TRUE,
     ic_loss_config = make_loss_config(loss_type = "linear", sensitivity = 1.0),
-    ic_dist_config = make_dist_config(n_dims = 1L),
+    ic_dist_config = make_dist_config(),
     width          = 900L,
     height         = 400L
   )

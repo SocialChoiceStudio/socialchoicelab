@@ -84,7 +84,7 @@ def test_settings_message_names_the_class_the_field_and_the_value():
 
 
 def test_settings_empty_or_bad_weights_are_rejected():
-    with pytest.raises(scl.SCSError):
+    with pytest.raises(ValueError, match="dist_config has 0 salience weights"):
         scl.calculate_distance([0.0, 0.0], [3.0, 4.0], scl.DistanceConfig(salience_weights=[]))
     with pytest.raises(ValueError, match="each salience weight must be a single number"):
         scl.calculate_distance(
@@ -106,9 +106,12 @@ def test_settings_valid_values_are_still_accepted():
 
 
 def test_calculate_distance_rejects_points_that_do_not_match():
-    with pytest.raises(ValueError, match="alt_point has 3"):
+    with pytest.raises(ValueError, match="alt has 3"):
         scl.calculate_distance([0.0, 0.0], [3.0, 4.0, 5.0])
-    with pytest.raises(scl.SCSError, match="n_weights must equal n_dims"):
+    with pytest.raises(
+        ValueError,
+        match="dist_config has 1 salience weights, but the points have 2 coordinates",
+    ):
         scl.calculate_distance(
             [0.0, 0.0], [3.0, 4.0], scl.DistanceConfig(salience_weights=[1.0])
         )
@@ -129,19 +132,19 @@ _VOTERS3 = [0.0, 0.0, 1.0, 0.0, 5.0, 0.0]
 
 def test_weighted_majority_prefers_2d_needs_one_weight_per_voter():
     with pytest.raises(ValueError) as info:
-        scl.weighted_majority_prefers_2d(0, 0, 1, 0, _VOTERS3, [1.0])
+        scl.weighted_majority_prefers_2d([0, 0], [1, 0], _VOTERS3, [1.0])
     assert str(info.value) == (
         "weighted_majority_prefers_2d: weights has length 1 but there are 3 "
         "voters. Supply exactly one weight per voter."
     )
     with pytest.raises(ValueError, match="weights has length 4 but there are 3 voters"):
-        scl.weighted_majority_prefers_2d(0, 0, 1, 0, _VOTERS3, [1.0, 1.0, 1.0, 1.0])
+        scl.weighted_majority_prefers_2d([0, 0], [1, 0], _VOTERS3, [1.0, 1.0, 1.0, 1.0])
     with pytest.raises(ValueError, match="weights has length 0 but there are 3 voters"):
-        scl.weighted_majority_prefers_2d(0, 0, 1, 0, _VOTERS3, [])
+        scl.weighted_majority_prefers_2d([0, 0], [1, 0], _VOTERS3, [])
     # With the right number of weights the answer is the known one: only the
     # voter at (0, 0) prefers A, which is 1 of 3 and less than half.
-    assert scl.weighted_majority_prefers_2d(0, 0, 1, 0, _VOTERS3, [1.0, 1.0, 1.0]) is False
-    assert scl.weighted_majority_prefers_2d(0, 0, 1, 0, _VOTERS3, [5.0, 1.0, 1.0]) is True
+    assert scl.weighted_majority_prefers_2d([0, 0], [1, 0], _VOTERS3, [1.0, 1.0, 1.0]) is False
+    assert scl.weighted_majority_prefers_2d([0, 0], [1, 0], _VOTERS3, [5.0, 1.0, 1.0]) is True
 
 
 def test_weighted_majority_prefers_2d_does_not_read_past_a_short_view():
@@ -149,19 +152,19 @@ def test_weighted_majority_prefers_2d_does_not_read_past_a_short_view():
     # the next two values of `big` as weights and returned True.
     big = np.array([5.0, 1.0, 1.0, 9.0, 9.0])
     with pytest.raises(ValueError, match="weights has length 1 but there are 3 voters"):
-        scl.weighted_majority_prefers_2d(0, 0, 1, 0, _VOTERS3, big[:1])
+        scl.weighted_majority_prefers_2d([0, 0], [1, 0], _VOTERS3, big[:1])
 
 
 def test_weighted_winset_2d_needs_one_weight_per_voter():
     with pytest.raises(ValueError) as info:
-        scl.weighted_winset_2d(0.0, 0.0, _VOTERS3, [1.0])
+        scl.weighted_winset_2d([0.0, 0.0], _VOTERS3, [1.0])
     assert str(info.value) == (
         "weighted_winset_2d: weights has length 1 but there are 3 voters. "
         "Supply exactly one weight per voter."
     )
     with pytest.raises(ValueError, match="weights has length 5 but there are 3 voters"):
-        scl.weighted_winset_2d(0.0, 0.0, _VOTERS3, [1.0] * 5)
-    ws = scl.weighted_winset_2d(0.0, 0.0, [-1, -1, 1, -1, 1, 1], [1.0, 1.0, 1.0])
+        scl.weighted_winset_2d([0.0, 0.0], _VOTERS3, [1.0] * 5)
+    ws = scl.weighted_winset_2d([0.0, 0.0], [-1, -1, 1, -1, 1, 1], [1.0, 1.0, 1.0])
     assert isinstance(ws, scl.Winset)
 
 
