@@ -15,6 +15,8 @@
 
 - [ ] Build-verify `app/Dockerfile`.
 - [ ] Demo `r/competition_2D_demo_3Cand.R` line 20 calls `make_voter_sampler("uniform", lo = -.75, .75)`. The unnamed `.75` goes to `mean`, so `hi` stays 1 and the voters are drawn from -0.75 to 1 instead of -0.75 to 0.75. Write `hi = .75`. Seen during F17; it only changes that demo's picture.
+- [ ] Return shapes still follow each language's habits (seen during F19, not changed there). No Condorcet winner is `NA` in R and `None` in Python (`condorcet_winner_2d`, `condorcet_winner_profile`); a point (`centroid_2d`, `marginal_median_2d`, `geometric_mean_2d`) is a named list `list(x, y)` in R and a tuple in Python; `dims()` is a named list in R and a tuple in Python. A script moved between the languages stops with an error at that line; it does not compute a wrong number. Decide whether these stay as language habits or get one shape.
+- [ ] The generated sites under `r/docs/`, `r/inst/doc/` and `docs/site/` still show the argument names from before F19 (and F17). Rebuild them when the fix packages that rename things are done.
 - [ ] Decide: hosting provider for the web app.
 - [ ] Decide: when and how to run the user pilot.
 - [ ] Decide: how to handle the 31 scenarios with no status quo point (let users click one, or add real ones from the literature). See `docs/architecture/hosted_mvp_design.md` § "Expanding scenario coverage".
