@@ -454,7 +454,8 @@ def _html_from_payload(payload, width, height):
         )
     js_core = _CORE_JS_PATH.read_text(encoding="utf-8")
     js_player = _COMPETITION_JS_PATH.read_text(encoding="utf-8")
-    json_payload = json.dumps(payload)
+    # allow_nan=False: the bare word NaN is not JSON and must not reach a page.
+    json_payload = json.dumps(payload, allow_nan=False)
     title = payload.get("title", "Competition Trajectories")
     w = str(int(width))
     h = str(int(height))
@@ -543,6 +544,154 @@ def _html_from_spatial_payload(payload: dict, width: int, height: int) -> str:
     ])
 
 
+# The version of the .scsview file layout that this package writes and reads.
+_SCSVIEW_VERSION = 2
+
+
+def _json_kind(x) -> str:
+    """What kind of JSON value ``x`` is, in the words R's loader uses."""
+    if x is None:
+        return "null"
+    if isinstance(x, dict):
+        return "an object"
+    if isinstance(x, list):
+        return "a list"
+    if isinstance(x, str):
+        return "text"
+    if isinstance(x, bool):
+        return "true or false"
+    if isinstance(x, (int, float)):
+        return "a number"
+    return "an unknown value"
+
+
+def _json_has(field: str, x) -> str:
+    """The clause that says what a file holds in ``field``.
+
+    Text is shown in double quotes, so the text "2" and the number 2 read
+    differently: ``has version "1"``, ``has version 3``, ``has a list as its
+    version``, ``has no version``.
+    """
+    if x is None:
+        return f"has no {field}"
+    if isinstance(x, str):
+        return f'has {field} "{x}"'
+    if isinstance(x, bool):
+        return f"has {field} {'true' if x else 'false'}"
+    if isinstance(x, (int, float)):
+        return f"has {field} {x:.15g}"
+    return f"has {_json_kind(x)} as its {field}"
+
+
+def _is_json_number(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _refuse_json_constant(name):
+    raise ValueError(name)
+
+
+def _read_scsview(path, check_width: bool, check_height: bool) -> dict:
+    """Read and check a ``.scsview`` file and return its envelope.
+
+    Every check gives one sentence, the same as R's ``.read_scsview``: what
+    failed, what the file holds, and how to fix it.
+    """
+    head = f"load_competition_canvas: '{path}' "
+    fix = (
+        " Build the animation again with animate_competition_canvas() "
+        "and save it."
+    )
+    try:
+        # parse_constant: NaN and Infinity are not JSON; R refuses them too.
+        envelope = json.loads(
+            Path(path).read_text(encoding="utf-8"),
+            parse_constant=_refuse_json_constant,
+        )
+    except (ValueError, RecursionError):
+        raise ValueError(
+            head + "is not a JSON file, so it is not a competition canvas "
+            "file." + fix
+        ) from None
+    if not isinstance(envelope, dict):
+        raise ValueError(
+            head + f"holds {_json_kind(envelope)} at the top level, but a "
+            "competition canvas file is a JSON object with the fields "
+            "format, version and payload." + fix
+        )
+    fmt = envelope.get("format")
+    if fmt != "scsview" or not isinstance(fmt, str):
+        raise ValueError(
+            head + _json_has("format", fmt) + ", but a competition canvas "
+            'file has format "scsview". Is this file a competition canvas '
+            "file?"
+        )
+    ver = envelope.get("version")
+    if not (_is_json_number(ver) and ver == _SCSVIEW_VERSION):
+        raise ValueError(
+            head + _json_has("version", ver)
+            + f"; this package reads version {_SCSVIEW_VERSION}." + fix
+        )
+    payload = envelope.get("payload")
+    if not isinstance(payload, dict):
+        has = (
+            "has no payload" if payload is None
+            else f"has a payload that is {_json_kind(payload)}"
+        )
+        raise ValueError(
+            head + has + ", but the payload must be a JSON object." + fix
+        )
+    for field in ("rounds", "positions", "vote_shares", "competitor_names"):
+        value = payload.get(field)
+        if not isinstance(value, list):
+            what = "missing" if value is None else _json_kind(value)
+            raise ValueError(
+                head + f"has a payload in which {field} is {what}, but the "
+                "player needs the lists rounds, positions, vote_shares and "
+                "competitor_names." + fix
+            )
+    n_frames = len(payload["rounds"])
+    for field in (
+        "positions", "vote_shares", "seat_holder_indices", "overlays_frames",
+        "winset_intervals_1d", "indifference_curves",
+    ):
+        value = payload.get(field)
+        if value is None:
+            continue
+        if not isinstance(value, list):
+            raise ValueError(
+                head + f"has a payload in which {field} is "
+                f"{_json_kind(value)}, but it must be a list with one entry "
+                "per frame." + fix
+            )
+        if len(value) != n_frames:
+            raise ValueError(
+                head + f"has {n_frames} entries in rounds but {len(value)} "
+                f"in {field}, and every per-frame list must have the same "
+                "length." + fix
+            )
+    sizes = (["width"] if check_width else []) + (
+        ["height"] if check_height else []
+    )
+    for field in sizes:
+        value = envelope.get(field)
+        if value is None:
+            continue
+        ok = (
+            _is_json_number(value) and math.isfinite(value)
+            and value >= 1 and value == math.floor(value)
+        )
+        if not ok:
+            raise ValueError(
+                head + _json_has(field, value) + ", but a stored size "
+                "must be a whole number of at least 1, or null. Pass width "
+                "and height to load_competition_canvas(), or build the "
+                "animation again with animate_competition_canvas() and save "
+                "it."
+            )
+    return envelope
+
+
 def _save_scsview(payload, width, height, payload_path):
     """Write the canvas payload envelope to a .scsview JSON file."""
     import datetime
@@ -555,14 +704,17 @@ def _save_scsview(payload, width, height, payload_path):
     created = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     envelope = {
         "format":    "scsview",
-        "version":   "1",
+        "version":   _SCSVIEW_VERSION,
         "created":   created,
         "generator": f"socialchoicelab/python/{gen_ver}",
         "width":     int(width),
         "height":    int(height),
         "payload":   payload,
     }
-    Path(payload_path).write_text(json.dumps(envelope), encoding="utf-8")
+    # allow_nan=False: the bare word NaN is not JSON, and R cannot read it.
+    Path(payload_path).write_text(
+        json.dumps(envelope, allow_nan=False), encoding="utf-8"
+    )
 
 
 def _animate_competition_canvas_1d(
@@ -742,10 +894,13 @@ def _animate_competition_canvas_1d(
                     out_lo, out_hi, err_buf, len(err_buf)
                 )
                 _check(rc, err_buf)
-                import math
+                # An empty winset comes back as NaN. JSON has no NaN, so
+                # the two ends are sent as null, as in R.
+                lo, hi = float(out_lo[0]), float(out_hi[0])
+                ws_empty = not (math.isfinite(lo) and math.isfinite(hi))
                 frame_ws.append({
-                    "lo": float(out_lo[0]),
-                    "hi": float(out_hi[0]),
+                    "lo": None if ws_empty else lo,
+                    "hi": None if ws_empty else hi,
                     "competitor_idx": s,
                 })
             ws_data.append(frame_ws)
@@ -1239,9 +1394,12 @@ def animate_competition_canvas(
         "trail":                trail,
         "trail_length":         trail_len,
         "title":                title,
-        "overlays_static":      _serialise_overlays_static(overlays),
         "seat_holder_indices":  seat_holder_indices,
     }
+    # No static overlays: the key is left out, as in R and in the 1D payload.
+    overlays_serialised = _serialise_overlays_static(overlays)
+    if overlays_serialised is not None:
+        payload["overlays_static"] = overlays_serialised
     overlays_frames = _build_overlays_frames(
         len(frame_names),
         ic_data=ic_data_payload,
@@ -1275,8 +1433,22 @@ def load_competition_canvas(path, width=None, height=None):
     path:
         Path to a ``.scsview`` JSON file.
     width, height:
-        Widget dimensions in pixels.  ``None`` uses the values stored in the
-        file.
+        Widget dimensions in pixels.  ``None`` uses the value stored in the
+        file, or 900 by 800 when the file stores ``null`` (an R widget saved
+        without an explicit size).
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
+    ValueError
+        If the file is not a version 2 ``.scsview`` file.  The file must have
+        ``format`` ``"scsview"`` and ``version`` 2; a file with any other
+        version, including the files written before version 2, is refused
+        (build the animation again and save it).  A file that is not JSON,
+        has no payload, lacks a list the player needs, or holds per-frame
+        lists of different lengths is refused with a sentence that says what
+        the file holds.
 
     Returns
     -------
@@ -1295,14 +1467,9 @@ def load_competition_canvas(path, width=None, height=None):
         raise FileNotFoundError(
             f"load_competition_canvas: file not found: {path}"
         )
-    envelope = json.loads(p.read_text(encoding="utf-8"))
-    fmt = envelope.get("format")
-    if fmt != "scsview":
-        raise ValueError(
-            f"load_competition_canvas: unexpected format {fmt!r} "
-            f"(expected 'scsview'). "
-            f"Is '{path}' a competition canvas file?"
-        )
+    envelope = _read_scsview(
+        path, check_width=width is None, check_height=height is None
+    )
     payload = envelope["payload"]
     w = width  if width  is not None else envelope.get("width")  or 900
     h = height if height is not None else envelope.get("height") or 800

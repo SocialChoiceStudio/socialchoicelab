@@ -55,7 +55,7 @@ test_that("save_competition_canvas writes a valid .scsview file (1D)", {
   expect_true(file.exists(tmp))
   raw <- jsonlite::read_json(tmp, simplifyVector = FALSE)
   expect_equal(raw$format, "scsview")
-  expect_equal(raw$version, "1")
+  expect_identical(raw$version, 2L)
   expect_true(!is.null(raw$created))
   expect_true(startsWith(raw$generator, "socialchoicelab/r/"))
   expect_equal(raw$width,  900L)
@@ -158,6 +158,7 @@ test_that("load_competition_canvas errors on wrong format", {
   jsonlite::write_json(list(format = "other", payload = list()), tmp, auto_unbox = TRUE)
   expect_error(
     load_competition_canvas(tmp),
-    "unexpected format"
+    "has format \"other\", but a competition canvas file has format",
+    fixed = TRUE
   )
 })

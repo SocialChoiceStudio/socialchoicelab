@@ -64,7 +64,8 @@ def test_payload_path_writes_scsview_file_1d():
         assert Path(tmp).exists()
         envelope = json.loads(Path(tmp).read_text())
         assert envelope["format"] == "scsview"
-        assert envelope["version"] == "1"
+        assert envelope["version"] == 2
+        assert isinstance(envelope["version"], int)
         assert "created" in envelope
         assert envelope["generator"].startswith("socialchoicelab/python/")
         assert envelope["width"] == 900
@@ -202,7 +203,7 @@ def test_load_competition_canvas_wrong_format():
         json.dump({"format": "other", "payload": {}}, f)
         tmp = f.name
     try:
-        with pytest.raises(ValueError, match="unexpected format"):
+        with pytest.raises(ValueError, match='has format "other"'):
             sclp.load_competition_canvas(tmp)
     finally:
         Path(tmp).unlink(missing_ok=True)

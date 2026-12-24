@@ -194,10 +194,62 @@
     return data;
   }
 
+  /**
+   * True when an entry of winset_intervals_1d has no interval to draw. An
+   * empty 1D winset is sent with lo and hi set to null. isNaN(null) is false
+   * in JavaScript, so the ends are tested with isFiniteNumber: a missing
+   * entry, null, NaN, text and an infinite end all count as empty.
+   */
+  function isEmptyInterval(entry) {
+    return !entry || !isFiniteNumber(entry.lo) || !isFiniteNumber(entry.hi);
+  }
+
+  /**
+   * Check that the per-frame lists of a competition payload have one length.
+   * rounds, positions and vote_shares must be lists; seat_holder_indices,
+   * overlays_frames, winset_intervals_1d and indifference_curves are checked
+   * when present. Returns null when the payload can be played, or one
+   * sentence for the reader of the page.
+   */
+  function frameCountProblem(data) {
+    var fix = " Build the animation again with animate_competition_canvas().";
+    if (!data || typeof data !== "object") {
+      return "This animation cannot be shown: it has no data." + fix;
+    }
+    var needed = ["rounds", "positions", "vote_shares"];
+    for (var i = 0; i < needed.length; i++) {
+      if (!Array.isArray(data[needed[i]])) {
+        return "This animation cannot be shown: its data has no list named " +
+          needed[i] + "." + fix;
+      }
+    }
+    var n = data.rounds.length;
+    var lists = ["positions", "vote_shares", "seat_holder_indices",
+                 "overlays_frames", "winset_intervals_1d",
+                 "indifference_curves"];
+    for (var j = 0; j < lists.length; j++) {
+      var v = data[lists[j]];
+      if (v === null || v === undefined) continue;
+      if (!Array.isArray(v)) {
+        return "This animation cannot be shown: its data field " + lists[j] +
+          " is not a list." + fix;
+      }
+      if (v.length !== n) {
+        return "This animation cannot be shown: rounds has " + n +
+          " entries but " + lists[j] + " has " + v.length +
+          " entries, and every per-frame list must have the same length." +
+          fix;
+      }
+    }
+    return null;
+  }
+
   global.ScsCanvasCore = {
     asArray: asArray,
     arrayFields: arrayFields,
     isFiniteNumber: isFiniteNumber,
+    isEmptyInterval: isEmptyInterval,
+    frameCountProblem: frameCountProblem,
     dropNonFinitePoints: dropNonFinitePoints,
     FONT: FONT,
     MONO: MONO,

@@ -22,3 +22,12 @@ Cutlines, etc.) to a JSON file with metadata.  The file can be reloaded
 later with \code{\link{load_competition_canvas}} without recomputing
 anything.  R and Python packages can read each other's files.
 }
+\details{
+The file is a JSON object with the fields \code{format} (always
+\code{"scsview"}), \code{version} (the number 2), \code{created},
+\code{generator}, \code{width}, \code{height} and \code{payload}.  A widget
+built without an explicit size stores \code{null} for \code{width} and
+\code{height}.  Numbers are written with 17 significant digits, so a
+loaded file holds exactly the numbers that were computed.  An empty 1D
+winset is stored with \code{lo} and \code{hi} set to \code{null}.
+}

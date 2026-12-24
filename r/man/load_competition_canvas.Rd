@@ -10,8 +10,8 @@ load_competition_canvas(path, width = NULL, height = NULL)
 \item{path}{Path to a \code{.scsview} JSON file.}
 
 \item{width, height}{Widget dimensions in pixels.  \code{NULL} uses the
-values stored in the file (or package defaults when those are also
-\code{NULL}).}
+value stored in the file, or the package default when the file stores
+\code{null} (a widget saved without an explicit size).}
 }
 \value{
 An \code{htmlwidget} of class \code{competition_canvas}.
@@ -21,4 +21,12 @@ Reads a file written by \code{\link{save_competition_canvas}} (or its Python
 equivalent) and returns an \code{htmlwidget} that can be displayed in the
 RStudio Viewer, Shiny, or R Markdown, or saved to a standalone HTML file
 with \code{htmlwidgets::saveWidget()}.
+}
+\details{
+The file must have \code{format} \code{"scsview"} and \code{version} 2.
+A file with any other version, including the files written before version
+2, is refused; build the animation again and save it.  A file that is not
+JSON, has no payload, lacks a list the player needs, or holds per-frame
+lists of different lengths is refused with a sentence that says what the
+file holds.
 }

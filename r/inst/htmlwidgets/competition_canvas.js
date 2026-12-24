@@ -710,7 +710,28 @@
 
   // ── Data & frame control ───────────────────────────────────────────────────
 
+  /**
+   * Replace the widget with one sentence when its data cannot be played.
+   * The data is dropped, so every handler that tests this.data does nothing.
+   */
+  CompetitionCanvas.prototype.showProblem = function(message) {
+    this.playing = false;
+    this.data = null;
+    var box = document.createElement("div");
+    box.className = "scs-canvas-problem";
+    box.style.cssText = "padding:16px;font-family:" + FONT +
+      ";font-size:14px;line-height:1.4;color:#7a1f1f;background:#fff;";
+    box.textContent = message;
+    this.container.innerHTML = "";
+    this.container.appendChild(box);
+  };
+
   CompetitionCanvas.prototype.setData = function(data) {
+    var problem = ScsCanvasCore.frameCountProblem(data);
+    if (problem) {
+      this.showProblem(problem);
+      return;
+    }
     this.data         = data;
     this.mode1d       = (data.n_dims === 1);
     this.slider.max   = Math.max(0, data.rounds.length - 1);
@@ -1715,7 +1736,7 @@
       var wsBandH   = 32;           // icBot (lineY+10) - icTop (lineY-22) = 32
       for (var wsi = 0; wsi < wsFrame1d.length; wsi++) {
         var wsEntry = wsFrame1d[wsi];
-        if (!wsEntry || isNaN(wsEntry.lo) || isNaN(wsEntry.hi)) continue;
+        if (ScsCanvasCore.isEmptyInterval(wsEntry)) continue;
         var wcol  = parseRGBA(data.competitor_colors[wsEntry.competitor_idx] || "rgba(128,128,128,0.9)");
         var wsX0  = this.xToPx1d(wsEntry.lo);
         var wsX1  = this.xToPx1d(wsEntry.hi);
@@ -1982,9 +2003,9 @@
         if (wsf1d && wsf1d.length > 0) {
           for (var wsk = 0; wsk < wsf1d.length; wsk++) {
             var wse1d = wsf1d[wsk];
-            var wsLen = (!wse1d || isNaN(wse1d.lo) || isNaN(wse1d.hi))
+            var wsLen = ScsCanvasCore.isEmptyInterval(wse1d)
               ? null : Math.abs(wse1d.hi - wse1d.lo);
-            var wsLbl = wsf1d.length > 1
+            var wsLbl = (wsf1d.length > 1 && wse1d)
               ? ("Cand " + (wse1d.competitor_idx + 1) + " length")
               : "Length";
             drawStat1dRow(wsLbl, wsLen !== null ? wsLen.toFixed(4) : "empty", curY1d);

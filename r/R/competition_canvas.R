@@ -67,6 +67,12 @@ NULL
   result
 }
 
+# Frame labels: "Round 1", ..., "Round n", then "Final". sprintf() gives no
+# label for zero rounds; paste("Round", integer(0)) would give "Round ".
+.competition_frame_names <- function(n_rounds) {
+  c(sprintf("Round %d", seq_len(n_rounds)), "Final")
+}
+
 .flat_path_to_ring <- function(path_flat) {
   vals <- as.double(unname(path_flat))
   if (length(vals) < 2L) return(list())
@@ -80,7 +86,11 @@ NULL
                                    ic_indices = NULL,
                                    winsets = NULL,
                                    candidate_regions = NULL) {
-  frames <- replicate(as.integer(n_frames), list(), simplify = FALSE)
+  # A frame is a JSON object. An empty named list is written as {}, as in
+  # Python; a plain list() would be written as [].
+  frames <- replicate(as.integer(n_frames),
+                      structure(list(), names = character(0)),
+                      simplify = FALSE)
 
   if (!is.null(ic_data)) {
     for (frame_i in seq_along(ic_data)) {
@@ -162,7 +172,7 @@ NULL
 
   positions <- lapply(seq_len(n_rounds), function(r) trace$round_positions(r))
   positions[[n_rounds + 1L]] <- trace$final_positions()
-  frame_names <- c(paste("Round", seq_len(n_rounds)), "Final")
+  frame_names <- .competition_frame_names(n_rounds)
 
   vote_shares_list <- lapply(seq_len(n_rounds), function(r) {
     unname(as.list(trace$round_vote_shares(r)))
@@ -304,9 +314,12 @@ NULL
         s      <- unname(seat_idxs[s_i])
         seat_x <- unname(pos_mat[s, 1L])
         iv     <- .Call("r_scs_winset_interval_1d", voters_x_dbl, as.double(seat_x))
+        # An empty winset comes back as NaN. JSON has no NaN, so the two
+        # ends are sent as null, as in Python.
+        ws_empty <- !all(is.finite(iv))
         frame_ws[[s_i]] <- list(
-          lo             = unname(iv[1L]),
-          hi             = unname(iv[2L]),
+          lo             = if (ws_empty) NULL else unname(iv[1L]),
+          hi             = if (ws_empty) NULL else unname(iv[2L]),
           competitor_idx = s - 1L
         )
       }
@@ -551,7 +564,7 @@ animate_competition_canvas <- function(trace,
   vxy <- .flat_to_xy(voters)
   positions <- lapply(seq_len(d$n_rounds), function(r) trace$round_positions(r))
   positions[[d$n_rounds + 1L]] <- trace$final_positions()
-  frame_names <- c(paste("Round", seq_len(d$n_rounds)), "Final")
+  frame_names <- .competition_frame_names(d$n_rounds)
 
   vote_shares_list <- lapply(seq_len(d$n_rounds), function(r) {
     unname(as.list(trace$round_vote_shares(r)))
@@ -789,6 +802,14 @@ animate_competition_canvas <- function(trace,
 #' later with \code{\link{load_competition_canvas}} without recomputing
 #' anything.  R and Python packages can read each other's files.
 #'
+#' The file is a JSON object with the fields \code{format} (always
+#' \code{"scsview"}), \code{version} (the number 2), \code{created},
+#' \code{generator}, \code{width}, \code{height} and \code{payload}.  A widget
+#' built without an explicit size stores \code{null} for \code{width} and
+#' \code{height}.  Numbers are written with 17 significant digits, so a
+#' loaded file holds exactly the numbers that were computed.  An empty 1D
+#' winset is stored with \code{lo} and \code{hi} set to \code{null}.
+#'
 #' @param widget An \code{htmlwidget} returned by
 #'   \code{\link{animate_competition_canvas}}.
 #' @param path Path to the output file.  By convention use the
@@ -804,7 +825,7 @@ save_competition_canvas <- function(widget, path) {
   }
   envelope <- list(
     format    = "scsview",
-    version   = "1",
+    version   = .scsview_version,
     created   = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     generator = paste0("socialchoicelab/r/",
                        utils::packageVersion("socialchoicelab")),
@@ -812,8 +833,129 @@ save_competition_canvas <- function(widget, path) {
     height    = widget$height,
     payload   = widget$x
   )
-  jsonlite::write_json(envelope, path, auto_unbox = TRUE, digits = NA)
+  # null = "null": a missing size is written as null, not {}.
+  # na = "null": JSON has no NaN.
+  # digits = I(17): 17 significant digits give back the same double.
+  jsonlite::write_json(envelope, path, auto_unbox = TRUE, digits = I(17),
+                       null = "null", na = "null")
   invisible(path)
+}
+
+# The version of the .scsview file layout that this package writes and reads.
+.scsview_version <- 2L
+
+# What kind of JSON value an R object read with simplifyVector = FALSE is.
+# The words are the ones Python's loader uses.
+.json_kind <- function(x) {
+  if (is.null(x)) return("null")
+  if (is.list(x)) {
+    return(if (is.null(names(x))) "a list" else "an object")
+  }
+  if (is.character(x)) return("text")
+  if (is.logical(x)) return("true or false")
+  if (is.numeric(x)) return("a number")
+  "an unknown value"
+}
+
+# The clause that says what a file holds in `field`. Text is shown in double
+# quotes, so the text "2" and the number 2 read differently: has version "1",
+# has version 3, has a list as its version, has no version.
+.json_has <- function(field, x) {
+  if (is.null(x)) return(paste0("has no ", field))
+  if (is.character(x)) return(paste0("has ", field, " \"", x, "\""))
+  if (is.logical(x)) {
+    return(paste0("has ", field, " ", if (isTRUE(x)) "true" else "false"))
+  }
+  if (is.numeric(x)) return(paste0("has ", field, " ", sprintf("%.15g", x)))
+  paste0("has ", .json_kind(x), " as its ", field)
+}
+
+.json_is_list <- function(x) is.list(x) && is.null(names(x))
+.json_is_object <- function(x) is.list(x) && !is.null(names(x))
+
+# Read and check a .scsview file. Returns the envelope. Every check gives one
+# sentence, the same as Python's _read_scsview: what failed, what the file
+# holds, and how to fix it.
+.read_scsview <- function(path, check_width, check_height) {
+  head <- paste0("load_competition_canvas: '", path, "' ")
+  fix <- paste0(" Build the animation again with ",
+                "animate_competition_canvas() and save it.")
+  parsed <- tryCatch(
+    list(value = jsonlite::read_json(path, simplifyVector = FALSE)),
+    error = function(e) NULL
+  )
+  if (is.null(parsed)) {
+    stop(head, "is not a JSON file, so it is not a competition canvas file.",
+         fix, call. = FALSE)
+  }
+  envelope <- parsed$value
+  if (!.json_is_object(envelope)) {
+    stop(head, "holds ", .json_kind(envelope), " at the top level, but a ",
+         "competition canvas file is a JSON object with the fields format, ",
+         "version and payload.", fix, call. = FALSE)
+  }
+  fmt <- envelope[["format"]]
+  if (!identical(fmt, "scsview")) {
+    stop(head, .json_has("format", fmt),
+         ", but a competition canvas file has format \"scsview\". ",
+         "Is this file a competition canvas file?", call. = FALSE)
+  }
+  ver <- envelope[["version"]]
+  ver_ok <- is.numeric(ver) && length(ver) == 1L && ver == .scsview_version
+  if (!ver_ok) {
+    stop(head, .json_has("version", ver),
+         "; this package reads version ", .scsview_version, ".", fix,
+         call. = FALSE)
+  }
+  payload <- envelope[["payload"]]
+  if (!.json_is_object(payload)) {
+    stop(head, if (is.null(payload)) "has no payload" else
+           paste0("has a payload that is ", .json_kind(payload)),
+         ", but the payload must be a JSON object.", fix, call. = FALSE)
+  }
+  needed <- c("rounds", "positions", "vote_shares", "competitor_names")
+  for (field in needed) {
+    value <- payload[[field]]
+    if (!.json_is_list(value)) {
+      stop(head, "has a payload in which ", field, " is ",
+           if (is.null(value)) "missing" else .json_kind(value),
+           ", but the player needs the lists rounds, positions, vote_shares ",
+           "and competitor_names.", fix, call. = FALSE)
+    }
+  }
+  n_frames <- length(payload[["rounds"]])
+  per_frame <- c("positions", "vote_shares", "seat_holder_indices",
+                 "overlays_frames", "winset_intervals_1d",
+                 "indifference_curves")
+  for (field in per_frame) {
+    value <- payload[[field]]
+    if (is.null(value)) next
+    if (!.json_is_list(value)) {
+      stop(head, "has a payload in which ", field, " is ", .json_kind(value),
+           ", but it must be a list with one entry per frame.", fix,
+           call. = FALSE)
+    }
+    if (length(value) != n_frames) {
+      stop(head, "has ", n_frames, " entries in rounds but ", length(value),
+           " in ", field, ", and every per-frame list must have the same ",
+           "length.", fix, call. = FALSE)
+    }
+  }
+  sizes <- c(if (check_width) "width", if (check_height) "height")
+  for (field in sizes) {
+    value <- envelope[[field]]
+    if (is.null(value)) next
+    ok <- is.numeric(value) && length(value) == 1L && is.finite(value) &&
+      value >= 1 && value == floor(value)
+    if (!ok) {
+      stop(head, .json_has(field, value), ", but a stored size ",
+           "must be a whole number of at least 1, or null. Pass width and ",
+           "height to load_competition_canvas(), or build the animation ",
+           "again with animate_competition_canvas() and save it.",
+           call. = FALSE)
+    }
+  }
+  envelope
 }
 
 #' Load a competition canvas from a .scsview file
@@ -823,29 +965,29 @@ save_competition_canvas <- function(widget, path) {
 #' RStudio Viewer, Shiny, or R Markdown, or saved to a standalone HTML file
 #' with \code{htmlwidgets::saveWidget()}.
 #'
+#' The file must have \code{format} \code{"scsview"} and \code{version} 2.
+#' A file with any other version, including the files written before version
+#' 2, is refused; build the animation again and save it.  A file that is not
+#' JSON, has no payload, lacks a list the player needs, or holds per-frame
+#' lists of different lengths is refused with a sentence that says what the
+#' file holds.
+#'
 #' @param path Path to a \code{.scsview} JSON file.
 #' @param width,height Widget dimensions in pixels.  \code{NULL} uses the
-#'   values stored in the file (or package defaults when those are also
-#'   \code{NULL}).
+#'   value stored in the file, or the package default when the file stores
+#'   \code{null} (a widget saved without an explicit size).
 #' @return An \code{htmlwidget} of class \code{competition_canvas}.
 #' @export
 load_competition_canvas <- function(path, width = NULL, height = NULL) {
   if (!file.exists(path)) {
     stop("load_competition_canvas: file not found: ", path)
   }
-  envelope <- jsonlite::read_json(path, simplifyVector = FALSE)
-  if (!identical(envelope$format, "scsview")) {
-    stop(
-      "load_competition_canvas: unexpected format '", envelope$format,
-      "' (expected 'scsview'). Is '", path,
-      "' a competition canvas file?"
-    )
-  }
-  w <- if (!is.null(width))  width  else envelope$width
-  h <- if (!is.null(height)) height else envelope$height
-  is_1d <- identical(envelope$payload$n_dims, 1L) ||
-            identical(envelope$payload$n_dims, 1)
-  sizing <- if (isTRUE(is_1d)) {
+  envelope <- .read_scsview(path, check_width = is.null(width),
+                            check_height = is.null(height))
+  w <- if (!is.null(width))  width  else envelope[["width"]]
+  h <- if (!is.null(height)) height else envelope[["height"]]
+  is_1d <- isTRUE(envelope[["payload"]][["n_dims"]] == 1)
+  sizing <- if (is_1d) {
     htmlwidgets::sizingPolicy(
       viewer.defaultWidth  = 800L,
       viewer.defaultHeight = 400L,
@@ -868,7 +1010,7 @@ load_competition_canvas <- function(path, width = NULL, height = NULL) {
   }
   htmlwidgets::createWidget(
     name         = "competition_canvas",
-    x            = envelope$payload,
+    x            = envelope[["payload"]],
     width        = w,
     height       = h,
     package      = "socialchoicelab",
