@@ -962,6 +962,8 @@
   };
 
   SpatialVotingCanvas.prototype.setData = function(data) {
+    // Second guard: a file saved by an older R version holds bare values.
+    C.arrayFields(data, ["voters_x", "voters_y", "voter_names", "alternative_names"]);
     this.data = data;
     if (!data.theme_colors) data.theme_colors = {};
     data._colors = mergeColors(defaultThemeColors(), data.theme_colors);

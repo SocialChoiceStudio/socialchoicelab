@@ -377,6 +377,12 @@
       return {
         renderValue: function (d) {
           cleanup();
+          // One level may arrive as a bare number, and none as nothing at all
+          // (same rule as ScsCanvasCore.asArray, which this widget does not load).
+          if (!Array.isArray(d.level_values)) {
+            d.level_values = (d.level_values === null || d.level_values === undefined)
+              ? [] : [d.level_values];
+          }
           theta = INIT_THETA;
           phi   = INIT_PHI;
 

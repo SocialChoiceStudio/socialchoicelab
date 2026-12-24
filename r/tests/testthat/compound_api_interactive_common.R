@@ -81,7 +81,8 @@ build_interactive_payload <- function() {
   refs <- seq(-2.4, 2.4, length.out = 97L)
   ic_frames <- lapply(refs, function(ref) {
     pts <- ic_interval_1d(ideal_1d, ref, lc, dc1)
-    list(ref = as.double(ref), pts = as.numeric(pts))
+    # I() keeps a one-point interval an array in the JSON the page reads.
+    list(ref = as.double(ref), pts = I(as.numeric(pts)))
   })
 
   voters_w <- c(0, 0, 2, 0, 1, 2)

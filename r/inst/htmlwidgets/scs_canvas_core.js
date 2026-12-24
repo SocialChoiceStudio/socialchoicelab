@@ -127,7 +127,28 @@
     return inside;
   }
 
+  /**
+   * A payload field that holds a list, as an array. R's htmlwidgets writes
+   * a one-element vector as a bare value; this turns it back into an array.
+   * A missing value (null or undefined) becomes an empty array.
+   */
+  function asArray(value) {
+    if (Array.isArray(value)) return value;
+    if (value === null || value === undefined) return [];
+    return [value];
+  }
+
+  /** Apply asArray to each named field of a payload, in place. */
+  function arrayFields(data, names) {
+    for (var i = 0; i < names.length; i++) {
+      data[names[i]] = asArray(data[names[i]]);
+    }
+    return data;
+  }
+
   global.ScsCanvasCore = {
+    asArray: asArray,
+    arrayFields: arrayFields,
     FONT: FONT,
     MONO: MONO,
     COLORS: COLORS,

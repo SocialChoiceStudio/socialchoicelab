@@ -572,7 +572,8 @@ plot_utility_surface <- function(ideal_x, ideal_y,
     ideal_u      = max_u,
     min_u        = min_u,
     max_u        = max_u,
-    level_values = lv,
+    # I() keeps one level an array in the JSON the browser reads.
+    level_values = I(lv),
     axis_labels  = c(axis_labels[1L], axis_labels[2L], "Utility"),
     title        = title
   )

@@ -48,8 +48,66 @@ test_that("plot_spatial_voting accepts custom labels", {
     dim_names   = c("Economic", "Social"),
     title       = "Test Legislature"
   )
-  expect_equal(fig$x$voter_names[1L], "Alice")
-  expect_equal(fig$x$alternative_names, c("Origin", "Alt A", "Alt B"))
+  expect_equal(as.character(fig$x$voter_names)[1L], "Alice")
+  expect_equal(as.character(fig$x$alternative_names),
+               c("Origin", "Alt A", "Alt B"))
+})
+
+# --- F20: one voter, one alternative, one level reach the browser as arrays ---
+# These tests read the JSON that htmlwidgets writes for the browser, not the R
+# list: the R list looks right even when the JSON holds a bare value.
+
+.browser_payload <- function(fig) {
+  jsonlite::fromJSON(as.character(htmlwidgets:::toJSON2(fig$x)),
+                     simplifyVector = FALSE)
+}
+
+test_that("one voter reaches the browser as arrays (F20)", {
+  p <- .browser_payload(plot_spatial_voting(c(0.3, 0.4)))
+  expect_identical(p$voters_x, list(0.3))
+  expect_identical(p$voters_y, list(0.4))
+  expect_identical(p$voter_names, list("V1"))
+})
+
+test_that("one alternative name reaches the browser as an array (F20)", {
+  p <- .browser_payload(
+    plot_spatial_voting(c(0.3, 0.4), c(1, 2), show_labels = TRUE)
+  )
+  expect_identical(p$alternative_names, list("Alt 1"))
+  p2 <- .browser_payload(
+    plot_spatial_voting(c(0.3, 0.4), c(1, 2), voter_names = "Ann",
+                        alt_names = "Bill")
+  )
+  expect_identical(p2$voter_names, list("Ann"))
+  expect_identical(p2$alternative_names, list("Bill"))
+})
+
+test_that("no voters and no alternatives send empty name arrays (F20)", {
+  p <- .browser_payload(plot_spatial_voting(c(0, 0, 1, 0, 0.5, 1)))
+  expect_identical(p$alternative_names, list())
+  expect_length(p$voter_names, 3L)
+  p0 <- .browser_payload(plot_spatial_voting(numeric(0), c(1, 2)))
+  expect_identical(p0$voter_names, list())
+  expect_identical(p0$voters_x, list())
+  expect_identical(p0$voters_y, list())
+})
+
+test_that("several voters are still arrays of numbers (F20)", {
+  p <- .browser_payload(plot_spatial_voting(c(0, 0, 1, 0, 0.5, 1), c(1, 2, 3, 4)))
+  expect_true(is.list(p$voters_x))
+  expect_equal(p$voters_x, list(0, 1, 0.5))
+  expect_equal(p$voters_y, list(0, 0, 1))
+  expect_identical(p$alternative_names, list("Alt 1", "Alt 2"))
+})
+
+test_that("one utility level reaches the browser as an array (F20)", {
+  w <- plot_utility_surface(0, 0, n_levels = 1L, resolution = 5L)
+  p <- jsonlite::fromJSON(as.character(htmlwidgets:::toJSON2(w$x)),
+                          simplifyVector = FALSE)
+  expect_true(is.list(p$level_values))
+  expect_length(p$level_values, 1L)
+  expect_gt(p$level_values[[1L]], p$min_u)
+  expect_lt(p$level_values[[1L]], p$max_u)
 })
 
 test_that("plot_spatial_voting accepts custom dimensions", {

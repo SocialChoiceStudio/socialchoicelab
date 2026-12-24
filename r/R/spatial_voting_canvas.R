@@ -150,8 +150,13 @@ plot_spatial_voting <- function(voters,
   axy <- .flat_to_xy(alternatives)
   n_v <- length(vxy$x)
   n_a <- length(axy$x)
-  if (is.null(voter_names)) voter_names <- paste0("V", seq_len(n_v))
-  if (is.null(alt_names)) alt_names <- paste0("Alt ", seq_len(n_a))
+  # paste0("V", seq_len(0)) is "V", so nobody to name needs its own case.
+  if (is.null(voter_names)) {
+    voter_names <- if (n_v > 0L) paste0("V", seq_len(n_v)) else character(0L)
+  }
+  if (is.null(alt_names)) {
+    alt_names <- if (n_a > 0L) paste0("Alt ", seq_len(n_a)) else character(0L)
+  }
 
   all_x <- c(vxy$x, if (n_a > 0L) axy$x, if (!is.null(sq)) sq[1L])
   all_y <- c(vxy$y, if (n_a > 0L) axy$y, if (!is.null(sq)) sq[2L])
@@ -164,12 +169,14 @@ plot_spatial_voting <- function(voters,
     numeric(0L)
   }
 
+  # I() keeps a one-element vector an array in the JSON the browser reads;
+  # without it htmlwidgets writes a bare value and the voter is not drawn.
   payload <- list(
-    voters_x      = as.numeric(vxy$x),
-    voters_y      = as.numeric(vxy$y),
-    voter_names   = as.character(voter_names),
+    voters_x      = I(as.numeric(vxy$x)),
+    voters_y      = I(as.numeric(vxy$y)),
+    voter_names   = I(as.character(voter_names)),
     alternatives  = alts_flat,
-    alternative_names = as.character(alt_names),
+    alternative_names = I(as.character(alt_names)),
     sq            = if (!is.null(sq)) as.numeric(sq)[1:2] else NULL,
     xlim          = as.numeric(xlim),
     ylim          = as.numeric(ylim),
