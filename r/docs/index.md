@@ -57,8 +57,9 @@ calculate_distance(c(0, 0), c(3, 4))  # should return 5
 
 ## Interactive exploration
 
-Open `devScript_MAIN.R` in RStudio and run lines with Cmd+Enter (or
-Ctrl+Enter). The script walks through all major user-facing functions.
+Open one of the demo scripts in this folder (for example
+`static_scenarios_demo.R`) in RStudio and run lines with Cmd+Enter (or
+Ctrl+Enter). The demo scripts walk through the major user-facing functions.
 
 ## Running tests
 

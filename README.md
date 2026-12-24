@@ -51,7 +51,7 @@ All randomness is controlled through a **named-stream pseudorandom number genera
 
 ## Status
 
-Current phase, tags, and pointers to what is next: **[docs/status/WHERE_WE_ARE.md](docs/status/WHERE_WE_ARE.md)**. Prioritized plan: **[docs/status/ROADMAP.md](docs/status/ROADMAP.md)**.
+Current phase and prioritized plan: **[docs/status/ROADMAP.md](docs/status/ROADMAP.md)**.
 
 The test suite contains over 300 unit tests, a substantial portion of which are grounded directly in established social choice theorems.
 

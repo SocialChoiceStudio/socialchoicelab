@@ -5,7 +5,7 @@ Thanks for your interest in contributing. This project is part of **SocialChoice
 ## How to contribute
 
 1. **Check current position and backlog**  
-   See [docs/status/WHERE_WE_ARE.md](docs/status/WHERE_WE_ARE.md) for what we're working on next and [docs/status/ROADMAP.md](docs/status/ROADMAP.md) for near-/mid-/long-term plans.
+   See [docs/status/ROADMAP.md](docs/status/ROADMAP.md) for what we're working on next and for near-/mid-/long-term plans.
 
 2. **Follow code style and tooling**  
    Use the style and tooling described in [docs/development/development.md](docs/development/development.md): clang-format (version 21 in CI), cpplint, and the project's `.clang-format` and `lint.sh`. Run `./lint.sh format` and `./lint.sh lint` before committing.
@@ -49,10 +49,6 @@ You can also run the binding checks manually at any time:
 ```
 
 > **Note:** `.git/hooks/` is not tracked by Git, so these steps are needed on each new clone or machine.
-
-## Git workflow
-
-For the solo/maintainer workflow (branching, committing, pushing), see [docs/development/git_reference.md](docs/development/git_reference.md).
 
 ## Binding development (R and Python)
 
@@ -113,7 +109,7 @@ pytest python/tests/
 
 ### 4 — Type-mapping and error-handling conventions
 
-See [docs/status/binding_plan.md](docs/status/binding_plan.md) §§ B1.2–B1.3
+See [docs/architecture/c_api_design.md](docs/architecture/c_api_design.md)
 for the canonical type-mapping table and the error-propagation conventions
 (R: `scs_check` → `Rf_error`; Python: `_check` → exception subclass).
 

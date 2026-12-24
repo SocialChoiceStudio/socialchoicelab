@@ -1229,7 +1229,7 @@ SCS_API int scs_uncovered_set_boundary_2d_heap(
  *
  * ⚠ APPROXIMATION: the continuous Heart boundary is an open research problem.
  * This discrete variant returns the Heart alternatives from a finite set.
- * See where_we_are.md for caveats.
+ * See docs/status/ROADMAP.md for caveats.
  *
  * **Size-query mode:** pass out_indices = NULL or out_capacity = 0.
  *

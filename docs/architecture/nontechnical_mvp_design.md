@@ -1,6 +1,6 @@
 # Nontechnical MVP: first user workflow
 
-**Status:** Draft design, not yet built. Scopes step 1 of [nontechnical-user-release plan](../../.cursor/plans/nontechnical-user-release_61acb40c.plan.md).
+**Status:** Draft design, not yet built. Scopes step 1 of nontechnical-user-release plan.
 
 **Purpose:** Define the single workflow the first hosted application must support, so the application service layer (step 3) and the Shiny app (step 5) have one unambiguous target instead of trying to expose the whole package surface at once.
 
@@ -28,7 +28,7 @@ That is the entire MVP. No competition simulation, no experiment sweeps, no save
 ## Bundled scenarios shown in the dropdown
 
 Pull directly from the existing bundled library at
-[python/src/socialchoicelab/data/scenarios/](/Users/robiragan/Dropbox/SocialChoiceStudioDev/socialchoicelab/python/src/socialchoicelab/data/scenarios/)
+[python/src/socialchoicelab/data/scenarios/](../../python/src/socialchoicelab/data/scenarios/)
 (33 scenarios, e.g. `laing_olmsted_bear`, `condorcet_cycle_three`, `fiorina_plott_a_p_s_r1978_series1`). Use `list_scenarios()` to populate the dropdown rather than hardcoding names, so the MVP stays in sync as the scenario library grows.
 
 ## Explicitly out of scope for the MVP

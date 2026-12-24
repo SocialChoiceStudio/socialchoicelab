@@ -2,7 +2,7 @@
 
 **Status:** Built and verified locally. Not deployed to a public host; no
 user pilot run yet. Scopes step 5 of the
-[nontechnical-user-release plan](../../.cursor/plans/nontechnical-user-release_61acb40c.plan.md).
+nontechnical-user-release plan.
 
 **Purpose:** Let a nontechnical user open a URL and complete the single
 workflow in [nontechnical_mvp_design.md](nontechnical_mvp_design.md) without

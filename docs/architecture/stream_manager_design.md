@@ -2,7 +2,7 @@
 
 **Authors:** Claude Opus 4.6 + GPT 5.3 (merged)  
 **Date:** 2026-02-14  
-**Status:** Adopted (see project_log.md and where_we_are.md for history)  
+**Status:** Adopted  
 **Sources:** `GPTProposedCombinedStreamManagerImplementation.md`, `OpusProposedCombinedStreamManagerImplementation.md`
 
 ---
@@ -220,7 +220,7 @@ std::unordered_map<std::string, std::unique_ptr<PRNG>> streams_;
 
 ## Part VI: Documentation Updates
 
-### D1. Update `sample_simulation_description.md`
+### D1. Update the sample simulation description
 
 - In Step 7 ("Next run"), specify that StreamManager is reset with a deterministic per-run seed derived from `(master_seed, run_index)`.
 - Add a stream assignment table mapping the six RNG use-points to named streams.
@@ -229,13 +229,13 @@ std::unordered_map<std::string, std::unique_ptr<PRNG>> streams_;
 
 Per C1 above.
 
-### D3. Update `project_log.md`
+### D3. Update the project log
 
 Mark Item 18 as decided: single-owner StreamManager, no cross-thread sharing. Reference this document.
 
 ### D4. Update status docs
 
-Once code changes C1–C5 are implemented, update where_we_are.md (and project_log.md) as needed.
+Once code changes C1–C5 are implemented, update the status documents as needed.
 
 ---
 

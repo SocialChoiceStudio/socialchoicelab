@@ -1,5 +1,5 @@
 # clang-tidy configuration for SocialChoiceLab
-# Used by end-of-milestone.sh and optionally by pre-commit. Requires compile_commands.json (cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON).
+# Used optionally by pre-commit. Requires compile_commands.json (cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON).
 ---
 FormatStyle: file
 HeaderFilterRegex: ''

@@ -6,10 +6,6 @@ High-level direction for the project. This document does not duplicate detail; i
 |----------------------|-----|
 | Architecture, layers, and integration pattern | [Design Document](../architecture/design_document.md) |
 | Feature and algorithm prioritization (Yolk, voting rules, etc.) | [Implementation Priority Guide](../references/implementation_priority.md) |
-| Current position and recent work | [WHERE_WE_ARE.md](WHERE_WE_ARE.md) |
-| Layer 7 candidate-competition implementation plan | [competition_plan.md](competition_plan.md) |
-| Archived plans (consensus reviews, core completion) | [archive/](archive/README.md) |
-| Definition of done per milestone (features, tests, docs, API stability) | [MILESTONE_GATES.md](MILESTONE_GATES.md) |
 | Rendering consolidation (decision record: canvas for static + competition) | [rendering_consolidation_evaluation.md](../architecture/rendering_consolidation_evaluation.md) |
 
 **Dependency order** (from design): core C++ and foundation first → stable **c_api** → geometry primitives (e.g. CGAL 2D) → voting rules and outcome concepts → **then** R/Python bindings and GUI. Language bindings and advanced electoral methods depend on the C API and core geometry.
@@ -21,25 +17,25 @@ High-level direction for the project. This document does not duplicate detail; i
 - **c_api before language bindings:** R and Python packages call the C API only; do not bind C++ directly. Implement and stabilize the c_api surface before building R/Python packages.
 - **Geometry primitives before advanced electoral methods:** Implement exact 2D geometry (CGAL), voting rules, and core outcome concepts (Yolk, Heart, etc.) before simulation engines, electoral competition models, or advanced applications that depend on them.
 - **Foundation before new layers:** Keep the existing core (distance, loss, PRNG, StreamManager) stable; add new layers (geometry, aggregation, c_api) on top without breaking existing behaviour.
-- **For Layer 7, stabilize the one-run competition engine before the sweep/experiment runner:** adaptive candidate competition is the foundation; parameter sweeps, replications, and animated trajectories should consume the engine's stable trace format rather than define it indirectly. See [competition_plan.md](competition_plan.md).
+- **For Layer 7, stabilize the one-run competition engine before the sweep/experiment runner:** adaptive candidate competition is the foundation; parameter sweeps, replications, and animated trajectories should consume the engine's stable trace format rather than define it indirectly.
 
 ---
 
 ## Near-term (1–2 months)
 
 - **Core and c_api:** Complete ✅. C++ core (distance, loss, PRNG, indifference) and stable C API (`scs_api`) are done and CI green.
-- **Geometry Layer 3:** Complete ✅ *(Yolk and Heart need revisiting — see below)*. CGAL EPEC integration, exact 2D types, convex hull, majority preference, winsets, Yolk, uncovered set, Heart, Copeland, veto players, weighted voting. See [archive/geometry_plan.md](archive/geometry_plan.md). **⚠️ Note:** `yolk_2d` is currently an LP-yolk approximation (subgradient over sampled directions), not the exact yolk — Stone & Tovey (1992) showed limiting median lines alone do not determine the yolk. `heart_boundary_2d` is a coarse grid approximation. Both must be addressed before the `geometry-complete` milestone is considered fully valid. See [WHERE_WE_ARE.md § Known Issues](WHERE_WE_ARE.md) and [MILESTONE_GATES.md § Revisit before release](MILESTONE_GATES.md).
-- **Profiles & Aggregation Layers 4–5:** Complete ✅. Profile struct, spatial/utility/synthetic profile construction, plurality/Borda/approval/anti-plurality/scoring rules, social rankings, Pareto, Condorcet/majority consistency. See [archive/profiles_and_aggregation_plan.md](archive/profiles_and_aggregation_plan.md).
-- **c_api geometry + aggregation extensions:** Complete ✅. All geometry and aggregation services exposed through the stable C API. See [archive/c_api_extensions_plan.md](archive/c_api_extensions_plan.md).
-- **`0.2.0` / `0.3.0` releases:** Tagged; see [MILESTONE_GATES.md](MILESTONE_GATES.md).
+- **Geometry Layer 3:** Complete ✅ *(Yolk and Heart need revisiting — see below)*. CGAL EPEC integration, exact 2D types, convex hull, majority preference, winsets, Yolk, uncovered set, Heart, Copeland, veto players, weighted voting. **⚠️ Note:** `yolk_2d` is currently an LP-yolk approximation (subgradient over sampled directions), not the exact yolk — Stone & Tovey (1992) showed limiting median lines alone do not determine the yolk. `heart_boundary_2d` is a coarse grid approximation. Both must be addressed before the `geometry-complete` milestone is considered fully valid.
+- **Profiles & Aggregation Layers 4–5:** Complete ✅. Profile struct, spatial/utility/synthetic profile construction, plurality/Borda/approval/anti-plurality/scoring rules, social rankings, Pareto, Condorcet/majority consistency.
+- **c_api geometry + aggregation extensions:** Complete ✅. All geometry and aggregation services exposed through the stable C API.
+- **`0.2.0` / `0.3.0` releases:** Tagged.
 
 ---
 
 ## Mid-term (3–6 months)
 
-- **First R and Python bindings:** Complete ✅. `socialchoicelab` R (`.Call()`) and Python (cffi) packages calling the pre-built `libscs_api` via the C ABI. See [archive/binding_plan_completed.md](archive/binding_plan_completed.md).
-- **Visualization layer:** Complete ✅. Canvas-based spatial voting widgets in R and Python (`spatial_voting_canvas` htmlwidget / Python payload dict). Composable layers, colorblind-safe theme system, built-in scenario datasets, indifference curves, preferred-region overlays, `save_plot()` (HTML). See [archive/visualization_plan.md](archive/visualization_plan.md).
-- **`0.2.0` / `0.3.0` tags:** Complete ✅. See [MILESTONE_GATES.md](MILESTONE_GATES.md).
+- **First R and Python bindings:** Complete ✅. `socialchoicelab` R (`.Call()`) and Python (cffi) packages calling the pre-built `libscs_api` via the C ABI.
+- **Visualization layer:** Complete ✅. Canvas-based spatial voting widgets in R and Python (`spatial_voting_canvas` htmlwidget / Python payload dict). Composable layers, colorblind-safe theme system, built-in scenario datasets, indifference curves, preferred-region overlays, `save_plot()` (HTML).
+- **`0.2.0` / `0.3.0` tags:** Complete ✅.
 
 ---
 
@@ -48,9 +44,9 @@ High-level direction for the project. This document does not duplicate detail; i
 - **R and Python packages:** Full-featured `socialchoicelab` packages with ModelConfig-driven repro, `export_script(config, lang="R|python")`, and documentation.
 - **GUI and web:** "GUI-lite" (R Shiny / Shiny for Python) and optional web app (Shiny for Python deployment) as in the [Design Document](../architecture/design_document.md).
 - **Layer 7 simulation engines (`0.3.0` track):** ✅ Shipped in `v0.3.0`.
-  - **Adaptive candidate / party competition:** multi-candidate spatial competition with Sticker, Hunter, Aggregator, and Predator heuristics; plurality and PR seat conversion; deterministic trace recording; convergence/cycle diagnostics; C API wrappers; R/Python bindings; canvas-based animation (`animate_competition_canvas`). Authoritative plan: [competition_plan.md](competition_plan.md).
+  - **Adaptive candidate / party competition:** multi-candidate spatial competition with Sticker, Hunter, Aggregator, and Predator heuristics; plurality and PR seat conversion; deterministic trace recording; convergence/cycle diagnostics; C API wrappers; R/Python bindings; canvas-based animation (`animate_competition_canvas`).
   - **Experiment runner:** reproducible parameter sweeps and parallel replications built on top of the stable competition engine, using named streams and per-run seeds.
-  - **Follow-on (post-tag):** optional engine extensions (e.g. per-run position re-randomization in [competition_plan.md](competition_plan.md)). ~~Frame-based Plotly competition animation~~ — **removed**; use `animate_competition_canvas`.
+  - **Follow-on (post-tag):** optional engine extensions (e.g. per-run position re-randomization). ~~Frame-based Plotly competition animation~~ — **removed**; use `animate_competition_canvas`.
 - **Next major feature track after candidate competition:** working title **Characteristics of Voting Rules**. This will be renamed when its scope is formalized, but it is currently the feature family intended to take the project from `0.3.0` to `1.0.0`.
 - **ε rule: an optional voter threshold on comparisons (future, not started).** A voter prefers a new option to the current one only if it is closer to their ideal by more than ε. Sources: Bräuninger (2007), Journal of Theoretical Politics 19(2), section 3 (strict and weak preference, ε-winset, ε-core); Tovey (2010), Mathematical Social Sciences 60; Feld and Grofman (1991), Journal of Theoretical Politics 3(2); Laver (2005) for a voter "switching threshold" in party competition. It would be a setting on the comparison (winset, pairwise majority, a voter choosing between a current party and another), independent of the loss type, and not a loss type itself. Open design points: threshold in distance units (as in those papers) or in utility units (Salant and Goodstein 1990); the papers define it for Euclidean distance, so other metrics and salience weights would be the project's extension; the relation is not transitive, so it gives no ranking. It takes the place of threshold loss, which was removed for lack of a voting source. Decided 2026-12-21; not part of the October 2026 review. See Q19 and Q21 in [owner_questions.md](../reviews/2026_10_codebase_review/owner_questions.md).
 - **Per-run records of a competition experiment (future, not started).** `competition_run_experiment` returns a summary of each run (rounds, why it stopped, final positions, final vote and seat shares) and not the round-by-round record of each run. The option `retain_traces`, which kept those records in memory without any way to read them, was removed in fix package F14 (review finding S03c-009). Reading the records would need a new C API function that hands out the record of one run, wrappers in R and Python, and tests in all three layers; the core (`run_competition_experiment`) can already keep them. Until then, a round-by-round record comes from `competition_run`, one run at a time. Decided 2026-12-21.
@@ -169,7 +165,7 @@ Indifference curves (ICs) are computed during both static spatial voting visuali
 
 **Static canvas overlays (partially addressed on `main`, post-`v0.3.0`):** `layer_ic()`, `layer_preferred_regions()`, and `layer_winset()` auto-compute accept `dist_config` and use core level-set / winset machinery for non-Euclidean metrics. This does **not** resolve the deferred items below (Pareto proxy, Voronoi, Yolk/Heart/etc. under alternate metrics).
 
-**Competition trace overlay guard (closed, uncommitted — see `.cursor/HANDOFF.md`):** `CompetitionTrace` now stores the `DistanceConfig` it actually ran under (`scs_competition_trace_dist_config` in the C API). `animate_competition_canvas()` in R and Python defaults `ic_dist_config`/`winset_dist_config`/`voronoi_dist_config` to that trace metric and raises a clear error for `compute_voronoi = TRUE` on a non-Euclidean trace, even with no explicit override. This closes the specific "does the animation check the trace's own metric" gap; it does not resolve the Pareto proxy, Voronoi generalisation, or Yolk/Heart/Core items below, which are still open.
+**Competition trace overlay guard (closed):** `CompetitionTrace` now stores the `DistanceConfig` it actually ran under (`scs_competition_trace_dist_config` in the C API). `animate_competition_canvas()` in R and Python defaults `ic_dist_config`/`winset_dist_config`/`voronoi_dist_config` to that trace metric and raises a clear error for `compute_voronoi = TRUE` on a non-Euclidean trace, even with no explicit override. This closes the specific "does the animation check the trace's own metric" gap; it does not resolve the Pareto proxy, Voronoi generalisation, or Yolk/Heart/Core items below, which are still open.
 
 Several geometry services are currently valid only under Euclidean distance (or
 have not been verified for other metrics). These must be addressed before the
@@ -236,8 +232,8 @@ These are not on the active roadmap but are worth keeping in view as the project
 
 | Horizon  | Focus |
 |----------|-------|
-| **Near** | `0.2.0` and `0.3.0` are already released. Short remaining work is listed in [follow_up_queue.md](follow_up_queue.md). Next sitting: the non-Euclidean overlay guard on the competition animation. Then correct the paper draft's false Fishburn sentence. |
-| **Mid**  | Work through the October 2026 review's fix plan (`docs/reviews/2026_10_codebase_review/stage_11_synthesis.md`). The yolk calculation was replaced in F04. |
+| **Near** | `0.2.0` and `0.3.0` are already released. Next sitting: the non-Euclidean overlay guard on the competition animation. Then correct the paper draft's false Fishburn sentence. |
+| **Mid**  | Work through the October 2026 review's fix plan. The yolk calculation was replaced in F04. |
 | **Long** | Finish the next major feature track (working title: Characteristics of Voting Rules), then release `1.0.0`. After that, a simple graphical interface and other advanced features. |
 
 ---

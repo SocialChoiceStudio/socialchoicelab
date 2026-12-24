@@ -1,8 +1,7 @@
 """app.py — Hosted Shiny for Python MVP: "Explore a spatial voting scenario
 and export a figure."
 
-Implements step 5 of the nontechnical-user-release plan
-(.cursor/plans/nontechnical-user-release_61acb40c.plan.md). The UI only
+Implements step 5 of the nontechnical-user-release plan. The UI only
 collects inputs and renders output; all computation goes through
 socialchoicelab.run_spatial_voting_mvp(), the application service layer
 (see docs/architecture/application_service_layer.md). This file should

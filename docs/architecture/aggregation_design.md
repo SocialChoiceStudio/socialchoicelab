@@ -307,8 +307,7 @@ remainders tie, the 35-vote competitor is stronger, and the result is
 `{0, 1, 8}`.
 
 Whether the final "listed first" step should be replaced by a random draw is
-open (owner question Q26 in
-`docs/reviews/2026_10_codebase_review/owner_questions.md`).
+open.
 
 **All-zero votes.** The source assumes at least one vote was cast. When every
 vote total is zero, the Hare rule spreads the seats as evenly as possible and

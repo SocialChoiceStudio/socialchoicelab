@@ -1,7 +1,7 @@
 # Application service layer
 
 **Status:** Implemented for the MVP workflow. Scopes step 3 of the
-[nontechnical-user-release plan](../../.cursor/plans/nontechnical-user-release_61acb40c.plan.md).
+nontechnical-user-release plan.
 
 **Purpose:** Give a hosted web front end (step 5, the Shiny for Python
 MVP) one stable, serializable entry point per workflow, instead of

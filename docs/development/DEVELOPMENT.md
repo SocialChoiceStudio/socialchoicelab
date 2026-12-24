@@ -9,7 +9,6 @@ To replicate the maintainer’s workflow after cloning the repo:
 1. **Install required tools** — clang-format 21 (to match CI), cpplint, CMake, and a C++20-capable compiler. See [Installation](#installation) below for OS-specific commands.
 2. **Build** — From the project root: `mkdir build && cd build && cmake .. && make`. Run tests with `ctest -LE benchmark`.
 3. **Optional: pre-commit hook** — So every commit runs `./lint.sh format` and blocks if code is not formatted. See [Pre-commit hook (optional)](#pre-commit-hook-optional).
-4. **Cursor.** Rules, `.cursor/HANDOFF.md`, and `.cursor/skills/check-before-push/` are tracked. Do not install the model advisor (`model-advisor.sh`, `session-init.sh`) into `~/.cursor/hooks/`. `.cursor/hooks.json` stays off git because `.gitignore` ignores `*.json`.
 
 ## Working on multiple machines
 
@@ -112,10 +111,10 @@ We follow the [Google C++ Style Guide](https://google.github.io/styleguide/cppgu
 | C++ headers | `snake_case.h` | `stream_manager.h`, `distance_functions.h` |
 | C++ sources | `snake_case.cpp` | `stream_manager.cpp` |
 | C++ tests | `test_snake_case.cpp` | `test_distance_functions.cpp`, `test_prng.cpp` |
-| Shell scripts | `kebab-case.sh` | `end-of-milestone.sh`, `pre-commit.sh` |
+| Shell scripts | `kebab-case.sh` | `check-all.sh`, `pre-commit.sh` |
 | Root open-source docs | `ALL_CAPS.md` | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` |
 | `README.md` (anywhere) | Always `README.md` | `docs/README.md`, `docs/architecture/README.md` |
-| All other docs in `docs/` | `snake_case.md` | `development.md`, `design_document.md`, `where_we_are.md` |
+| All other docs in `docs/` | `snake_case.md` | `development.md`, `design_document.md`, `roadmap.md` |
 
 ### Numeric tolerance
 
@@ -168,7 +167,7 @@ make test
 
 - **C++ standard: C++20.** All source and tests are compiled with `-std=c++20`. Dependencies (GTest 1.14, Eigen 3.4, Clang 17+, GCC 13+) all support C++20.
 - `.clang-format`: clang-format configuration (Google style). Kept compatible with **clang-format 21** (see below).
-- `.clang-tidy`: clang-tidy checks (used by `end-of-milestone.sh` and optionally locally). Requires `compile_commands.json` (generate with `cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -B build`).
+- `.clang-tidy`: clang-tidy checks (used optionally locally). Requires `compile_commands.json` (generate with `cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -B build`).
 - `CMakeLists.txt`: Build configuration with format/lint targets
 - `lint.sh`: Convenience script for formatting and linting
 

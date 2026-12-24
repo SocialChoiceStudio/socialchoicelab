@@ -263,7 +263,7 @@ typedef struct {
 
 The current minimal milestone exposes only a subset of the eventual stable C
 surface. The following rules apply both to the existing API and to the planned
-geometry / aggregation expansion in `docs/status/c_api_extensions_plan.md`.
+geometry / aggregation expansion.
 
 ### Version / visibility
 
@@ -579,7 +579,6 @@ If a stream allowlist is active, using an unlisted name returns
 | **C6** | Voting rules: plurality, Borda, anti-plurality, generic scoring rule, approval (spatial + top-k); each with scores / all_winners / one_winner (and Borda ranking) |
 | **C7** | Social properties: `scs_rank_by_scores`, `scs_pairwise_ranking_from_matrix`, Pareto set / is_pareto_efficient, Condorcet/majority profile predicates |
 
-See `docs/status/c_api_extensions_plan.md` for the full checklist and contracts.
 
 ---
 

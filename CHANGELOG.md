@@ -257,8 +257,7 @@ Findings S05b-001 to S05b-004, S05c-001, S05d-001, S05a-003, S06b-004, S05b-014,
 - `compute_voronoi=TRUE`/`True` now raises a clear error whenever the trace's own metric is
   not Euclidean with uniform salience, even if the caller passed a Euclidean
   `voronoi_dist_config` — Voronoi candidate regions are only valid relative to the metric the
-  competition actually ran under. Closes the "non-Euclidean overlay guard" item in
-  `docs/status/follow_up_queue.md`.
+  competition actually ran under. Closes the "non-Euclidean overlay guard" follow-up item.
 
 #### Application service layer (Python, nontechnical-user-release)
 
@@ -419,13 +418,11 @@ Findings S05b-001 to S05b-004, S05c-001, S05d-001, S05a-003, S06b-004, S05b-014,
 #### 2026-03-08
 - **Citations corrected** in `aggregation_design.md`: Borda standard year is 1784; Fishburn (1977) claim made conservative (Condorcet winner → also Borda winner for 3 alternatives; converse does not hold); Guilbaud citation updated to English translation (Lazarsfeld & Henry (eds.), MIT Press, 1966, pp. 262–307).
 - **C++ standard confirmed**: `CMAKE_CXX_STANDARD 20` retained; no action needed before tagging.
-- `devScript_MAIN.R` and `devScript_MAIN.py`: `layer_yolk` calls removed (deferred); `layer_centroid` + `layer_marginal_median` added; Laing-Olmsted-Bear scenario used throughout.
 - `r/DESCRIPTION`: `htmlwidgets` added to Suggests; `VignetteBuilder: knitr` restored.
 - `r/.Rbuildignore`: dev scripts and `doc/` excluded from built package tarball.
 
 #### 2026-03-06/07
-- Archived completed plans: `geometry_plan.md`, `profiles_and_aggregation_plan.md`, `c_api_extensions_plan.md`, `visualization_plan.md` → `docs/status/archive/`.
-- ROADMAP, `WHERE_WE_ARE.md`, `milestone_gates.md` updated to reflect completed milestones and deferred known issues (Yolk LP-approximation, Heart grid approximation).
+- ROADMAP updated to reflect completed milestones and deferred known issues (Yolk LP-approximation, Heart grid approximation).
 
 ### Known Issues (deferred post-0.2.0)
 
@@ -434,4 +431,4 @@ Findings S05b-001 to S05b-004, S05c-001, S05d-001, S05a-003, S06b-004, S05b-014,
 
 ---
 
-When cutting a release, move `[Unreleased]` entries into a new `[Version]` section and add the release date. The end-of-milestone script (`scripts/end-of-milestone.sh`) reminds you to update this file before tagging.
+When cutting a release, move `[Unreleased]` entries into a new `[Version]` section and add the release date.
