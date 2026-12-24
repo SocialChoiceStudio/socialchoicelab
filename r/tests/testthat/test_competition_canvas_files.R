@@ -8,7 +8,8 @@
 #   Python (python_*.scsview) for four cases. The same folder is kept in
 #   python/tests/, and the Python test checks that the two copies are equal.
 #   R loads the files Python wrote and Python loads the files R wrote, and
-#   each compares the loaded data exactly with the data it builds itself. To
+#   each compares the loaded data with the data it builds itself (numbers to
+#   a relative tolerance of 1e-12, everything else exactly). To
 #   rebuild the files after a change to the layout, run .cf_write_files()
 #   here and write_canvas_files() in the Python test, and copy the folder so
 #   that the two copies are equal.
@@ -84,6 +85,13 @@
 
 .cf_read <- function(path) jsonlite::read_json(path, simplifyVector = FALSE)
 
+# The stored files were written on macOS. Curve points come from sin() and
+# cos(), whose last digit differs between Linux and macOS, so numbers built
+# on the test machine are compared with the stored numbers to this relative
+# tolerance. Names, text, lengths, NULL and logicals are still compared
+# exactly.
+.cf_tol <- 1e-12
+
 # The envelope R writes now for a case.
 .cf_built <- function(case) {
   tmp <- tempfile(fileext = ".scsview")
@@ -102,8 +110,8 @@ test_that("R loads the file Python wrote, with the data R builds itself", {
     w <- load_competition_canvas(.cf_file("python", case))
     expect_s3_class(w, "htmlwidget")
     expect_no_error(htmltools::as.tags(w))
-    expect_identical(.cf_norm(w$x), .cf_norm(.cf_built(case)$payload),
-                     info = case)
+    expect_equal(.cf_norm(w$x), .cf_norm(.cf_built(case)$payload),
+                 tolerance = .cf_tol, info = case)
   }
 })
 
@@ -112,8 +120,8 @@ test_that("R still writes the stored file", {
   for (case in names(.cf_cases)) {
     stored <- .cf_read(.cf_file("r", case))
     built <- .cf_built(case)
-    expect_identical(.cf_norm(built$payload), .cf_norm(stored$payload),
-                     info = case)
+    expect_equal(.cf_norm(built$payload), .cf_norm(stored$payload),
+                 tolerance = .cf_tol, info = case)
     for (field in c("format", "version", "width", "height")) {
       expect_identical(built[[field]], stored[[field]],
                        info = paste(case, field))

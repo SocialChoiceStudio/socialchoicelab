@@ -6,8 +6,9 @@ Three things are held here, each with a twin in the R test
 * ``canvas_files/`` holds ``.scsview`` files written by R (``r_*.scsview``)
   and by Python (``python_*.scsview``) for four cases. The same folder is
   kept in ``r/tests/testthat/``. Python loads the files R wrote and R loads
-  the files Python wrote, and each compares the loaded data exactly with the
-  data it builds itself. To rebuild the files after a change to the layout,
+  the files Python wrote, and each compares the loaded data with the data it
+  builds itself (numbers to a relative tolerance of 1e-12, everything else
+  exactly). To rebuild the files after a change to the layout,
   run ``write_canvas_files()`` here and ``.cf_write_files()`` in the R test,
   and copy the folder so that the two copies are equal.
 * ``canvas_bad_files.tsv`` is one table of files the loader refuses, with
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -106,10 +108,39 @@ def _envelope(path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def _same(a, b) -> bool:
+    """Whether two JSON values are the same, with numbers compared to 1e-12.
+
+    The stored files were written on macOS. Curve points come from sin() and
+    cos(), whose last digit differs between Linux and macOS. Keys, text,
+    lengths, None and booleans are compared exactly.
+    """
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12)
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    return type(a) is type(b) and a == b
+
+
 def _built(case, tmp_path) -> dict:
     path = tmp_path / f"{case}.scsview"
     _CASES[case](str(path))
     return _envelope(path)
+
+
+def test_same_compares_numbers_closely_and_the_rest_exactly():
+    assert _same({"a": [1.2905694150420945, None]},
+                 {"a": [1.2905694150420948, None]})
+    assert not _same([1.0], [1.000001])
+    assert not _same([1.0], [1.0, 1.0])
+    assert not _same({"a": 1}, {"b": 1})
+    assert not _same("1", 1)
+    assert not _same(True, 1)
+    assert not _same(None, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -122,14 +153,14 @@ def test_python_loads_the_file_r_wrote(case, tmp_path):
     html = p.load_competition_canvas(str(r_file))
     assert "<!DOCTYPE html>" in html
     loaded = p._read_scsview(str(r_file), True, True)["payload"]
-    assert loaded == _built(case, tmp_path)["payload"]
+    assert _same(loaded, _built(case, tmp_path)["payload"])
 
 
 @pytest.mark.parametrize("case", sorted(_CASES))
 def test_python_still_writes_the_stored_file(case, tmp_path):
     stored = _envelope(_FILES / f"python_{case}.scsview")
     built = _built(case, tmp_path)
-    assert built["payload"] == stored["payload"]
+    assert _same(built["payload"], stored["payload"])
     for field in ("format", "version", "width", "height"):
         assert built[field] == stored[field]
 
