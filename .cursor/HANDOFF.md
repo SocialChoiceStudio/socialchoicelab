@@ -40,6 +40,8 @@ The October 2026 codebase review is finished. The work now is its ranked fix pla
 
 ## Next
 
+**One session per package (owner, 2026-12-24):** the next package is proposed and done in a new session that starts from this file; a session that has just uploaded a package does not offer to write the next proposal. See "One session per package" in `.cursor/rules/Fix-Session-Workflow.mdc`.
+
 **Owner decisions on 2026-12-21 (Q19, Q21), carried out the same day in 383d362:** threshold loss is removed from the C++ core, C API, R and Python, because no voting source for it was found. Asking for loss type "threshold" in R or Python is an error that lists linear, quadratic and gaussian. The ε rule is on the roadmap (`docs/status/ROADMAP.md`) as a future feature and is not part of this review. The Gaussian formula has a source: Poole and Rosenthal (1985), equation (2); the code matches it and the comments now say so. Since F13 a direct C caller that passes the old loss number 3 gets an error; R and Python reject the name first.
 
 **F22: Competition animation data is the same in R and Python, and saved files load in both.** Rated M; it changes the saved-file format, so old files may need the version check. No owner decision is listed in the plan. It touches R, Python and JavaScript. The website serves `competition_canvas.js`, so F22 carries a flag for the website. Findings S06d-007, S06d-008, S06d-010, S07d-002, S06d-013, S06d-018, S07b-005, S07b-014, S07d-003, S06d-021. F35 needs no session: F21 finished it.

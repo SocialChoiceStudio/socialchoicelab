@@ -15,6 +15,14 @@ The owner works alone on one computer. The process is: propose, the owner approv
 - Do not make a separate copy of the project and do not make a branch. If the session finds itself inside a separate copy (its folder path contains `.claude/worktrees/`), or in the workspace folder above the project, say so before editing anything and ask the owner to start the session in the project folder.
 - One session changes code at a time.
 
+## One session per package
+
+The owner decided this on 2026-12-24, to keep each session short and its cost low.
+
+- One session handles one package (or one group of small packages proposed together): its proposal, its work, its record and its upload.
+- After the upload, the closing message names the next package and tells the owner to start a new session for it. The session does not offer to write the next proposal itself.
+- A new session starts from `.cursor/HANDOFF.md`, which the finishing session has just updated.
+
 ## The steps
 
 1. **Check state.** `git status` shows no unsaved work, and the folder matches GitHub (`git fetch`, then `git status`). Look at the GitHub checks for the last upload (`gh run list --branch main --limit 3`). If they failed, report that and fix it before anything else.
