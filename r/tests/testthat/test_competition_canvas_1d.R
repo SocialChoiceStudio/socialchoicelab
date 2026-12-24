@@ -258,16 +258,29 @@ test_that("1D winset lo <= hi when non-empty", {
 test_that("compute_winset with a non-finite 1D voter is an error", {
   skip_without_lib()
   trace <- .trace_1d()
+  # Since F21 the animation checks its voters first, so its own sentence
+  # arrives before the library's.
   for (bad in list(c(NaN, 0.1, 1.8), c(-0.5, NA, 1.8), c(-0.5, 0.1, Inf))) {
     expect_error(
       animate_competition_canvas(trace, voters = bad, compute_winset = TRUE),
-      "voter_x: non-finite value"
+      "voters holds .* as value number"
+    )
+    expect_error(
+      animate_competition_canvas(trace, voters = bad),
+      "voters holds .* as value number"
     )
   }
   expect_error(
     .Call("r_scs_winset_interval_1d", c(0, 2, 3), NaN,
           PACKAGE = "socialchoicelab"),
     "seat_x must be a finite number"
+  )
+  # The library's own check of the voters, which the animation's check now
+  # comes before.
+  expect_error(
+    .Call("r_scs_winset_interval_1d", c(NaN, 2, 3), 1,
+          PACKAGE = "socialchoicelab"),
+    "voter_x: non-finite value"
   )
   # Finite voters still give the interval.
   iv <- .Call("r_scs_winset_interval_1d", c(0, 2, 3), 1,

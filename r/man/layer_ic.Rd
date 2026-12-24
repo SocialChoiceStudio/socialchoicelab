@@ -22,10 +22,13 @@ layer_ic(
 \arguments{
 \item{fig}{A widget from \code{\link{plot_spatial_voting}}.}
 
-\item{voters}{Flat numeric vector \code{[x0, y0, x1, y1, ...]} of voter
-ideal points (length 2 * n_voters).}
+\item{voters}{Voter ideal points: a flat numeric vector
+\code{[x0, y0, x1, y1, ...]} or a matrix with one row per voter and 2
+columns. Every value must be a finite number; \code{NA}, \code{NaN} or
+an infinite value is an error.}
 
-\item{sq}{Numeric vector \code{c(x, y)} for the status quo, or \code{NULL}.}
+\item{sq}{Exactly 2 finite numbers \code{c(x, y)} for the status quo, or
+\code{NULL}.}
 
 \item{dist_config}{Distance metric from \code{\link{make_dist_config}}.}
 
@@ -40,7 +43,7 @@ ideal points (length 2 * n_voters).}
 
 \item{palette}{Palette name when \code{color_by_voter = TRUE}.}
 
-\item{voter_names}{Character vector of voter labels. \code{NULL} uses
+\item{voter_names}{One label per voter. \code{NULL} uses
 \code{"V1"}, \code{"V2"}, etc.}
 
 \item{name}{Legend label when \code{color_by_voter = FALSE}.}

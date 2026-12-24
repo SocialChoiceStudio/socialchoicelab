@@ -22,23 +22,26 @@ plot_spatial_voting(
 )
 }
 \arguments{
-\item{voters}{Flat numeric vector \code{[x0, y0, x1, y1, ...]} of voter
-ideal points (length 2 * n_voters).}
+\item{voters}{Voter ideal points: a flat numeric vector
+\code{[x0, y0, x1, y1, ...]} or a matrix with one row per voter and 2
+columns. Every value must be a finite number; \code{NA}, \code{NaN} or
+an infinite value is an error.}
 
-\item{alternatives}{Flat numeric vector \code{[x0, y0, ...]} of policy
-alternative coordinates, or \code{NULL} (default) for none.}
+\item{alternatives}{Policy alternative coordinates in the same two shapes,
+or \code{NULL} (default) for none.}
 
-\item{sq}{Numeric vector \code{c(x, y)} for the status quo, or \code{NULL}.}
+\item{sq}{Exactly 2 finite numbers \code{c(x, y)} for the status quo, or
+\code{NULL}.}
 
-\item{voter_names}{Character vector of voter labels. \code{NULL} uses
+\item{voter_names}{One label per voter. \code{NULL} uses
 \code{"V1"}, \code{"V2"}, etc.}
 
-\item{alt_names}{Character vector of alternative labels. \code{NULL} uses
+\item{alt_names}{One label per alternative. \code{NULL} uses
 \code{"Alt 1"}, \code{"Alt 2"}, etc.}
 
-\item{dim_names}{Length-2 character vector for axis titles.}
+\item{dim_names}{Exactly 2 axis titles.}
 
-\item{title}{Plot title string.}
+\item{title}{Plot title string, or \code{NULL} for no title.}
 
 \item{show_labels}{Logical. If \code{TRUE}, alternative names are drawn next
 to diamond markers.}
@@ -50,7 +53,8 @@ drawn on the canvas (like the animation widget). If \code{FALSE}, the bottom bar
 is omitted for publication-style figures; all layers stay visible.}
 
 \item{xlim, ylim}{Length-2 numeric vectors \code{c(min, max)} for explicit
-axis ranges. \code{NULL} auto-computes a padded range from the data.}
+axis ranges, with \code{min} below \code{max}. \code{NULL}
+auto-computes a padded range from the data.}
 
 \item{theme}{Colour theme: \code{"dark2"} (default, ColorBrewer Dark2,
 colorblind-safe), \code{"set2"}, \code{"okabe_ito"}, \code{"paired"}, or

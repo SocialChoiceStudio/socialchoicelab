@@ -16,7 +16,8 @@ layer_convex_hull(
 \arguments{
 \item{fig}{A widget from \code{\link{plot_spatial_voting}}.}
 
-\item{hull_xy}{Matrix \code{(n x 2)} with columns \code{x}, \code{y}.}
+\item{hull_xy}{Matrix with one row per point and 2 columns (x, y), as
+\code{\link{convex_hull_2d}} returns it.}
 
 \item{fill_color, line_color}{Colours; \code{NULL} uses the theme default.}
 

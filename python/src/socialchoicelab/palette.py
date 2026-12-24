@@ -287,6 +287,11 @@ def scl_palette(name: str = "auto", n: int = 8, alpha: float = 1.0) -> list[str]
     >>> len(colors)
     5
     """
+    from socialchoicelab._checks import INT_MAX, check_whole
+    from socialchoicelab._plot_checks import plot_alpha
+
+    n = check_whole(n, "scl_palette", "n", 0, INT_MAX)
+    alpha = plot_alpha(alpha, "scl_palette")
     pal = _resolve_palette(name, n)
     return [_rgba(pal[i % len(pal)], alpha) for i in range(n)]
 
@@ -330,4 +335,7 @@ def scl_theme_colors(layer_type: str, theme: str = "dark2") -> tuple[str, str]:
             f"scl_theme_colors: unknown theme '{theme}'. "
             f"Available: {', '.join(sorted(valid_themes))}."
         )
+    from socialchoicelab._checks import check_choice
+
+    check_choice(layer_type, "scl_theme_colors", "layer_type", list(_LAYER_SLOTS))
     return _layer_fill_color(layer_type, theme), _layer_line_color(layer_type, theme)

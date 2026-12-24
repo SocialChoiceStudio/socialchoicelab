@@ -42,6 +42,17 @@ from socialchoicelab._geometry import centroid_2d, marginal_median_2d
 from socialchoicelab._winset import winset_2d
 from socialchoicelab._types import DistanceConfig, LossConfig, _to_cffi_dist
 from socialchoicelab._checks import check_choice, resolve_k
+from socialchoicelab._plot_checks import (
+    plot_dim_names,
+    plot_limits,
+    plot_names,
+    plot_number,
+    plot_numbers,
+    plot_point_2d,
+    plot_points_2d,
+    plot_size,
+    plot_trace,
+)
 from socialchoicelab._error import _check, new_err_buf
 from socialchoicelab._loader import _ffi, _lib
 from socialchoicelab.palette import (
@@ -191,19 +202,21 @@ def plot_spatial_voting(
     Parameters
     ----------
     voters:
-        Flat array ``[x0, y0, x1, y1, …]`` of voter ideal points.
+        Voter ideal points: a flat array ``[x0, y0, x1, y1, …]`` or an
+        array with one row per voter and 2 columns. Every value must be a
+        finite number; ``NaN`` or an infinite value is an error.
     alternatives:
-        Flat array of alternative coordinates, or ``None``.
+        Alternative coordinates in the same two shapes, or ``None``.
     sq:
-        Length-2 array ``[x, y]`` for the status quo, or ``None``.
+        Exactly 2 finite numbers ``[x, y]`` for the status quo, or ``None``.
     voter_names:
-        List of voter labels.  ``None`` uses ``["V1", "V2", …]``.
+        One label per voter.  ``None`` uses ``["V1", "V2", …]``.
     alt_names:
-        List of alternative labels.  ``None`` uses ``["Alt 1", …]``.
+        One label per alternative.  ``None`` uses ``["Alt 1", …]``.
     dim_names:
-        Pair of axis title strings.
+        Exactly 2 axis title strings.
     title:
-        Plot title.
+        Plot title, or ``None`` for no title.
     show_labels:
         Draw text labels directly on the graph for SQ and alternatives.
     layer_toggles:
@@ -233,33 +246,52 @@ def plot_spatial_voting(
     >>> voters = np.array([-1.0, -0.5, 0.0, 0.0, 0.8, 0.6])
     >>> fig = sclp.plot_spatial_voting(voters, sq=np.array([0.0, 0.0]))
     """
-    vx, vy = _flat_to_xy(voters)
+    fn = "plot_spatial_voting"
+    vx, vy = _flat_to_xy(plot_points_2d(voters, fn, "voters"))
     n_v = len(vx)
     if voter_names is None:
         voter_names = [f"V{i + 1}" for i in range(n_v)]
+    else:
+        voter_names = plot_names(voter_names, n_v, fn, "voter_names", "voters")
 
     all_x = list(vx)
     all_y = list(vy)
     sqv = None
     if sq is not None:
-        sqv = np.asarray(sq, dtype=float).ravel()
+        sqv = plot_point_2d(sq, fn, "sq")
         all_x.append(float(sqv[0]))
         all_y.append(float(sqv[1]))
     alts_flat: list[float] = []
-    alt_names_out: list[str] = []
+    n_a = 0
     if alternatives is not None:
-        ax, ay = _flat_to_xy(np.asarray(alternatives, dtype=float).ravel())
+        ax, ay = _flat_to_xy(plot_points_2d(alternatives, fn, "alternatives"))
         n_a = len(ax)
-        if alt_names is None:
-            alt_names = [f"Alt {i + 1}" for i in range(n_a)]
         all_x.extend(ax.tolist())
         all_y.extend(ay.tolist())
         alts_flat = np.ravel(np.column_stack((ax, ay)), order="C").tolist()
-        alt_names_out = list(alt_names)
+    if alt_names is None:
+        alt_names_out = [f"Alt {i + 1}" for i in range(n_a)]
+    else:
+        alt_names_out = plot_names(
+            alt_names, n_a, fn, "alt_names", "alternatives"
+        )
+    dim_names = plot_dim_names(dim_names, fn)
+    if xlim is not None:
+        xlim = plot_limits(xlim, fn, "xlim")
+    if ylim is not None:
+        ylim = plot_limits(ylim, fn, "ylim")
+    width = plot_size(width, fn, "width")
+    height = plot_size(height, fn, "height")
 
-    if xlim is None and len(all_x) > 0:
+    if (xlim is None or ylim is None) and len(all_x) == 0:
+        raise ValueError(
+            f"{fn}: there are no voters, no alternatives and no sq to set "
+            "the axes from. Supply at least one point, or supply both xlim "
+            "and ylim."
+        )
+    if xlim is None:
         xlim = _range_with_origin(np.array(all_x))
-    if ylim is None and len(all_y) > 0:
+    if ylim is None:
         ylim = _range_with_origin(np.array(all_y))
 
     payload = {
@@ -272,7 +304,7 @@ def plot_spatial_voting(
         "xlim": [float(xlim[0]), float(xlim[1])],
         "ylim": [float(ylim[0]), float(ylim[1])],
         "dim_names": [str(dim_names[0]), str(dim_names[1])],
-        "title": str(title),
+        "title": None if title is None else str(title),
         "theme": str(theme),
         "theme_colors": _spatial_canvas_theme_colors(theme),
         "show_labels": bool(show_labels),
@@ -766,7 +798,9 @@ def animate_competition_canvas(
     trace:
         A :class:`socialchoicelab.CompetitionTrace`. Must be 2D.
     voters:
-        Flat array or ``(n, 2)`` array of voter ideal points, or ``None``.
+        Voter ideal points, or ``None``. In a 2D run: a flat array
+        ``[x0, y0, x1, y1, …]`` or an ``(n, 2)`` array. In a 1D run: a flat
+        array or an ``(n, 1)`` array. Every value must be a finite number.
     competitor_names:
         Display labels for competitors. Defaults to ``["Competitor 1", ...]``.
     title:
@@ -852,7 +886,16 @@ def animate_competition_canvas(
         A self-contained HTML string. If ``path`` is provided the same string
         is written to that file.
     """
+    plot_trace(trace)
     n_rounds, n_competitors, n_dims = trace.dims()
+    # Voters are a flat list of numbers in a 1D run and 2D points otherwise;
+    # both are checked here, before either branch reads them.
+    if voters is not None:
+        voters = (
+            plot_numbers(voters, "animate_competition_canvas", "voters")
+            if n_dims == 1
+            else plot_points_2d(voters, "animate_competition_canvas", "voters")
+        )
 
     # The distance configuration the competition actually ran under. Overlay
     # parameters below default to this (rather than hardcoded Euclidean) and
@@ -1282,11 +1325,12 @@ def layer_ic(
 ):
     """Add voter indifference curves to a canvas payload dict."""
     _assert_spatial_payload(fig)
-    vx, vy = _flat_to_xy(voters)
-    sqv = np.asarray(sq, dtype=float).ravel()
+    fn = "layer_ic"
+    vx, vy = _flat_to_xy(plot_points_2d(voters, fn, "voters"))
+    sqv = plot_point_2d(sq, fn, "sq")
     n_v = len(vx)
-    if voter_names is None:
-        voter_names = [f"V{i + 1}" for i in range(n_v)]
+    if voter_names is not None:
+        plot_names(voter_names, n_v, fn, "voter_names", "voters")
 
     pal_name = theme if palette == "auto" else palette
 
@@ -1343,11 +1387,12 @@ def layer_preferred_regions(
 ):
     """Add voter preferred-to regions to a canvas payload dict."""
     _assert_spatial_payload(fig)
-    vx, vy = _flat_to_xy(voters)
-    sqv = np.asarray(sq, dtype=float).ravel()
+    fn = "layer_preferred_regions"
+    vx, vy = _flat_to_xy(plot_points_2d(voters, fn, "voters"))
+    sqv = plot_point_2d(sq, fn, "sq")
     n_v = len(vx)
-    if voter_names is None:
-        voter_names = [f"V{i + 1}" for i in range(n_v)]
+    if voter_names is not None:
+        plot_names(voter_names, n_v, fn, "voter_names", "voters")
 
     pal_name = theme if palette == "auto" else palette
 
@@ -1403,10 +1448,11 @@ def layer_winset(
                 "or both 'voters' and 'sq' to compute the winset automatically."
             )
         import socialchoicelab as scl
-        sqv = np.asarray(sq, dtype=float).ravel()
-        winset = scl.winset_2d(sqv,
-                               np.asarray(voters, dtype=float),
-                               dist_config=dist_config)
+        winset = scl.winset_2d(
+            plot_point_2d(sq, "layer_winset", "sq"),
+            plot_points_2d(voters, "layer_winset", "voters"),
+            dist_config=dist_config,
+        )
 
     fill_c = fill_color if fill_color is not None else _layer_fill_color("winset", theme)
     line_c = line_color if line_color is not None else _layer_line_color("winset", theme)
@@ -1450,9 +1496,9 @@ def layer_yolk(
     fill_c = fill_color if fill_color is not None else _layer_fill_color("yolk", theme)
     line_c = line_color if line_color is not None else _layer_line_color("yolk", theme)
     fig["layers"]["yolk"] = {
-        "cx": float(center_x),
-        "cy": float(center_y),
-        "r": float(radius),
+        "cx": plot_number(center_x, "layer_yolk", "center_x"),
+        "cy": plot_number(center_y, "layer_yolk", "center_y"),
+        "r": plot_number(radius, "layer_yolk", "radius", at_least=0),
         "fill": fill_c,
         "line": line_c,
     }
@@ -1480,13 +1526,16 @@ def layer_uncovered_set(
             )
         import socialchoicelab as scl
         boundary_xy = scl.uncovered_set_boundary_2d(
-            np.asarray(voters, dtype=float), grid_resolution=int(grid_resolution)
+            plot_points_2d(voters, "layer_uncovered_set", "voters"),
+            grid_resolution=int(grid_resolution),
         )
 
     fill_c = fill_color if fill_color is not None else _layer_fill_color("uncovered_set", theme)
     line_c = line_color if line_color is not None else _layer_line_color("uncovered_set", theme)
 
-    bxy = np.asarray(boundary_xy, dtype=float)
+    bxy = plot_points_2d(
+        boundary_xy, "layer_uncovered_set", "boundary_xy"
+    ).reshape(-1, 2)
     if len(bxy) == 0:
         return fig
     px = list(bxy[:, 0]) + [bxy[0, 0]]
@@ -1515,7 +1564,7 @@ def layer_convex_hull(
     fill_c = fill_color if fill_color is not None else _layer_fill_color("convex_hull", theme)
     line_c = line_color if line_color is not None else _layer_line_color("convex_hull", theme)
 
-    hxy = np.asarray(hull_xy, dtype=float)
+    hxy = plot_points_2d(hull_xy, "layer_convex_hull", "hull_xy").reshape(-1, 2)
     if len(hxy) == 0:
         return fig
     px = list(hxy[:, 0]) + [hxy[0, 0]]
@@ -1532,7 +1581,7 @@ def layer_centroid(fig, voters, color=None, name="Centroid", theme="dark2"):
     """Add a centroid marker to a canvas payload dict."""
     _assert_spatial_payload(fig)
     stroke = color or _centroid_overlay_color(theme)
-    x, y = centroid_2d(voters)
+    x, y = centroid_2d(plot_points_2d(voters, "layer_centroid", "voters"))
     fig["layers"]["centroid"] = [float(x), float(y)]
     fig["layers"]["centroid_stroke"] = stroke
     return fig
@@ -1543,7 +1592,9 @@ def layer_marginal_median(fig, voters, color=None, name="Marginal Median", theme
     _assert_spatial_payload(fig)
     fill_c = color or _marginal_median_overlay_color(theme)
     stroke_c = _overlay_triangle_outline_color(theme)
-    x, y = marginal_median_2d(voters)
+    x, y = marginal_median_2d(
+        plot_points_2d(voters, "layer_marginal_median", "voters")
+    )
     fig["layers"]["marginal_median"] = [float(x), float(y)]
     fig["layers"]["marginal_median_fill"] = fill_c
     fig["layers"]["marginal_median_stroke"] = stroke_c
@@ -1571,8 +1622,9 @@ def render_spatial_voting_html(fig, width=None, height=None) -> str:
         A complete, self-contained ``<!DOCTYPE html>`` document string.
     """
     _assert_spatial_payload(fig)
-    w = int(width if width is not None else fig.get("_width", 700))
-    h = int(height if height is not None else fig.get("_height", 600))
+    fn = "render_spatial_voting_html"
+    w = plot_size(width, fn, "width") if width is not None else int(fig.get("_width", 700))
+    h = plot_size(height, fn, "height") if height is not None else int(fig.get("_height", 600))
     export = {k: v for k, v in fig.items() if not str(k).startswith("_")}
     return _html_from_spatial_payload(export, w, h)
 
@@ -1581,8 +1633,8 @@ def save_plot(fig, path, width=None, height=None):
     """Save a spatial voting canvas payload to a standalone HTML file."""
     _assert_spatial_payload(fig)
     ext = Path(path).suffix.lower()
-    w = int(width if width is not None else fig.get("_width", 700))
-    h = int(height if height is not None else fig.get("_height", 600))
+    w = plot_size(width, "save_plot", "width") if width is not None else int(fig.get("_width", 700))
+    h = plot_size(height, "save_plot", "height") if height is not None else int(fig.get("_height", 600))
     if ext == ".html":
         html = render_spatial_voting_html(fig, width=w, height=h)
         Path(path).write_text(html, encoding="utf-8")

@@ -18,15 +18,15 @@ layer_uncovered_set(
 \arguments{
 \item{fig}{A widget from \code{\link{plot_spatial_voting}}.}
 
-\item{boundary_xy}{Matrix with columns \code{x}, \code{y}, or \code{NULL}
-for auto-compute from \code{voters}.}
+\item{boundary_xy}{Matrix with one row per point and 2 columns (x, y), or
+\code{NULL} for auto-compute from \code{voters}.}
 
 \item{fill_color, line_color}{Colours; \code{NULL} uses the theme default.}
 
 \item{name}{Ignored (canvas legend uses fixed labels); retained for parity.}
 
-\item{voters}{Flat numeric vector \code{[x0, y0, ...]}; required when
-\code{boundary_xy} is \code{NULL} for auto-compute.}
+\item{voters}{Voter ideal points (flat vector or matrix with 2 columns);
+required when \code{boundary_xy} is \code{NULL} for auto-compute.}
 
 \item{grid_resolution}{Grid resolution when auto-computing.}
 

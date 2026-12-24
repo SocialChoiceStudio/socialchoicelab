@@ -98,17 +98,20 @@
 #' \code{\link{layer_uncovered_set}}, \code{\link{layer_convex_hull}},
 #' \code{\link{layer_ic}}, and \code{\link{layer_preferred_regions}}.
 #'
-#' @param voters Flat numeric vector \code{[x0, y0, x1, y1, ...]} of voter
-#'   ideal points (length 2 * n_voters).
-#' @param alternatives Flat numeric vector \code{[x0, y0, ...]} of policy
-#'   alternative coordinates, or \code{NULL} (default) for none.
-#' @param sq Numeric vector \code{c(x, y)} for the status quo, or \code{NULL}.
-#' @param voter_names Character vector of voter labels. \code{NULL} uses
+#' @param voters Voter ideal points: a flat numeric vector
+#'   \code{[x0, y0, x1, y1, ...]} or a matrix with one row per voter and 2
+#'   columns. Every value must be a finite number; \code{NA}, \code{NaN} or
+#'   an infinite value is an error.
+#' @param alternatives Policy alternative coordinates in the same two shapes,
+#'   or \code{NULL} (default) for none.
+#' @param sq Exactly 2 finite numbers \code{c(x, y)} for the status quo, or
+#'   \code{NULL}.
+#' @param voter_names One label per voter. \code{NULL} uses
 #'   \code{"V1"}, \code{"V2"}, etc.
-#' @param alt_names Character vector of alternative labels. \code{NULL} uses
+#' @param alt_names One label per alternative. \code{NULL} uses
 #'   \code{"Alt 1"}, \code{"Alt 2"}, etc.
-#' @param dim_names Length-2 character vector for axis titles.
-#' @param title Plot title string.
+#' @param dim_names Exactly 2 axis titles.
+#' @param title Plot title string, or \code{NULL} for no title.
 #' @param show_labels Logical. If \code{TRUE}, alternative names are drawn next
 #'   to diamond markers.
 #' @param layer_toggles Logical. If \code{TRUE} (default), a bottom bar of checkboxes
@@ -117,7 +120,8 @@
 #'   drawn on the canvas (like the animation widget). If \code{FALSE}, the bottom bar
 #'   is omitted for publication-style figures; all layers stay visible.
 #' @param xlim,ylim Length-2 numeric vectors \code{c(min, max)} for explicit
-#'   axis ranges. \code{NULL} auto-computes a padded range from the data.
+#'   axis ranges, with \code{min} below \code{max}. \code{NULL}
+#'   auto-computes a padded range from the data.
 #' @param theme Colour theme: \code{"dark2"} (default, ColorBrewer Dark2,
 #'   colorblind-safe), \code{"set2"}, \code{"okabe_ito"}, \code{"paired"}, or
 #'   \code{"bw"} (black-and-white print).
@@ -146,22 +150,41 @@ plot_spatial_voting <- function(voters,
                                 theme        = "dark2",
                                 width        = 700L,
                                 height       = 600L) {
-  vxy <- .flat_to_xy(voters)
-  axy <- .flat_to_xy(alternatives)
+  fn <- "plot_spatial_voting"
+  vxy <- .flat_to_xy(.plot_points_2d(voters, "voters", fn))
+  axy <- .flat_to_xy(
+    if (is.null(alternatives)) numeric(0L)
+    else .plot_points_2d(alternatives, "alternatives", fn)
+  )
+  if (!is.null(sq)) sq <- .plot_point_2d(sq, "sq", fn)
   n_v <- length(vxy$x)
   n_a <- length(axy$x)
   # paste0("V", seq_len(0)) is "V", so nobody to name needs its own case.
   if (is.null(voter_names)) {
     voter_names <- if (n_v > 0L) paste0("V", seq_len(n_v)) else character(0L)
+  } else {
+    voter_names <- .plot_names(voter_names, n_v, "voter_names", fn, "voters")
   }
   if (is.null(alt_names)) {
     alt_names <- if (n_a > 0L) paste0("Alt ", seq_len(n_a)) else character(0L)
+  } else {
+    alt_names <- .plot_names(alt_names, n_a, "alt_names", fn, "alternatives")
   }
+  dim_names <- .plot_dim_names(dim_names, fn)
+  if (!is.null(xlim)) xlim <- .plot_limits(xlim, "xlim", fn)
+  if (!is.null(ylim)) ylim <- .plot_limits(ylim, "ylim", fn)
+  width  <- .plot_size(width, "width", fn)
+  height <- .plot_size(height, "height", fn)
 
   all_x <- c(vxy$x, if (n_a > 0L) axy$x, if (!is.null(sq)) sq[1L])
   all_y <- c(vxy$y, if (n_a > 0L) axy$y, if (!is.null(sq)) sq[2L])
-  if (is.null(xlim) && length(all_x) > 0L) xlim <- .range_with_origin(all_x)
-  if (is.null(ylim) && length(all_y) > 0L) ylim <- .range_with_origin(all_y)
+  if ((is.null(xlim) || is.null(ylim)) && length(all_x) == 0L) {
+    stop(fn, ": there are no voters, no alternatives and no sq to set the ",
+         "axes from. Supply at least one point, or supply both xlim and ",
+         "ylim.", call. = FALSE)
+  }
+  if (is.null(xlim)) xlim <- .range_with_origin(all_x)
+  if (is.null(ylim)) ylim <- .range_with_origin(all_y)
 
   alts_flat <- if (n_a > 0L) {
     as.vector(rbind(axy$x, axy$y))
@@ -177,10 +200,10 @@ plot_spatial_voting <- function(voters,
     voter_names   = I(as.character(voter_names)),
     alternatives  = alts_flat,
     alternative_names = I(as.character(alt_names)),
-    sq            = if (!is.null(sq)) as.numeric(sq)[1:2] else NULL,
-    xlim          = as.numeric(xlim),
-    ylim          = as.numeric(ylim),
-    dim_names     = as.character(dim_names)[1:2],
+    sq            = sq,
+    xlim          = xlim,
+    ylim          = ylim,
+    dim_names     = dim_names,
     title         = as.character(title)[1L],
     theme         = as.character(theme)[1L],
     theme_colors  = .spatial_canvas_theme_colors(theme),
@@ -238,9 +261,13 @@ layer_ic <- function(fig,
                      theme          = "dark2") {
   .assert_spatial_canvas(fig)
   lc_in <- line_color
-  vxy <- .flat_to_xy(voters)
+  fn <- "layer_ic"
+  vxy <- .flat_to_xy(.plot_points_2d(voters, "voters", fn))
+  sq <- .plot_point_2d(sq, "sq", fn)
   n_v <- length(vxy$x)
-  if (is.null(voter_names)) voter_names <- paste0("V", seq_len(n_v))
+  if (!is.null(voter_names)) {
+    .plot_names(voter_names, n_v, "voter_names", fn, "voters")
+  }
 
   pal_name <- if (palette == "auto") theme else palette
 
@@ -305,9 +332,13 @@ layer_preferred_regions <- function(fig,
                                     theme          = "dark2") {
   .assert_spatial_canvas(fig)
   lc_in <- line_color
-  vxy <- .flat_to_xy(voters)
+  fn <- "layer_preferred_regions"
+  vxy <- .flat_to_xy(.plot_points_2d(voters, "voters", fn))
+  sq <- .plot_point_2d(sq, "sq", fn)
   n_v <- length(vxy$x)
-  if (is.null(voter_names)) voter_names <- paste0("V", seq_len(n_v))
+  if (!is.null(voter_names)) {
+    .plot_names(voter_names, n_v, "voter_names", fn, "voters")
+  }
 
   pal_name <- if (palette == "auto") theme else palette
 
@@ -378,7 +409,11 @@ layer_winset <- function(fig,
       )
     }
     dc <- dist_config %||% make_dist_config()
-    winset <- winset_2d(sq, voters, dist_config = dc)
+    winset <- winset_2d(
+      .plot_point_2d(sq, "sq", "layer_winset"),
+      .plot_points_2d(voters, "voters", "layer_winset"),
+      dist_config = dc
+    )
   }
 
   fill_c <- fc %||% .layer_fill_color("winset", theme)
@@ -433,9 +468,9 @@ layer_yolk <- function(fig,
   lc <- line_color
   fig <- .ensure_layers(fig)
   fig$x$layers$yolk <- list(
-    cx = as.double(center_x),
-    cy = as.double(center_y),
-    r  = as.double(radius),
+    cx = .plot_number(center_x, "center_x", "layer_yolk"),
+    cy = .plot_number(center_y, "center_y", "layer_yolk"),
+    r  = .plot_number(radius, "radius", "layer_yolk", at_least = 0),
     fill = fc %||% .layer_fill_color("yolk", theme),
     line = lc %||% .layer_line_color("yolk", theme)
   )
@@ -445,10 +480,10 @@ layer_yolk <- function(fig,
 #' Add an uncovered set boundary layer
 #'
 #' @param fig A widget from \code{\link{plot_spatial_voting}}.
-#' @param boundary_xy Matrix with columns \code{x}, \code{y}, or \code{NULL}
-#'   for auto-compute from \code{voters}.
-#' @param voters Flat numeric vector \code{[x0, y0, ...]}; required when
-#'   \code{boundary_xy} is \code{NULL} for auto-compute.
+#' @param boundary_xy Matrix with one row per point and 2 columns (x, y), or
+#'   \code{NULL} for auto-compute from \code{voters}.
+#' @param voters Voter ideal points (flat vector or matrix with 2 columns);
+#'   required when \code{boundary_xy} is \code{NULL} for auto-compute.
 #' @param grid_resolution Grid resolution when auto-computing.
 #' @inheritParams layer_winset
 #' @return Updated widget.
@@ -471,18 +506,22 @@ layer_uncovered_set <- function(fig,
         "or 'voters' to compute the boundary automatically."
       )
     }
-    boundary_xy <- uncovered_set_boundary_2d(voters,
+    boundary_xy <- uncovered_set_boundary_2d(
+      .plot_points_2d(voters, "voters", "layer_uncovered_set"),
       grid_resolution = as.integer(grid_resolution)
     )
   }
   fill_c <- fc %||% .layer_fill_color("uncovered_set", theme)
   line_c <- lc %||% .layer_line_color("uncovered_set", theme)
 
-  if (nrow(boundary_xy) == 0L) return(fig)
+  bxy <- .flat_to_xy(
+    .plot_points_2d(boundary_xy, "boundary_xy", "layer_uncovered_set")
+  )
+  if (length(bxy$x) == 0L) return(fig)
 
   fig <- .ensure_layers(fig)
-  px <- c(boundary_xy[, "x"], boundary_xy[1L, "x"])
-  py <- c(boundary_xy[, "y"], boundary_xy[1L, "y"])
+  px <- c(bxy$x, bxy$x[1L])
+  py <- c(bxy$y, bxy$y[1L])
   fig$x$layers$uncovered_xy <- list(
     xy   = as.vector(rbind(px, py)),
     fill = fill_c,
@@ -499,7 +538,8 @@ layer_uncovered_set <- function(fig,
 #' \code{convex_hull_xy}.
 #'
 #' @param fig A widget from \code{\link{plot_spatial_voting}}.
-#' @param hull_xy Matrix \code{(n x 2)} with columns \code{x}, \code{y}.
+#' @param hull_xy Matrix with one row per point and 2 columns (x, y), as
+#'   \code{\link{convex_hull_2d}} returns it.
 #' @param name Display name for API parity; the static canvas uses the fixed label
 #'   \dQuote{Pareto Set}.
 #' @inheritParams layer_winset
@@ -517,11 +557,12 @@ layer_convex_hull <- function(fig,
   fill_c <- fc %||% .layer_fill_color("convex_hull", theme)
   line_c <- lc %||% .layer_line_color("convex_hull", theme)
 
-  if (nrow(hull_xy) == 0L) return(fig)
+  hxy <- .flat_to_xy(.plot_points_2d(hull_xy, "hull_xy", "layer_convex_hull"))
+  if (length(hxy$x) == 0L) return(fig)
 
   fig <- .ensure_layers(fig)
-  px <- c(hull_xy[, "x"], hull_xy[1L, "x"])
-  py <- c(hull_xy[, "y"], hull_xy[1L, "y"])
+  px <- c(hxy$x, hxy$x[1L])
+  py <- c(hxy$y, hxy$y[1L])
   fig$x$layers$convex_hull_xy <- list(
     xy   = as.vector(rbind(px, py)),
     fill = fill_c,
@@ -533,7 +574,7 @@ layer_convex_hull <- function(fig,
 #' Add a centroid (mean voter position) marker layer
 #'
 #' @param fig A widget from \code{\link{plot_spatial_voting}}.
-#' @param voters Flat voter vector.
+#' @param voters Voter ideal points (flat vector or matrix with 2 columns).
 #' @param color Marker colour; \code{NULL} uses theme default.
 #' @param name Ignored for canvas drawing; retained for API parity.
 #' @inheritParams plot_spatial_voting
@@ -543,7 +584,7 @@ layer_centroid <- function(fig, voters, color = NULL, name = "Centroid",
                            theme = "dark2") {
   .assert_spatial_canvas(fig)
   stroke <- color %||% .centroid_overlay_color(theme)
-  pt <- centroid_2d(as.double(voters))
+  pt <- centroid_2d(.plot_points_2d(voters, "voters", "layer_centroid"))
   fig <- .ensure_layers(fig)
   fig$x$layers$centroid <- c(pt$x, pt$y)
   fig$x$layers$centroid_stroke <- stroke
@@ -561,7 +602,9 @@ layer_marginal_median <- function(fig, voters, color = NULL,
   .assert_spatial_canvas(fig)
   fill_c <- color %||% .marginal_median_overlay_color(theme)
   stroke_c <- .overlay_triangle_stroke(theme)
-  pt <- marginal_median_2d(as.double(voters))
+  pt <- marginal_median_2d(
+    .plot_points_2d(voters, "voters", "layer_marginal_median")
+  )
   fig <- .ensure_layers(fig)
   fig$x$layers$marginal_median <- c(pt$x, pt$y)
   fig$x$layers$marginal_median_fill <- fill_c
@@ -587,8 +630,8 @@ save_plot <- function(fig, path, width = NULL, height = NULL) {
   .assert_spatial_canvas(fig)
   ext <- tolower(tools::file_ext(path))
 
-  if (!is.null(width)) fig$width <- as.integer(width)
-  if (!is.null(height)) fig$height <- as.integer(height)
+  if (!is.null(width)) fig$width <- .plot_size(width, "width", "save_plot")
+  if (!is.null(height)) fig$height <- .plot_size(height, "height", "save_plot")
 
   if (ext == "html") {
     if (!requireNamespace("htmlwidgets", quietly = TRUE)) {

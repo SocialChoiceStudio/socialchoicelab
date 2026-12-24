@@ -9,7 +9,7 @@ layer_centroid(fig, voters, color = NULL, name = "Centroid", theme = "dark2")
 \arguments{
 \item{fig}{A widget from \code{\link{plot_spatial_voting}}.}
 
-\item{voters}{Flat voter vector.}
+\item{voters}{Voter ideal points (flat vector or matrix with 2 columns).}
 
 \item{color}{Marker colour; \code{NULL} uses theme default.}
 

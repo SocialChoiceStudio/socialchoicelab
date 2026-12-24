@@ -224,7 +224,9 @@
 #' scl_palette("auto",  n = 5L, alpha = 0.7)
 #' @export
 scl_palette <- function(name = "auto", n = 8L, alpha = 1.0) {
-  n   <- as.integer(n)
+  n     <- as.integer(.check_whole(n, "scl_palette", "n", 0,
+                                   .Machine$integer.max))
+  alpha <- .plot_alpha(alpha, "scl_palette")
   pal <- .resolve_palette(name, n)
   vapply(seq_len(n), function(i) {
     .rgba(pal[((i - 1L) %% length(pal)) + 1L], alpha)
@@ -257,6 +259,8 @@ scl_theme_colors <- function(layer_type, theme = "dark2") {
       theme, paste(valid, collapse = ", ")
     ))
   }
+  .check_choice(layer_type, "layer_type", "scl_theme_colors",
+                names(.LAYER_SLOT))
   list(
     fill = .layer_fill_color(layer_type, theme),
     line = .layer_line_color(layer_type, theme)

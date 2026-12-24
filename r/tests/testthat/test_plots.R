@@ -183,7 +183,7 @@ test_that("animate_competition_canvas accepts trail none and full", {
 test_that("animate_competition_canvas rejects non-CompetitionTrace", {
   expect_error(
     animate_competition_canvas(list(a = 1)),
-    "Expected a CompetitionTrace"
+    "trace must be a CompetitionTrace object"
   )
 })
 

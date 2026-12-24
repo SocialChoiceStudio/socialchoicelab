@@ -33,8 +33,10 @@ animate_competition_canvas(
 \arguments{
 \item{trace}{A \code{\link{CompetitionTrace}} object.}
 
-\item{voters}{Optional flat numeric voter vector, or \code{NULL} (default)
-for no voters.}
+\item{voters}{Optional voter ideal points, or \code{NULL} (default) for
+no voters. In a 2D run: a flat numeric vector \code{[x0, y0, ...]} or a
+matrix with one row per voter and 2 columns. In a 1D run: a flat numeric
+vector or a matrix with 1 column. Every value must be a finite number.}
 
 \item{competitor_names}{Optional character labels for competitors.}
 

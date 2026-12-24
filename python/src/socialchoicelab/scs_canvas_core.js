@@ -146,9 +146,59 @@
     return data;
   }
 
+  /** True for a number that can be drawn: not null, NaN or infinite. */
+  function isFiniteNumber(v) {
+    return typeof v === "number" && isFinite(v);
+  }
+
+  /**
+   * Remove the points of a static plot payload that cannot be drawn, in
+   * place. JSON has no NaN, so R writes a missing value as null, and
+   * (null - x) is a number in JavaScript: without this step a voter with a
+   * missing coordinate is drawn at 0. A voter or an alternative with a
+   * coordinate that is not a finite number is dropped with its name, and a
+   * status quo with such a coordinate becomes null. Expects voters_x,
+   * voters_y, voter_names and alternative_names to be arrays (arrayFields).
+   */
+  function dropNonFinitePoints(data) {
+    var vx = data.voters_x, vy = data.voters_y, vn = data.voter_names;
+    var kx = [], ky = [], kn = [];
+    var n = Math.max(vx.length, vy.length);
+    for (var i = 0; i < n; i++) {
+      if (isFiniteNumber(vx[i]) && isFiniteNumber(vy[i])) {
+        kx.push(vx[i]);
+        ky.push(vy[i]);
+        if (i < vn.length) kn.push(vn[i]);
+      }
+    }
+    data.voters_x = kx;
+    data.voters_y = ky;
+    data.voter_names = kn;
+
+    var al = asArray(data.alternatives), an = data.alternative_names;
+    var ka = [], kan = [];
+    for (var j = 0; j < al.length; j += 2) {
+      if (isFiniteNumber(al[j]) && isFiniteNumber(al[j + 1])) {
+        ka.push(al[j], al[j + 1]);
+        if (j / 2 < an.length) kan.push(an[j / 2]);
+      }
+    }
+    data.alternatives = ka;
+    data.alternative_names = kan;
+
+    var sq = data.sq;
+    if (!(Array.isArray(sq) && sq.length >= 2 &&
+          isFiniteNumber(sq[0]) && isFiniteNumber(sq[1]))) {
+      data.sq = null;
+    }
+    return data;
+  }
+
   global.ScsCanvasCore = {
     asArray: asArray,
     arrayFields: arrayFields,
+    isFiniteNumber: isFiniteNumber,
+    dropNonFinitePoints: dropNonFinitePoints,
     FONT: FONT,
     MONO: MONO,
     COLORS: COLORS,

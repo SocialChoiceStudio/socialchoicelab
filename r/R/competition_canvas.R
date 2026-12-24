@@ -340,8 +340,10 @@ NULL
 #' runs (hundreds or thousands of rounds) without large HTML payloads.
 #'
 #' @param trace A \code{\link{CompetitionTrace}} object.
-#' @param voters Optional flat numeric voter vector, or \code{NULL} (default)
-#'   for no voters.
+#' @param voters Optional voter ideal points, or \code{NULL} (default) for
+#'   no voters. In a 2D run: a flat numeric vector \code{[x0, y0, ...]} or a
+#'   matrix with one row per voter and 2 columns. In a 1D run: a flat numeric
+#'   vector or a matrix with 1 column. Every value must be a finite number.
 #' @param competitor_names Optional character labels for competitors.
 #' @param title Plot title (used for layout; currently not drawn on canvas).
 #' @param theme Colour theme (same options as \code{\link{plot_spatial_voting}}).
@@ -436,10 +438,17 @@ animate_competition_canvas <- function(trace,
                                       winset_max         = 1000L,
                                       compute_voronoi    = FALSE,
                                       voronoi_dist_config = NULL) {
-  if (!inherits(trace, "CompetitionTrace")) {
-    stop("Expected a CompetitionTrace object, got ", class(trace)[1], ".")
-  }
+  .plot_trace(trace)
   d <- trace$dims()
+  # Voters are a flat list of numbers in a 1D run and 2D points otherwise;
+  # both are checked here, before either branch reads them.
+  if (!is.null(voters)) {
+    voters <- if (d$n_dims == 1L) {
+      .plot_numbers(voters, "voters", "animate_competition_canvas")
+    } else {
+      .plot_points_2d(voters, "voters", "animate_competition_canvas")
+    }
+  }
 
   # The distance configuration the competition actually ran under. Overlay
   # parameters below default to this (rather than hardcoded Euclidean) and
