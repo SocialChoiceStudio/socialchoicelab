@@ -349,7 +349,10 @@
 
       function cleanup() {
         if (animId)   { cancelAnimationFrame(animId); animId = null; }
-        if (renderer) { renderer.dispose(); renderer.forceContextLoss(); }
+        if (renderer) {
+          try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* already gone */ }
+          renderer = null;
+        }
         el.innerHTML = "";
         labelDiv      = null;
         axisLabels    = [];
@@ -374,236 +377,283 @@
         camera.lookAt(0, 0, 0);
       }
 
+      /* A failed draw must not leave an empty box: stop the loop, clear what
+         was built, and say what failed, what the browser reported and what to
+         do. The text is set with textContent, never as HTML. */
+      function showFailure(err, noWebGL) {
+        var reason = (err && err.message) ? String(err.message) : String(err);
+        reason = reason.replace(/[.\s]+$/, "");
+        cleanup();
+        var box = document.createElement("div");
+        box.setAttribute("role", "alert");
+        box.style.cssText = [
+          "padding:16px",
+          "font-family:" + FONT,
+          "font-size:13px",
+          "line-height:1.5",
+          "color:" + TEXT_COLOR
+        ].join(";");
+        box.textContent = noWebGL
+          ? "The 3D utility surface cannot be drawn because this browser could " +
+            "not start WebGL (3D graphics). The browser reported: " + reason +
+            ". Open the page in a current browser with WebGL switched on."
+          : "The 3D utility surface could not be drawn. The error was: " + reason +
+            ". Build the figure again with plot_utility_surface(); if this " +
+            "message stays, report it with this text.";
+        el.appendChild(box);
+        if (typeof console !== "undefined" && console.error) console.error(err);
+      }
+
+      function makeRenderer() {
+        try {
+          return new THREE.WebGLRenderer({ antialias: true });
+        } catch (err) {
+          noWebGL = true;
+          throw err;
+        }
+      }
+
+      var noWebGL = false;
+
+      function drawSurface(d) {
+        // One level may arrive as a bare number, and none as nothing at all
+        // (same rule as ScsCanvasCore.asArray, which this widget does not load).
+        if (!Array.isArray(d.level_values)) {
+          d.level_values = (d.level_values === null || d.level_values === undefined)
+            ? [] : [d.level_values];
+        }
+        theta = INIT_THETA;
+        phi   = INIT_PHI;
+
+        var N      = d.xvals.length;
+        var xRange = d.xvals[N-1] - d.xvals[0] || 1;
+        var yRange = d.yvals[N-1] - d.yvals[0] || 1;
+        var uRange = d.max_u - d.min_u || 1;
+
+        var norm = {
+          x: function (v) { return (v - d.xvals[0]) / xRange * 2 - 1; },
+          y: function (v) { return (v - d.yvals[0]) / yRange * 2 - 1; },
+          u: function (u) { return (u - d.min_u) / uRange * 1.5 - 1.0; },
+          t: function (u) { return (u - d.min_u) / uRange; }
+        };
+
+        /* Scene */
+        scene = new THREE.Scene();
+        scene.background = BG_COLOR;
+
+        camera = new THREE.PerspectiveCamera(36, width / height, 0.01, 100);
+        applyCameraPosition();
+
+        renderer = makeRenderer();
+        renderer.setPixelRatio(window.devicePixelRatio || 1);
+        renderer.setSize(width, height);
+        el.style.position = "relative";
+        el.appendChild(renderer.domElement);
+
+        /* Lighting */
+        scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+        var dl = new THREE.DirectionalLight(0xffffff, 0.32);
+        dl.position.set(3, 6, 3);
+        scene.add(dl);
+
+        /* Scene objects (static — camera moves, not the scene) */
+        tickData = [];
+        scene.add(buildSurface(d, norm));
+        scene.add(buildContours(d, norm));
+        scene.add(buildAxes(norm, d, tickData));
+        scene.add(buildIdealMarker(d, norm));
+
+        /* Label overlay */
+        labelDiv = document.createElement("div");
+        labelDiv.style.cssText =
+          "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;";
+        el.appendChild(labelDiv);
+
+        var labels = d.axis_labels || ["Dimension 1", "Dimension 2", "Utility"];
+        axisLabels = [
+          { el: makeSpan(labels[0], 12, TEXT_COLOR, true),
+            pos: new THREE.Vector3( 1.22, -1.0, -1.0), dx:  4, dy:  0 },
+          { el: makeSpan(labels[1], 12, TEXT_COLOR, true),
+            pos: new THREE.Vector3(-1.0, -1.0,  1.22), dx:  4, dy:  0 },
+          { el: makeSpan(labels[2], 12, TEXT_COLOR, true),
+            pos: new THREE.Vector3(-1.0,  0.65, -1.0), dx: -8, dy: -16 }
+        ];
+        axisLabels.forEach(function (item) { labelDiv.appendChild(item.el); });
+
+        tickEls = tickData.map(function (td) {
+          var span = makeSpan(td.label, 9, TEXT_LIGHT, false);
+          labelDiv.appendChild(span);
+          return span;
+        });
+
+        contourLabels = [];
+        (d.level_values || []).forEach(function (level, li) {
+          if (level <= d.min_u || level >= d.max_u) return;
+          var hexStr = "#" + DARK2[li % DARK2.length].toString(16).padStart(6, "0");
+          var span = makeSpan("u\u202f=\u202f" + _fmt(level), 9, hexStr, false);
+          labelDiv.appendChild(span);
+          contourLabels.push({
+            el:  span,
+            pos: new THREE.Vector3(1.18, norm.u(level), -1.0),
+            dx:  4,
+            dy: -6
+          });
+        });
+
+        if (d.title) {
+          var titleEl = makeSpan(d.title, 14, TEXT_COLOR, true);
+          titleEl.style.top       = "10px";
+          titleEl.style.left      = "50%";
+          titleEl.style.transform = "translateX(-50%)";
+          labelDiv.appendChild(titleEl);
+        }
+
+
+        /* ── D-pad ───────────────────────────────────────────────────────────── */
+        var STEP = Math.PI / 18;   /* 10° per click */
+
+        var ctrlDiv = document.createElement("div");
+        ctrlDiv.style.cssText = [
+          "position:absolute", "bottom:8px", "left:10px",
+          "display:grid",
+          "grid-template-columns:repeat(3,26px)",
+          "grid-template-rows:repeat(3,26px)",
+          "gap:2px"
+        ].join(";");
+        el.appendChild(ctrlDiv);
+
+        function makeBtn(label, col, row, title, onClick) {
+          var b = document.createElement("button");
+          b.textContent = label;
+          b.title = title;
+          b.style.cssText = [
+            "grid-column:" + col, "grid-row:" + row,
+            "width:26px", "height:26px",
+            "padding:0", "margin:0",
+            "background:rgba(250,250,250,0.88)",
+            "border:1px solid #bbb",
+            "border-radius:3px",
+            "font-family:" + FONT,
+            "font-size:13px", "line-height:1",
+            "color:#444", "cursor:pointer",
+            "display:flex", "align-items:center", "justify-content:center"
+          ].join(";");
+          b.addEventListener("click", onClick);
+          ctrlDiv.appendChild(b);
+        }
+
+        makeBtn("▲", 2, 1, "Tilt up (toward top view)",
+          function () { phi -= STEP; applyCameraPosition(); });
+        makeBtn("◀", 1, 2, "Orbit left",
+          function () { theta -= STEP; applyCameraPosition(); });
+        makeBtn("↺", 2, 2, "Reset to default view",
+          function () { theta = INIT_THETA; phi = INIT_PHI; applyCameraPosition(); });
+        makeBtn("▶", 3, 2, "Orbit right",
+          function () { theta += STEP; applyCameraPosition(); });
+        makeBtn("▼", 2, 3, "Tilt down (toward side view)",
+          function () { phi += STEP; applyCameraPosition(); });
+
+        /* ── Preset view buttons ─────────────────────────────────────────────── */
+        var presetDiv = document.createElement("div");
+        presetDiv.style.cssText = [
+          "position:absolute", "bottom:90px", "left:10px",
+          "display:flex", "flex-direction:column", "gap:3px"
+        ].join(";");
+        el.appendChild(presetDiv);
+
+        function makePresetBtn(label, title, onClick) {
+          var b = document.createElement("button");
+          b.textContent = label;
+          b.title = title;
+          b.style.cssText = [
+            "padding:2px 6px", "margin:0",
+            "background:rgba(250,250,250,0.88)",
+            "border:1px solid #bbb",
+            "border-radius:3px",
+            "font-family:" + FONT,
+            "font-size:10px", "line-height:1.4",
+            "color:#444", "cursor:pointer",
+            "text-align:center"
+          ].join(";");
+          b.addEventListener("click", onClick);
+          presetDiv.appendChild(b);
+        }
+
+        makePresetBtn("Top", "Bird's-eye — ICs as concentric rings",
+          function () {
+            phi = PHI_EPS;  theta = INIT_THETA;
+            applyCameraPosition();
+          });
+        makePresetBtn("Front", "Side-on — utility profile",
+          function () {
+            phi = Math.PI / 2;  theta = 0;
+            applyCameraPosition();
+          });
+
+        /* ── Mouse drag ──────────────────────────────────────────────────────── */
+        var cvs = renderer.domElement;
+        cvs.style.cursor = "grab";
+        cvs.addEventListener("mousedown", function (e) {
+          isDragging = true;
+          lastMX = e.clientX; lastMY = e.clientY;
+          cvs.style.cursor = "grabbing";
+        });
+        window.addEventListener("mouseup", function () {
+          isDragging = false;
+          if (cvs) cvs.style.cursor = "grab";
+        });
+        window.addEventListener("mousemove", function (e) {
+          if (!isDragging) return;
+          theta -= (e.clientX - lastMX) * 0.008;
+          phi   += (e.clientY - lastMY) * 0.008;
+          applyCameraPosition();
+          lastMX = e.clientX; lastMY = e.clientY;
+        });
+
+        /* ── Animation loop ──────────────────────────────────────────────────── */
+        /* width and height are read on every call: resize() changes them, and a
+           copy taken here would place every label for the old size. */
+        function project(worldPos) {
+          var ndc = worldPos.clone().project(camera);
+          return {
+            x: ( ndc.x * 0.5 + 0.5) * width,
+            y: (-ndc.y * 0.5 + 0.5) * height
+          };
+        }
+
+        function animate() {
+          animId = requestAnimationFrame(animate);
+          renderer.render(scene, camera);
+
+          axisLabels.forEach(function (item) {
+            var s = project(item.pos);
+            item.el.style.left = (s.x + item.dx) + "px";
+            item.el.style.top  = (s.y + item.dy) + "px";
+          });
+          tickData.forEach(function (td, k) {
+            var s = project(td.pos);
+            tickEls[k].style.left = (s.x + td.dx) + "px";
+            tickEls[k].style.top  = (s.y + td.dy) + "px";
+          });
+          contourLabels.forEach(function (item) {
+            var s = project(item.pos);
+            item.el.style.left = (s.x + item.dx) + "px";
+            item.el.style.top  = (s.y + item.dy) + "px";
+          });
+
+        }
+        animate();
+      }
+
       return {
         renderValue: function (d) {
           cleanup();
-          // One level may arrive as a bare number, and none as nothing at all
-          // (same rule as ScsCanvasCore.asArray, which this widget does not load).
-          if (!Array.isArray(d.level_values)) {
-            d.level_values = (d.level_values === null || d.level_values === undefined)
-              ? [] : [d.level_values];
+          noWebGL = false;
+          try {
+            drawSurface(d);
+          } catch (err) {
+            showFailure(err, noWebGL);
           }
-          theta = INIT_THETA;
-          phi   = INIT_PHI;
-
-          var N      = d.xvals.length;
-          var xRange = d.xvals[N-1] - d.xvals[0] || 1;
-          var yRange = d.yvals[N-1] - d.yvals[0] || 1;
-          var uRange = d.max_u - d.min_u || 1;
-
-          var norm = {
-            x: function (v) { return (v - d.xvals[0]) / xRange * 2 - 1; },
-            y: function (v) { return (v - d.yvals[0]) / yRange * 2 - 1; },
-            u: function (u) { return (u - d.min_u) / uRange * 1.5 - 1.0; },
-            t: function (u) { return (u - d.min_u) / uRange; }
-          };
-
-          /* Scene */
-          scene = new THREE.Scene();
-          scene.background = BG_COLOR;
-
-          camera = new THREE.PerspectiveCamera(36, width / height, 0.01, 100);
-          applyCameraPosition();
-
-          renderer = new THREE.WebGLRenderer({ antialias: true });
-          renderer.setPixelRatio(window.devicePixelRatio || 1);
-          renderer.setSize(width, height);
-          el.style.position = "relative";
-          el.appendChild(renderer.domElement);
-
-          /* Lighting */
-          scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-          var dl = new THREE.DirectionalLight(0xffffff, 0.32);
-          dl.position.set(3, 6, 3);
-          scene.add(dl);
-
-          /* Scene objects (static — camera moves, not the scene) */
-          tickData = [];
-          scene.add(buildSurface(d, norm));
-          scene.add(buildContours(d, norm));
-          scene.add(buildAxes(norm, d, tickData));
-          scene.add(buildIdealMarker(d, norm));
-
-          /* Label overlay */
-          labelDiv = document.createElement("div");
-          labelDiv.style.cssText =
-            "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;";
-          el.appendChild(labelDiv);
-
-          var labels = d.axis_labels || ["Dimension 1", "Dimension 2", "Utility"];
-          axisLabels = [
-            { el: makeSpan(labels[0], 12, TEXT_COLOR, true),
-              pos: new THREE.Vector3( 1.22, -1.0, -1.0), dx:  4, dy:  0 },
-            { el: makeSpan(labels[1], 12, TEXT_COLOR, true),
-              pos: new THREE.Vector3(-1.0, -1.0,  1.22), dx:  4, dy:  0 },
-            { el: makeSpan(labels[2], 12, TEXT_COLOR, true),
-              pos: new THREE.Vector3(-1.0,  0.65, -1.0), dx: -8, dy: -16 }
-          ];
-          axisLabels.forEach(function (item) { labelDiv.appendChild(item.el); });
-
-          tickEls = tickData.map(function (td) {
-            var span = makeSpan(td.label, 9, TEXT_LIGHT, false);
-            labelDiv.appendChild(span);
-            return span;
-          });
-
-          contourLabels = [];
-          (d.level_values || []).forEach(function (level, li) {
-            if (level <= d.min_u || level >= d.max_u) return;
-            var hexStr = "#" + DARK2[li % DARK2.length].toString(16).padStart(6, "0");
-            var span = makeSpan("u\u202f=\u202f" + _fmt(level), 9, hexStr, false);
-            labelDiv.appendChild(span);
-            contourLabels.push({
-              el:  span,
-              pos: new THREE.Vector3(1.18, norm.u(level), -1.0),
-              dx:  4,
-              dy: -6
-            });
-          });
-
-          if (d.title) {
-            var titleEl = makeSpan(d.title, 14, TEXT_COLOR, true);
-            titleEl.style.top       = "10px";
-            titleEl.style.left      = "50%";
-            titleEl.style.transform = "translateX(-50%)";
-            labelDiv.appendChild(titleEl);
-          }
-
-
-          /* ── D-pad ───────────────────────────────────────────────────────────── */
-          var STEP = Math.PI / 18;   /* 10° per click */
-
-          var ctrlDiv = document.createElement("div");
-          ctrlDiv.style.cssText = [
-            "position:absolute", "bottom:8px", "left:10px",
-            "display:grid",
-            "grid-template-columns:repeat(3,26px)",
-            "grid-template-rows:repeat(3,26px)",
-            "gap:2px"
-          ].join(";");
-          el.appendChild(ctrlDiv);
-
-          function makeBtn(label, col, row, title, onClick) {
-            var b = document.createElement("button");
-            b.textContent = label;
-            b.title = title;
-            b.style.cssText = [
-              "grid-column:" + col, "grid-row:" + row,
-              "width:26px", "height:26px",
-              "padding:0", "margin:0",
-              "background:rgba(250,250,250,0.88)",
-              "border:1px solid #bbb",
-              "border-radius:3px",
-              "font-family:" + FONT,
-              "font-size:13px", "line-height:1",
-              "color:#444", "cursor:pointer",
-              "display:flex", "align-items:center", "justify-content:center"
-            ].join(";");
-            b.addEventListener("click", onClick);
-            ctrlDiv.appendChild(b);
-          }
-
-          makeBtn("▲", 2, 1, "Tilt up (toward top view)",
-            function () { phi -= STEP; applyCameraPosition(); });
-          makeBtn("◀", 1, 2, "Orbit left",
-            function () { theta -= STEP; applyCameraPosition(); });
-          makeBtn("↺", 2, 2, "Reset to default view",
-            function () { theta = INIT_THETA; phi = INIT_PHI; applyCameraPosition(); });
-          makeBtn("▶", 3, 2, "Orbit right",
-            function () { theta += STEP; applyCameraPosition(); });
-          makeBtn("▼", 2, 3, "Tilt down (toward side view)",
-            function () { phi += STEP; applyCameraPosition(); });
-
-          /* ── Preset view buttons ─────────────────────────────────────────────── */
-          var presetDiv = document.createElement("div");
-          presetDiv.style.cssText = [
-            "position:absolute", "bottom:90px", "left:10px",
-            "display:flex", "flex-direction:column", "gap:3px"
-          ].join(";");
-          el.appendChild(presetDiv);
-
-          function makePresetBtn(label, title, onClick) {
-            var b = document.createElement("button");
-            b.textContent = label;
-            b.title = title;
-            b.style.cssText = [
-              "padding:2px 6px", "margin:0",
-              "background:rgba(250,250,250,0.88)",
-              "border:1px solid #bbb",
-              "border-radius:3px",
-              "font-family:" + FONT,
-              "font-size:10px", "line-height:1.4",
-              "color:#444", "cursor:pointer",
-              "text-align:center"
-            ].join(";");
-            b.addEventListener("click", onClick);
-            presetDiv.appendChild(b);
-          }
-
-          makePresetBtn("Top", "Bird's-eye — ICs as concentric rings",
-            function () {
-              phi = PHI_EPS;  theta = INIT_THETA;
-              applyCameraPosition();
-            });
-          makePresetBtn("Front", "Side-on — utility profile",
-            function () {
-              phi = Math.PI / 2;  theta = 0;
-              applyCameraPosition();
-            });
-
-          /* ── Mouse drag ──────────────────────────────────────────────────────── */
-          var cvs = renderer.domElement;
-          cvs.style.cursor = "grab";
-          cvs.addEventListener("mousedown", function (e) {
-            isDragging = true;
-            lastMX = e.clientX; lastMY = e.clientY;
-            cvs.style.cursor = "grabbing";
-          });
-          window.addEventListener("mouseup", function () {
-            isDragging = false;
-            if (cvs) cvs.style.cursor = "grab";
-          });
-          window.addEventListener("mousemove", function (e) {
-            if (!isDragging) return;
-            theta -= (e.clientX - lastMX) * 0.008;
-            phi   += (e.clientY - lastMY) * 0.008;
-            applyCameraPosition();
-            lastMX = e.clientX; lastMY = e.clientY;
-          });
-
-          /* ── Animation loop ──────────────────────────────────────────────────── */
-          var w = width, h = height;
-
-          function project(worldPos) {
-            var ndc = worldPos.clone().project(camera);
-            return {
-              x: ( ndc.x * 0.5 + 0.5) * w,
-              y: (-ndc.y * 0.5 + 0.5) * h
-            };
-          }
-
-          function animate() {
-            animId = requestAnimationFrame(animate);
-            renderer.render(scene, camera);
-
-            axisLabels.forEach(function (item) {
-              var s = project(item.pos);
-              item.el.style.left = (s.x + item.dx) + "px";
-              item.el.style.top  = (s.y + item.dy) + "px";
-            });
-            tickData.forEach(function (td, k) {
-              var s = project(td.pos);
-              tickEls[k].style.left = (s.x + td.dx) + "px";
-              tickEls[k].style.top  = (s.y + td.dy) + "px";
-            });
-            contourLabels.forEach(function (item) {
-              var s = project(item.pos);
-              item.el.style.left = (s.x + item.dx) + "px";
-              item.el.style.top  = (s.y + item.dy) + "px";
-            });
-
-          }
-          animate();
         },
 
         resize: function (w, h) {
