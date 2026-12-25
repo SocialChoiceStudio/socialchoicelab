@@ -73,12 +73,105 @@ NULL
   c(sprintf("Round %d", seq_len(n_rounds)), "Final")
 }
 
+# A ring is a matrix with one row per point and columns x and y. The page
+# and the saved file read it as [[x, y], ...], the same text a list of
+# two-number lists gives, but a matrix is written about 20 times faster
+# (review finding S07b-004: 5000 curves took 10 s as lists).
 .flat_path_to_ring <- function(path_flat) {
-  vals <- as.double(unname(path_flat))
-  if (length(vals) < 2L) return(list())
-  lapply(seq.int(1L, length(vals) - 1L, by = 2L), function(i) {
-    list(unname(vals[i]), unname(vals[i + 1L]))
-  })
+  vals <- as.double(unname(unlist(path_flat)))
+  n_points <- length(vals) %/% 2L
+  if (n_points < 1L) return(list())
+  matrix(vals[seq_len(2L * n_points)], ncol = 2L, byrow = TRUE)
+}
+
+# A payload read from a file holds each ring as a list of two-number lists.
+# Turn the rings of the per-frame overlays into matrices, as a payload built
+# by animate_competition_canvas() holds them, so that a loaded animation is
+# written to its page as fast as a built one.
+.ring_as_matrix <- function(ring) {
+  if (!is.list(ring) || length(ring) == 0L) return(ring)
+  ok <- all(vapply(ring, function(pt) {
+    is.list(pt) && length(pt) == 2L &&
+      is.numeric(pt[[1L]]) && length(pt[[1L]]) == 1L &&
+      is.numeric(pt[[2L]]) && length(pt[[2L]]) == 1L
+  }, logical(1L)))
+  if (!ok) return(ring)
+  matrix(as.double(unlist(ring)), ncol = 2L, byrow = TRUE)
+}
+
+.rings_as_matrices <- function(payload) {
+  frames <- payload[["overlays_frames"]]
+  if (!is.list(frames)) return(payload)
+  shapes <- c(indifference_curves = "curves", winsets = "polygons",
+              candidate_regions = "polygons")
+  for (f in seq_along(frames)) {
+    if (!is.list(frames[[f]])) next
+    for (kind in intersect(names(shapes), names(frames[[f]]))) {
+      part <- shapes[[kind]]
+      entries <- frames[[f]][[kind]]
+      if (!is.list(entries)) next
+      for (e in seq_along(entries)) {
+        items <- if (is.list(entries[[e]])) entries[[e]][[part]] else NULL
+        if (!is.list(items)) next
+        for (i in seq_along(items)) {
+          if (is.list(items[[i]]) && !is.null(items[[i]][["ring"]])) {
+            items[[i]][["ring"]] <- .ring_as_matrix(items[[i]][["ring"]])
+          }
+        }
+        entries[[e]][[part]] <- items
+      }
+      frames[[f]][[kind]] <- entries
+    }
+  }
+  payload[["overlays_frames"]] <- frames
+  payload
+}
+
+# Seconds one 2D winset takes per voter cubed. Measured on an Apple M-series
+# laptop with Euclidean distance and 64 samples (0.25 s for 21 voters, 1.7 s
+# for 41, 5.5 s for 61, 25 s for 101). Manhattan and Chebyshev winsets are
+# faster. Python holds the same number in plots.py.
+.WINSET_SECONDS_PER_VOTER_CUBED <- 2.5e-5
+
+.winset_seconds_estimate <- function(n_winsets, n_voters) {
+  as.double(n_winsets) * as.double(n_voters)^3 * .WINSET_SECONDS_PER_VOTER_CUBED
+}
+
+# "45 seconds", "9 minutes" or "2.5 hours". floor(x + 0.5) rounds a half up
+# in both languages.
+.duration_words <- function(seconds) {
+  if (seconds < 90) {
+    n <- floor(seconds + 0.5)
+    return(paste(format(n, scientific = FALSE), if (n == 1) "second" else "seconds"))
+  }
+  if (seconds < 5400) {
+    return(paste(format(floor(seconds / 60 + 0.5), scientific = FALSE), "minutes"))
+  }
+  paste(sprintf("%.1f", floor(seconds / 360 + 0.5) / 10), "hours")
+}
+
+# The size settings of animate_competition_canvas(). Returns them as whole
+# numbers. Python gives the same sentences from _animation_sizes().
+.animation_sizes <- function(ic_num_samples, ic_max_curves, winset_num_samples,
+                             winset_max, winset_max_seconds) {
+  fn <- "animate_competition_canvas"
+  top <- .Machine$integer.max
+  out <- list(
+    ic_num_samples = as.integer(.check_whole(ic_num_samples, fn,
+                                             "ic_num_samples", 3, top)),
+    ic_max_curves = as.integer(.check_whole(ic_max_curves, fn,
+                                            "ic_max_curves", 0, top)),
+    winset_num_samples = as.integer(.check_whole(winset_num_samples, fn,
+                                                 "winset_num_samples", 4, top)),
+    winset_max = as.integer(.check_whole(winset_max, fn, "winset_max", 0, top))
+  )
+  if (!(is.numeric(winset_max_seconds) && length(winset_max_seconds) == 1L &&
+        !is.na(winset_max_seconds) && winset_max_seconds >= 0)) {
+    stop(fn, ": winset_max_seconds is ", .show_value(winset_max_seconds),
+         ", but it must be a single number of at least 0.", call. = FALSE)
+  }
+  out$winset_max_seconds <- as.double(winset_max_seconds)
+  out
 }
 
 .build_overlays_frames <- function(n_frames,
@@ -217,8 +310,6 @@ NULL
     if (n_voters == 0L) stop("compute_ic = TRUE requires voters to be provided.")
     if (is.null(ic_loss_config)) ic_loss_config <- make_loss_config()
     if (is.null(ic_dist_config)) ic_dist_config <- make_dist_config()
-    ic_num_samples <- as.integer(ic_num_samples)
-    if (ic_num_samples < 3L) stop("ic_num_samples must be >= 3, got ", ic_num_samples, ".")
 
     n_frames <- n_rounds + 1L
     seat_idxs_per_frame <- vector("list", n_frames)
@@ -228,8 +319,8 @@ NULL
     }
     final_ss <- trace$final_seat_shares()
     seat_idxs_per_frame[[n_frames]] <- which(final_ss > 0)
-    # No ic_max_curves guard for 1D: each IC is just two numbers (lo, hi),
-    # so the computation is negligible regardless of voter/frame count.
+    # ic_max_curves does not apply in 1D: each curve is two numbers (lo, hi),
+    # so the work is small whatever the number of voters and frames.
 
     ic_data               <- vector("list", n_frames)
     ic_competitor_indices <- vector("list", n_frames)
@@ -357,6 +448,9 @@ NULL
 #'   no voters. In a 2D run: a flat numeric vector \code{[x0, y0, ...]} or a
 #'   matrix with one row per voter and 2 columns. In a 1D run: a flat numeric
 #'   vector or a matrix with 1 column. Every value must be a finite number.
+#'   In a 2D animation the voters also give the "Heatmap" layer: a smoothed
+#'   picture of where the voters are, whose blur width is 0.14 of the larger
+#'   axis range of the plot (it is not fitted to the voters).
 #' @param competitor_names Optional character labels for competitors.
 #' @param title Plot title (used for layout; currently not drawn on canvas).
 #' @param theme Colour theme (same options as \code{\link{plot_spatial_voting}}).
@@ -393,7 +487,9 @@ NULL
 #'   Exact polygons always use 4 vertices regardless of this value. Default 32.
 #' @param ic_max_curves Maximum total indifference curves allowed across all
 #'   frames (\code{n_voters × seats_per_frame × n_frames}). Exceeding this
-#'   raises an error. Default 2000.
+#'   raises an error; a total equal to the limit is accepted. Default 5000.
+#'   Applies to 2D animations only: a 1D curve is two numbers, so no limit is
+#'   needed.
 #' @param compute_winset Logical. When \code{TRUE}, compute per-frame WinSet
 #'   boundaries for each seat holder's current position and bundle them into
 #'   the widget payload. A toggle is then shown in the player UI. Default
@@ -408,12 +504,23 @@ NULL
 #'   deliberately show the WinSet under a different metric than the trace.
 #' @param winset_k Voting rule threshold passed to \code{\link{winset_2d}}.
 #'   Use \code{"simple"} for simple majority, or a positive integer \code{k}.
-#'   Default \code{"simple"}.
+#'   Default \code{"simple"}. A 1D animation computes the winset for a
+#'   simple majority only, so any other value is an error there.
 #' @param winset_num_samples Integer >= 4. Boundary approximation quality
 #'   (number of sample points on the WinSet boundary). Default \code{64L}.
-#' @param winset_max Maximum total WinSet computations allowed
-#'   (\code{seats_per_frame × n_frames}). Exceeding this raises an error.
-#'   Default \code{1000L}.
+#' @param winset_max Maximum total WinSet computations allowed in the whole
+#'   animation (\code{seats_per_frame × n_frames}). Exceeding this raises an
+#'   error; a total equal to the limit is accepted. It bounds the size of the
+#'   page. Default \code{1000L}. Applies to 2D animations only.
+#' @param winset_max_seconds Longest estimated time, in seconds, that
+#'   building all the winsets of the animation may take. The estimate is
+#'   \code{n_winsets × n_voters^3 × 0.000025} seconds: the time for one
+#'   winset grows with the cube of the number of voters. A run whose
+#'   estimate is above the limit is refused before any winset is built;
+#'   raise the limit to wait for it (\code{Inf} switches the check off).
+#'   The estimate is rough: it was measured on one laptop for Euclidean
+#'   distance, and Manhattan and Chebyshev winsets are faster. Default
+#'   \code{120}. Applies to 2D animations only: a 1D winset is fast.
 #' @param compute_voronoi Logical. When \code{TRUE}, compute Euclidean Voronoi
 #'   (candidate) regions per frame and show a "Voronoi" toggle in the canvas.
 #'   Requires the trace itself to have run under Euclidean (L2) distance with
@@ -449,6 +556,7 @@ animate_competition_canvas <- function(trace,
                                       winset_k           = "simple",
                                       winset_num_samples = 64L,
                                       winset_max         = 1000L,
+                                      winset_max_seconds = 120,
                                       compute_voronoi    = FALSE,
                                       voronoi_dist_config = NULL) {
   .plot_trace(trace)
@@ -510,7 +618,27 @@ animate_competition_canvas <- function(trace,
     tl
   }
 
+  sizes <- .animation_sizes(ic_num_samples, ic_max_curves, winset_num_samples,
+                            winset_max, winset_max_seconds)
+  ic_num_samples     <- sizes$ic_num_samples
+  ic_max_curves      <- sizes$ic_max_curves
+  winset_num_samples <- sizes$winset_num_samples
+  winset_max         <- sizes$winset_max
+  winset_max_seconds <- sizes$winset_max_seconds
+
   if (d$n_dims == 1L) {
+    # The 1D winset is computed for a simple majority only. Drawing it under
+    # another winset_k would show the wrong interval (review finding S06d-012).
+    if (isTRUE(compute_winset) && !identical(winset_k, "simple")) {
+      stop("animate_competition_canvas: winset_k is ", .show_value(winset_k),
+           ", but a 1D animation computes the winset for a simple majority ",
+           "only. Use winset_k = \"simple\", or leave winset_k out.",
+           call. = FALSE)
+    }
+    if (isTRUE(compute_voronoi)) {
+      warning("animate_competition_canvas: compute_voronoi is not supported ",
+              "for 1D traces and was skipped.", call. = FALSE)
+    }
     return(.animate_competition_canvas_1d(
       trace, d, competitor_names, voters, title, theme,
       width, height, trail, trail_len, dim_names, overlays,
@@ -591,11 +719,6 @@ animate_competition_canvas <- function(trace,
     }
     if (is.null(ic_loss_config)) ic_loss_config <- make_loss_config()
     if (is.null(ic_dist_config)) ic_dist_config <- make_dist_config()
-    ic_num_samples <- as.integer(ic_num_samples)
-    ic_max_curves  <- as.integer(ic_max_curves)
-    if (ic_num_samples < 3L) {
-      stop("ic_num_samples must be >= 3, got ", ic_num_samples, ".")
-    }
 
     n_frames <- d$n_rounds + 1L
     seat_idxs_per_frame <- vector("list", n_frames)
@@ -634,7 +757,7 @@ animate_competition_canvas <- function(trace,
             vxy$x[v], vxy$y[v], seat_pos[1L], seat_pos[2L],
             ic_loss_config, ic_dist_config, ic_num_samples
           )
-          voter_curves[[v]] <- as.list(as.vector(t(poly_mat)))
+          voter_curves[[v]] <- as.vector(t(poly_mat))
         }
         frame_curves[[s_i]] <- voter_curves
       }
@@ -652,11 +775,6 @@ animate_competition_canvas <- function(trace,
       stop("compute_winset = TRUE requires voters to be provided.")
     }
     if (is.null(winset_dist_config)) winset_dist_config <- make_dist_config()
-    winset_num_samples <- as.integer(winset_num_samples)
-    winset_max         <- as.integer(winset_max)
-    if (winset_num_samples < 4L) {
-      stop("winset_num_samples must be >= 4, got ", winset_num_samples, ".")
-    }
 
     n_frames <- d$n_rounds + 1L
     seat_idxs_per_frame <- vector("list", n_frames)
@@ -677,6 +795,22 @@ animate_competition_canvas <- function(trace,
         "Reduce the number of seats or rounds, or increase winset_max."
       )
     }
+    # The time for one winset grows with the cube of the number of voters, so
+    # the count of winsets alone does not bound the wait (finding S07b-003).
+    est_seconds <- .winset_seconds_estimate(total_winsets, n_voters)
+    if (est_seconds > winset_max_seconds) {
+      stop(
+        "animate_competition_canvas: compute_winset would build ",
+        total_winsets, if (total_winsets == 1L) " winset" else " winsets",
+        " for ", n_voters, " voters, which is estimated to take about ",
+        .duration_words(est_seconds), ", more than the limit ",
+        "winset_max_seconds = ", sprintf("%g", winset_max_seconds),
+        ". The time for one winset grows with the cube of the number of ",
+        "voters. Use fewer voters or fewer rounds, or raise ",
+        "winset_max_seconds to wait for it.",
+        call. = FALSE
+      )
+    }
 
     voter_ideals_flat <- as.double(c(rbind(vxy$x, vxy$y)))
 
@@ -688,25 +822,30 @@ animate_competition_canvas <- function(trace,
       for (s_i in seq_along(seat_idxs)) {
         s        <- unname(seat_idxs[s_i])
         seat_pos <- unname(pos_mat[s, ])
-        bnd_wrap <- .Call("r_scs_winset_2d_export_boundary",
-                          as.double(seat_pos[1L]), as.double(seat_pos[2L]),
-                          voter_ideals_flat,
-                          .resolve_k(winset_k, "animate_competition_canvas"),
-                          as.integer(winset_num_samples),
-                          .dist_cfg(winset_dist_config),
-                          PACKAGE = "socialchoicelab")
-        if (isTRUE(bnd_wrap$empty)) {
+        # One winset object per seat holder and frame: its emptiness and
+        # its boundary are read from the same object. Asking the library
+        # for the boundary twice built the whole winset twice (S07b-003).
+        ws <- winset_2d(seat_pos, voter_ideals_flat,
+                        dist_config = winset_dist_config, k = winset_k,
+                        num_samples = winset_num_samples)
+        if (isTRUE(ws$is_empty())) {
           frame_ws[[s_i]] <- NULL
         } else {
-          # Each path is a flat numeric vector from C; expand to a list of
-          # scalars to match the prior winset_2d()$boundary() JSON shape.
-          paths_json <- lapply(bnd_wrap$paths, function(p) as.list(unname(p)))
+          bnd    <- ws$boundary()
+          starts <- bnd$path_starts
+          ends   <- c(starts[-1L] - 1L, nrow(bnd$xy))
+          # Each path is a flat numeric vector x1, y1, x2, y2, ...
+          paths <- lapply(seq_along(starts), function(p_i) {
+            rows <- seq.int(starts[p_i], length.out = ends[p_i] - starts[p_i] + 1L)
+            as.vector(t(unname(bnd$xy[rows, , drop = FALSE])))
+          })
           frame_ws[[s_i]] <- list(
-            paths          = paths_json,
-            is_hole        = as.list(bnd_wrap$is_hole),
+            paths          = paths,
+            is_hole        = as.list(as.integer(bnd$path_is_hole)),
             competitor_idx = s - 1L
           )
         }
+        rm(ws)
       }
       ws_data[[frame_i]] <- frame_ws
     }
@@ -1010,7 +1149,7 @@ load_competition_canvas <- function(path, width = NULL, height = NULL) {
   }
   htmlwidgets::createWidget(
     name         = "competition_canvas",
-    x            = envelope[["payload"]],
+    x            = .rings_as_matrices(envelope[["payload"]]),
     width        = w,
     height       = h,
     package      = "socialchoicelab",

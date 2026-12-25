@@ -130,23 +130,22 @@ test_that("compute_voronoi = TRUE with non-Euclidean voronoi_dist_config raises"
 # where the other two dividing lines (x = 1 and y = 1) meet. Before the fix the
 # regions of competitors 1 and 2 were missing from the payload.
 
+# A ring is a matrix with one row per point (review package F23).
 .ring_area <- function(ring) {
-  n <- length(ring)
+  n <- nrow(ring)
   twice <- 0
   for (i in seq_len(n)) {
-    a <- ring[[i]]
-    b <- ring[[if (i == n) 1L else i + 1L]]
+    a <- ring[i, ]
+    b <- ring[if (i == n) 1L else i + 1L, ]
     twice <- twice + a[[1]] * b[[2]] - b[[1]] * a[[2]]
   }
   twice / 2
 }
 
 .expect_vertex_set <- function(ring, expected) {
-  expect_length(ring, length(expected))
+  expect_identical(nrow(ring), length(expected))
   for (e in expected) {
-    hits <- sum(vapply(ring, function(p) {
-      abs(p[[1]] - e[1]) <= 1e-12 && abs(p[[2]] - e[2]) <= 1e-12
-    }, logical(1)))
+    hits <- sum(abs(ring[, 1L] - e[1]) <= 1e-12 & abs(ring[, 2L] - e[2]) <= 1e-12)
     expect_identical(
       hits, 1L,
       info = sprintf("vertex (%g, %g) should appear exactly once", e[1], e[2])

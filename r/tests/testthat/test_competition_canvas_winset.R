@@ -105,10 +105,10 @@ test_that("non-empty winset entry has paths, is_hole, and competitor_idx keys", 
 
         expect_gte(length(entry$polygons), 1L)
         first_ring <- entry$polygons[[1]]$ring
-        expect_true(is.list(first_ring))
-        expect_gte(length(first_ring), 2L)
-        expect_true(all(vapply(first_ring, length, integer(1L)) == 2L))
-        expect_true(all(is.numeric(unlist(first_ring))))
+        # A ring is a matrix with one row per point (review package F23).
+        expect_true(is.matrix(first_ring) && is.double(first_ring))
+        expect_gte(nrow(first_ring), 2L)
+        expect_identical(ncol(first_ring), 2L)
 
         expect_true(all(vapply(entry$polygons, function(poly) "hole" %in% names(poly), logical(1L))))
 
@@ -142,7 +142,7 @@ test_that("winset_num_samples affects boundary vertex count", {
       for (s_i in seq_along(frame_payload[[f]]$winsets)) {
         entry <- frame_payload[[f]]$winsets[[s_i]]
         if (!is.null(entry) && length(entry$polygons) > 0L) {
-          return(length(entry$polygons[[1L]]$ring))
+          return(nrow(entry$polygons[[1L]]$ring))
         }
       }
     }

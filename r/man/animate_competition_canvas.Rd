@@ -26,6 +26,7 @@ animate_competition_canvas(
   winset_k = "simple",
   winset_num_samples = 64L,
   winset_max = 1000L,
+  winset_max_seconds = 120,
   compute_voronoi = FALSE,
   voronoi_dist_config = NULL
 )
@@ -36,7 +37,10 @@ animate_competition_canvas(
 \item{voters}{Optional voter ideal points, or \code{NULL} (default) for
 no voters. In a 2D run: a flat numeric vector \code{[x0, y0, ...]} or a
 matrix with one row per voter and 2 columns. In a 1D run: a flat numeric
-vector or a matrix with 1 column. Every value must be a finite number.}
+vector or a matrix with 1 column. Every value must be a finite number.
+In a 2D animation the voters also give the "Heatmap" layer: a smoothed
+picture of where the voters are, whose blur width is 0.14 of the larger
+axis range of the plot (it is not fitted to the voters).}
 
 \item{competitor_names}{Optional character labels for competitors.}
 
@@ -86,7 +90,9 @@ Exact polygons always use 4 vertices regardless of this value. Default 32.}
 
 \item{ic_max_curves}{Maximum total indifference curves allowed across all
 frames (\code{n_voters × seats_per_frame × n_frames}). Exceeding this
-raises an error. Default 2000.}
+raises an error; a total equal to the limit is accepted. Default 5000.
+Applies to 2D animations only: a 1D curve is two numbers, so no limit is
+needed.}
 
 \item{compute_winset}{Logical. When \code{TRUE}, compute per-frame WinSet
 boundaries for each seat holder's current position and bundle them into
@@ -104,14 +110,26 @@ deliberately show the WinSet under a different metric than the trace.}
 
 \item{winset_k}{Voting rule threshold passed to \code{\link{winset_2d}}.
 Use \code{"simple"} for simple majority, or a positive integer \code{k}.
-Default \code{"simple"}.}
+Default \code{"simple"}. A 1D animation computes the winset for a
+simple majority only, so any other value is an error there.}
 
 \item{winset_num_samples}{Integer >= 4. Boundary approximation quality
 (number of sample points on the WinSet boundary). Default \code{64L}.}
 
-\item{winset_max}{Maximum total WinSet computations allowed
-(\code{seats_per_frame × n_frames}). Exceeding this raises an error.
-Default \code{1000L}.}
+\item{winset_max}{Maximum total WinSet computations allowed in the whole
+animation (\code{seats_per_frame × n_frames}). Exceeding this raises an
+error; a total equal to the limit is accepted. It bounds the size of the
+page. Default \code{1000L}. Applies to 2D animations only.}
+
+\item{winset_max_seconds}{Longest estimated time, in seconds, that
+building all the winsets of the animation may take. The estimate is
+\code{n_winsets × n_voters^3 × 0.000025} seconds: the time for one
+winset grows with the cube of the number of voters. A run whose
+estimate is above the limit is refused before any winset is built;
+raise the limit to wait for it (\code{Inf} switches the check off).
+The estimate is rough: it was measured on one laptop for Euclidean
+distance, and Manhattan and Chebyshev winsets are faster. Default
+\code{120}. Applies to 2D animations only: a 1D winset is fast.}
 
 \item{compute_voronoi}{Logical. When \code{TRUE}, compute Euclidean Voronoi
 (candidate) regions per frame and show a "Voronoi" toggle in the canvas.

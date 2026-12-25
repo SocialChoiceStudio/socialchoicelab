@@ -41,7 +41,12 @@ from socialchoicelab._functions import (
 from socialchoicelab._geometry import centroid_2d, marginal_median_2d
 from socialchoicelab._winset import winset_2d
 from socialchoicelab._types import DistanceConfig, LossConfig, _to_cffi_dist
-from socialchoicelab._checks import check_choice, resolve_k
+from socialchoicelab._checks import (
+    INT_MAX,
+    _show_value,
+    check_choice,
+    check_whole,
+)
 from socialchoicelab._plot_checks import (
     plot_dim_names,
     plot_limits,
@@ -347,6 +352,58 @@ def _serialise_overlays_static(overlays):
                 f"Unknown overlay key '{key}'. Valid keys: {valid}."
             )
     return result
+
+
+# Seconds one 2D winset takes per voter cubed. Measured on an Apple M-series
+# laptop with Euclidean distance and 64 samples (0.25 s for 21 voters, 1.7 s
+# for 41, 5.5 s for 61, 25 s for 101). Manhattan and Chebyshev winsets are
+# faster. R holds the same number in competition_canvas.R.
+_WINSET_SECONDS_PER_VOTER_CUBED = 2.5e-5
+
+
+def _winset_seconds_estimate(n_winsets: int, n_voters: int) -> float:
+    return float(n_winsets) * float(n_voters) ** 3 * _WINSET_SECONDS_PER_VOTER_CUBED
+
+
+def _duration_words(seconds: float) -> str:
+    """"45 seconds", "9 minutes" or "2.5 hours".
+
+    floor(x + 0.5) rounds a half up in both languages.
+    """
+    if seconds < 90:
+        n = math.floor(seconds + 0.5)
+        return f"{n} {'second' if n == 1 else 'seconds'}"
+    if seconds < 5400:
+        return f"{math.floor(seconds / 60 + 0.5)} minutes"
+    return f"{math.floor(seconds / 360 + 0.5) / 10:.1f} hours"
+
+
+def _animation_sizes(ic_num_samples, ic_max_curves, winset_num_samples,
+                     winset_max, winset_max_seconds):
+    """The size settings of animate_competition_canvas(), checked.
+
+    R gives the same sentences from ``.animation_sizes()``.
+    """
+    fn = "animate_competition_canvas"
+    ic_num_samples = check_whole(ic_num_samples, fn, "ic_num_samples", 3, INT_MAX)
+    ic_max_curves = check_whole(ic_max_curves, fn, "ic_max_curves", 0, INT_MAX)
+    winset_num_samples = check_whole(
+        winset_num_samples, fn, "winset_num_samples", 4, INT_MAX
+    )
+    winset_max = check_whole(winset_max, fn, "winset_max", 0, INT_MAX)
+    ok = (
+        isinstance(winset_max_seconds, (int, float, np.integer, np.floating))
+        and not isinstance(winset_max_seconds, (bool, np.bool_))
+        and not math.isnan(winset_max_seconds)
+        and winset_max_seconds >= 0
+    )
+    if not ok:
+        raise ValueError(
+            f"{fn}: winset_max_seconds is {_show_value(winset_max_seconds)}, "
+            "but it must be a single number of at least 0."
+        )
+    return (ic_num_samples, ic_max_curves, winset_num_samples, winset_max,
+            float(winset_max_seconds))
 
 
 def _flat_path_to_ring(path_flat) -> list[list[float]]:
@@ -794,9 +851,6 @@ def _animate_competition_canvas_1d(
             ic_loss_config = LossConfig(loss_type="linear", sensitivity=1.0)
         if ic_dist_config is None:
             ic_dist_config = DistanceConfig(salience_weights=[1.0])
-        ic_num_samples = int(ic_num_samples)
-        if ic_num_samples < 3:
-            raise ValueError(f"ic_num_samples must be >= 3, got {ic_num_samples}.")
 
         n_frames = n_rounds + 1
         seat_idxs_per_frame = []
@@ -805,8 +859,8 @@ def _animate_competition_canvas_1d(
             seat_idxs_per_frame.append([int(i) for i in np.where(st > 0)[0]])
         final_ss = trace.final_seat_shares()
         seat_idxs_per_frame.append([int(i) for i in np.where(final_ss > 0)[0]])
-        # No ic_max_curves guard for 1D: each IC is just two numbers (lo, hi),
-        # so the computation is negligible regardless of voter/frame count.
+        # ic_max_curves does not apply in 1D: each curve is two numbers
+        # (lo, hi), so the work is small whatever the number of voters.
 
         ic_data_payload = []
         ic_indices_payload = []
@@ -938,6 +992,7 @@ def animate_competition_canvas(
     winset_k="simple",
     winset_num_samples=64,
     winset_max=1000,
+    winset_max_seconds=120,
     compute_voronoi=False,
     voronoi_dist_config=None,
     payload_path=None,
@@ -956,6 +1011,9 @@ def animate_competition_canvas(
         Voter ideal points, or ``None``. In a 2D run: a flat array
         ``[x0, y0, x1, y1, …]`` or an ``(n, 2)`` array. In a 1D run: a flat
         array or an ``(n, 1)`` array. Every value must be a finite number.
+        In a 2D animation the voters also give the "Heatmap" layer: a
+        smoothed picture of where the voters are, whose blur width is 0.14 of
+        the larger axis range of the plot (it is not fitted to the voters).
     competitor_names:
         Display labels for competitors. Defaults to ``["Competitor 1", ...]``.
     title:
@@ -992,8 +1050,11 @@ def animate_competition_canvas(
         Number of polygon vertices per indifference curve for smooth shapes.
         Exact polygons always use 4 vertices. Default 32.
     ic_max_curves:
-        Maximum total indifference curves allowed across all frames. Exceeding
-        this raises a ``ValueError``. Default 2000.
+        Maximum total indifference curves allowed across all frames
+        (``n_voters × seats_per_frame × n_frames``). Exceeding this raises a
+        ``ValueError``; a total equal to the limit is accepted. Default 5000.
+        Applies to 2D animations only: a 1D curve is two numbers, so no limit
+        is needed.
     compute_winset:
         When ``True``, compute per-frame WinSet boundaries for each seat
         holder's current position and bundle them into the widget payload. A
@@ -1009,12 +1070,26 @@ def animate_competition_canvas(
     winset_k:
         Voting rule threshold passed to :func:`winset_2d`: ``"simple"``
         (default) for a simple majority, or a whole number of at least 1.
+        A 1D animation computes the winset for a simple majority only, so any
+        other value is an error there.
     winset_num_samples:
         Boundary approximation quality (number of sample points on the WinSet
         boundary). Must be >= 4. Default 64.
     winset_max:
-        Maximum total WinSet computations allowed (``seats_per_frame ×
-        n_frames``). Exceeding this raises a ``ValueError``. Default 1000.
+        Maximum total WinSet computations allowed in the whole animation
+        (``seats_per_frame × n_frames``). Exceeding this raises a
+        ``ValueError``; a total equal to the limit is accepted. It bounds the
+        size of the page. Default 1000. Applies to 2D animations only.
+    winset_max_seconds:
+        Longest estimated time, in seconds, that building all the winsets of
+        the animation may take. The estimate is ``n_winsets × n_voters**3 ×
+        0.000025`` seconds: the time for one winset grows with the cube of the
+        number of voters. A run whose estimate is above the limit is refused
+        before any winset is built; raise the limit to wait for it
+        (``float("inf")`` switches the check off). The estimate is rough: it
+        was measured on one laptop for Euclidean distance, and Manhattan and
+        Chebyshev winsets are faster. Default 120. Applies to 2D animations
+        only: a 1D winset is fast.
 
     payload_path:
         If given, write the pre-computed payload (positions, ICs, WinSet,
@@ -1097,7 +1172,30 @@ def animate_competition_canvas(
         if trail_len_common < 1:
             raise ValueError(f"trail_length must be >= 1, got {trail_len_common}.")
 
+    (ic_num_samples, ic_max_curves, winset_num_samples, winset_max,
+     winset_max_seconds) = _animation_sizes(
+        ic_num_samples, ic_max_curves, winset_num_samples, winset_max,
+        winset_max_seconds,
+    )
+
     if n_dims == 1:
+        # The 1D winset is computed for a simple majority only. Drawing it
+        # under another winset_k would show the wrong interval (S06d-012).
+        if compute_winset and not (
+            isinstance(winset_k, str) and winset_k == "simple"
+        ):
+            raise ValueError(
+                f"animate_competition_canvas: winset_k is "
+                f"{_show_value(winset_k)}, but a 1D animation computes the "
+                "winset for a simple majority only. Use winset_k = "
+                '"simple", or leave winset_k out.'
+            )
+        if compute_voronoi:
+            warnings.warn(
+                "animate_competition_canvas: compute_voronoi is not supported "
+                "for 1D traces and was skipped.",
+                stacklevel=2,
+            )
         return _animate_competition_canvas_1d(
             trace, n_rounds, n_competitors, competitor_names,
             voters, title, theme, width, height,
@@ -1171,10 +1269,6 @@ def animate_competition_canvas(
             ic_loss_config = LossConfig(loss_type="linear", sensitivity=1.0)
         if ic_dist_config is None:
             ic_dist_config = DistanceConfig(salience_weights=[1.0, 1.0])
-        ic_num_samples = int(ic_num_samples)
-        ic_max_curves = int(ic_max_curves)
-        if ic_num_samples < 3:
-            raise ValueError(f"ic_num_samples must be >= 3, got {ic_num_samples}.")
 
         # Identify seat holders per frame.
         n_frames = n_rounds + 1
@@ -1225,12 +1319,6 @@ def animate_competition_canvas(
             raise ValueError("compute_winset=True requires voters to be provided.")
         if winset_dist_config is None:
             winset_dist_config = DistanceConfig(salience_weights=[1.0, 1.0])
-        winset_num_samples = int(winset_num_samples)
-        winset_max = int(winset_max)
-        if winset_num_samples < 4:
-            raise ValueError(
-                f"winset_num_samples must be >= 4, got {winset_num_samples}."
-            )
 
         n_frames = n_rounds + 1
         seat_idxs_per_frame = []
@@ -1250,74 +1338,53 @@ def animate_competition_canvas(
                 f"increase winset_max."
             )
 
-        voter_ideals_flat = np.empty(n_voters * 2, dtype=float)
-        voter_ideals_flat[0::2] = voters_x
-        voter_ideals_flat[1::2] = voters_y
-        vif_buf = _ffi.cast("double *", _ffi.from_buffer(voter_ideals_flat))
-        wcfg, _wka = _to_cffi_dist(winset_dist_config, n_dims=2)
-        winset_k_int = resolve_k(winset_k, "animate_competition_canvas")
-        _WS_ERR = 512
+        # The time for one winset grows with the cube of the number of
+        # voters, so the count of winsets alone does not bound the wait
+        # (review finding S07b-003).
+        est_seconds = _winset_seconds_estimate(total_winsets, n_voters)
+        if est_seconds > winset_max_seconds:
+            raise ValueError(
+                f"animate_competition_canvas: compute_winset would build "
+                f"{total_winsets} {'winset' if total_winsets == 1 else 'winsets'} "
+                f"for {n_voters} voters, which is estimated to take about "
+                f"{_duration_words(est_seconds)}, more than the limit "
+                f"winset_max_seconds = {winset_max_seconds:g}. The time for "
+                "one winset grows with the cube of the number of voters. Use "
+                "fewer voters or fewer rounds, or raise winset_max_seconds to "
+                "wait for it."
+            )
+
+        voter_ideals = np.column_stack([voters_x, voters_y]).astype(float)
 
         ws_data_payload = []
         for frame_i, pos_mat in enumerate(positions):
             seat_idxs = seat_idxs_per_frame[frame_i]
             frame_ws = []
             for s in seat_idxs:
-                sq_x = float(pos_mat[s, 0])
-                sq_y = float(pos_mat[s, 1])
-                is_empty = _ffi.new("int *")
-                nx = _ffi.new("int *")
-                np_paths = _ffi.new("int *")
-                err = new_err_buf()
-                _check(
-                    _lib.scs_winset_2d_export_boundary(
-                        sq_x, sq_y, vif_buf, n_voters, wcfg,
-                        winset_k_int, int(winset_num_samples),
-                        is_empty, _ffi.NULL, 0, _ffi.NULL, 0, _ffi.NULL,
-                        nx, np_paths, err, _WS_ERR,
-                    ),
-                    err,
-                )
-                if is_empty[0]:
-                    frame_ws.append(None)
-                    continue
-                n_x = int(nx[0])
-                n_p = int(np_paths[0])
-                tmp_xy = _ffi.new("double[]", n_x * 2)
-                tmp_starts = _ffi.new("int[]", n_p)
-                tmp_holes = _ffi.new("int[]", n_p)
-                nx2 = _ffi.new("int *")
-                np2 = _ffi.new("int *")
-                is_empty2 = _ffi.new("int *")
-                err = new_err_buf()
-                _check(
-                    _lib.scs_winset_2d_export_boundary(
-                        sq_x, sq_y, vif_buf, n_voters, wcfg,
-                        winset_k_int, int(winset_num_samples),
-                        is_empty2, tmp_xy, n_x, tmp_starts, n_p, tmp_holes,
-                        nx2, np2, err, _WS_ERR,
-                    ),
-                    err,
-                )
-                xy_flat = np.frombuffer(
-                    _ffi.buffer(tmp_xy, int(nx2[0]) * 2 * 8), dtype=np.float64
-                )
-                path_starts = np.frombuffer(
-                    _ffi.buffer(tmp_starts, int(np2[0]) * 4), dtype=np.int32
-                )
-                path_is_hole = np.frombuffer(
-                    _ffi.buffer(tmp_holes, int(np2[0]) * 4), dtype=np.int32
-                )
-                n_paths = int(np2[0])
-                ends = list(path_starts[1:]) + [int(nx2[0])]
-                paths_list = []
-                for p_i in range(n_paths):
-                    s_idx = int(path_starts[p_i])
-                    e_idx = int(ends[p_i])
-                    paths_list.append(xy_flat[2 * s_idx : 2 * e_idx].tolist())
+                # One winset object per seat holder and frame: its emptiness
+                # and its boundary are read from the same object. Asking the
+                # library for the boundary twice built the whole winset twice
+                # (review finding S07b-003).
+                with winset_2d(
+                    [float(pos_mat[s, 0]), float(pos_mat[s, 1])],
+                    voter_ideals,
+                    dist_config=winset_dist_config,
+                    k=winset_k,
+                    num_samples=winset_num_samples,
+                ) as ws:
+                    if ws.is_empty():
+                        frame_ws.append(None)
+                        continue
+                    bnd = ws.boundary()
+                xy = bnd["xy"]
+                starts = [int(i) for i in bnd["path_starts"]]
+                ends = starts[1:] + [int(xy.shape[0])]
                 frame_ws.append({
-                    "paths":          paths_list,
-                    "is_hole":        [int(h) for h in path_is_hole],
+                    "paths": [
+                        xy[s_idx:e_idx].ravel().tolist()
+                        for s_idx, e_idx in zip(starts, ends)
+                    ],
+                    "is_hole":        [int(h) for h in bnd["path_is_hole"]],
                     "competitor_idx": s,
                 })
             ws_data_payload.append(frame_ws)

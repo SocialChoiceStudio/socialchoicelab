@@ -66,9 +66,9 @@ test_that("compute_ic = TRUE produces correctly shaped IC payload", {
 
       for (v in seq_len(n_voters)) {
         ring <- voter_curves[[v]]$ring
-        expect_length(ring, 16L)
-        expect_true(all(vapply(ring, length, integer(1L)) == 2L))
-        expect_true(all(is.numeric(unlist(ring))))
+        # A ring is a matrix with one row per point (review package F23).
+        expect_identical(dim(ring), c(16L, 2L))
+        expect_true(is.double(ring))
       }
     }
   }
@@ -107,8 +107,8 @@ test_that("compute_ic respects ic_num_samples for polygon vertex count", {
   w32 <- animate_competition_canvas(
     trace, voters = IC_VOTERS, compute_ic = TRUE, ic_num_samples = 32L
   )
-  expect_length(w8$x$overlays_frames[[1]]$indifference_curves[[1]]$curves[[1]]$ring,  8L)
-  expect_length(w32$x$overlays_frames[[1]]$indifference_curves[[1]]$curves[[1]]$ring, 32L)
+  expect_identical(nrow(w8$x$overlays_frames[[1]]$indifference_curves[[1]]$curves[[1]]$ring),  8L)
+  expect_identical(nrow(w32$x$overlays_frames[[1]]$indifference_curves[[1]]$curves[[1]]$ring), 32L)
 })
 
 test_that("Euclidean IC polygon vertices are all equidistant from the voter ideal", {
@@ -125,8 +125,8 @@ test_that("Euclidean IC polygon vertices are all equidistant from the voter idea
     for (s_i in seq_along(ic[[f]]$indifference_curves)) {
       for (v in seq_len(3L)) {
         ring    <- ic[[f]]$indifference_curves[[s_i]]$curves[[v]]$ring
-        xs      <- vapply(ring, `[[`, numeric(1L), 1L)
-        ys      <- vapply(ring, `[[`, numeric(1L), 2L)
+        xs      <- ring[, 1L]
+        ys      <- ring[, 2L]
         voter_x <- IC_VOTERS[2L * v - 1L]
         voter_y <- IC_VOTERS[2L * v]
         dists   <- sqrt((xs - voter_x)^2 + (ys - voter_y)^2)
@@ -165,5 +165,5 @@ test_that("compute_ic with manhattan dist produces non-circular ICs", {
   )
   # The polygon type for Manhattan is a rotated square; level_set_to_polygon
   # returns exactly 4 vertices regardless of ic_num_samples.
-  expect_length(w$x$overlays_frames[[1]]$indifference_curves[[1]]$curves[[1]]$ring, 4L)
+  expect_identical(nrow(w$x$overlays_frames[[1]]$indifference_curves[[1]]$curves[[1]]$ring), 4L)
 })

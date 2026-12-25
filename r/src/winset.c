@@ -210,22 +210,31 @@ SEXP r_scs_winset_boundary_2d(SEXP ptr) {
     return result;
 }
 
-/* r_scs_winset_2d_export_boundary — compound: winset + boundary export without
- * exposing an SCS_Winset* to R. Returns named list: empty (logical), paths
- * (VECSXP of flat REAL per ring), is_hole (INTSXP, 0/1 per path). */
+/* r_scs_winset_2d_export_boundary: winset and boundary export in one .Call,
+ * without handing an SCS_Winset* to R. Returns named list: empty (logical),
+ * paths (VECSXP of flat REAL per ring), is_hole (INTSXP, 0/1 per path).
+ *
+ * The winset is built once. Its size and its points are read from that one
+ * object, which is then released. Calling scs_winset_2d_export_boundary
+ * twice (once for the size, once for the points) built the whole winset
+ * twice (review finding S07b-003). The object is held in a protected EXTPTR
+ * with the usual finalizer, so an R error below cannot leak it. */
 SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
                                      SEXP k_s, SEXP samples_s, SEXP dist_cfg) {
     SCS_DistanceConfig dc = build_dist_config(dist_cfg);
     char err[SCS_ERR_BUF_SIZE] = {0};
     int n_voters = scs_len_div(voter_xy, 2);
-    int is_empty = 0, nx = 0, np = 0;
-    scs_check(scs_winset_2d_export_boundary(
-                  asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "num_samples"), &is_empty, NULL, 0, NULL,
-                  0, NULL, &nx, &np, err, SCS_ERR_BUF_SIZE),
-              err);
+    int k = scs_r_int(k_s, "k");
+    int samples = scs_r_int(samples_s, "num_samples");
+    SCS_Winset *ws = scs_winset_2d(asReal(sqx), asReal(sqy), REAL(voter_xy),
+                                   n_voters, &dc, k, samples, err,
+                                   SCS_ERR_BUF_SIZE);
+    SEXP holder = PROTECT(wrap_winset(ws, err));
+    int is_empty = 0;
+    scs_check(scs_winset_is_empty(ws, &is_empty, err, SCS_ERR_BUF_SIZE), err);
 
     if (is_empty) {
+        winset_finalizer(holder);
         SEXP result = PROTECT(allocVector(VECSXP, 3));
         SEXP rnames = PROTECT(allocVector(STRSXP, 3));
         SET_VECTOR_ELT(result, 0, ScalarLogical(1));
@@ -235,20 +244,22 @@ SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
         SET_VECTOR_ELT(result, 2, R_NilValue);
         SET_STRING_ELT(rnames, 2, mkChar("is_hole"));
         setAttrib(result, R_NamesSymbol, rnames);
-        UNPROTECT(2);
+        UNPROTECT(3); /* holder, result, rnames */
         return result;
     }
 
+    int nx = 0, np = 0;
+    scs_check(scs_winset_boundary_size_2d(ws, &nx, &np, err, SCS_ERR_BUF_SIZE),
+              err);
     double *tmp_xy = (double *)R_alloc((size_t)nx * 2, sizeof(double));
     int *tmp_starts = (int *)R_alloc((size_t)np, sizeof(int));
     int *tmp_holes = (int *)R_alloc((size_t)np, sizeof(int));
     int nx2 = 0, np2 = 0;
-    is_empty = 0;
-    scs_check(scs_winset_2d_export_boundary(
-                  asReal(sqx), asReal(sqy), REAL(voter_xy), n_voters, &dc,
-                  scs_r_int(k_s, "k"), scs_r_int(samples_s, "num_samples"), &is_empty, tmp_xy, nx,
-                  tmp_starts, np, tmp_holes, &nx2, &np2, err, SCS_ERR_BUF_SIZE),
+    scs_check(scs_winset_sample_boundary_2d(ws, tmp_xy, nx, &nx2, tmp_starts,
+                                            np, tmp_holes, &np2, err,
+                                            SCS_ERR_BUF_SIZE),
               err);
+    winset_finalizer(holder); /* release the winset now, not at the next GC */
 
     SEXP paths = PROTECT(allocVector(VECSXP, np2));
     for (int p = 0; p < np2; ++p) {
@@ -277,7 +288,7 @@ SEXP r_scs_winset_2d_export_boundary(SEXP sqx, SEXP sqy, SEXP voter_xy,
     SET_VECTOR_ELT(result, 2, is_hole_vec);
     SET_STRING_ELT(rnames, 2, mkChar("is_hole"));
     setAttrib(result, R_NamesSymbol, rnames);
-    UNPROTECT(4);
+    UNPROTECT(5); /* holder, paths, is_hole_vec, result, rnames */
     return result;
 }
 

@@ -75,7 +75,12 @@
 
 # JSON data in one form: object keys in one order and every number a double
 # (the reader gives 2 as an integer and 2.5 as a double).
+# A ring, which a built or loaded widget holds as a matrix with one row per
+# point, becomes the list of two-number lists that the file reader gives.
 .cf_norm <- function(x) {
+  if (is.matrix(x)) {
+    x <- lapply(seq_len(nrow(x)), function(i) as.list(unname(x[i, ])))
+  }
   if (is.list(x)) {
     if (!is.null(names(x))) x <- x[order(names(x), method = "radix")]
     return(lapply(x, .cf_norm))

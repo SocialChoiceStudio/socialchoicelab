@@ -244,7 +244,81 @@
     return null;
   }
 
+  // Voter density on a res x res grid over xlim x ylim, for the heatmap.
+  // Row 0 is the top of the plot (largest y). The result is the sum, over
+  // voters, of a Gaussian of width h around each voter, evaluated at the
+  // centre of each cell.
+  //
+  // Each voter is first shared among the four cell centres around it, in
+  // proportion to how close it is to each. The grid of shares is then
+  // blurred along x and along y (a Gaussian in two dimensions is the product
+  // of one in x and one in y). The time is res^3 whatever the number of
+  // voters; summing over every voter for every cell took 160 x 160 x n
+  // steps and froze the page for seconds with many voters (review finding
+  // S07d-008). The result differs from that exact sum by a few parts in
+  // ten thousand of the largest value when h is 0.14 of the axis range.
+  // A voter outside the limits is counted at the nearest edge.
+  function voterDensityGrid(vx, vy, xlim, ylim, res, h) {
+    var density = new Float64Array(res * res);
+    var n = Math.min(vx ? vx.length : 0, vy ? vy.length : 0);
+    var xRange = xlim[1] - xlim[0];
+    var yRange = ylim[1] - ylim[0];
+    if (n === 0 || res <= 0 || !(xRange > 0) || !(yRange > 0) || !(h > 0)) {
+      return density;
+    }
+    var counts = new Float64Array(res * res);
+    var last = res - 1;
+    for (var vi = 0; vi < n; vi++) {
+      var x = vx[vi], y = vy[vi];
+      if (!isFiniteNumber(x) || !isFiniteNumber(y)) continue;
+      // Position in cells, measured from the centre of cell 0.
+      var fx = (x - xlim[0]) / xRange * res - 0.5;
+      var fy = (1 - (y - ylim[0]) / yRange) * res - 0.5;
+      if (fx < 0) fx = 0; else if (fx > last) fx = last;
+      if (fy < 0) fy = 0; else if (fy > last) fy = last;
+      var cx = Math.min(Math.floor(fx), last - 1 < 0 ? 0 : last - 1);
+      var cy = Math.min(Math.floor(fy), last - 1 < 0 ? 0 : last - 1);
+      var wx = fx - cx, wy = fy - cy;
+      var cx1 = Math.min(cx + 1, last), cy1 = Math.min(cy + 1, last);
+      counts[cy * res + cx]   += (1 - wx) * (1 - wy);
+      counts[cy * res + cx1]  += wx * (1 - wy);
+      counts[cy1 * res + cx]  += (1 - wx) * wy;
+      counts[cy1 * res + cx1] += wx * wy;
+    }
+    var h2inv = 1 / (2 * h * h);
+    var kx = new Float64Array(res), ky = new Float64Array(res);
+    for (var d = 0; d < res; d++) {
+      var dx = d * xRange / res, dy = d * yRange / res;
+      kx[d] = Math.exp(-dx * dx * h2inv);
+      ky[d] = Math.exp(-dy * dy * h2inv);
+    }
+    var tmp = new Float64Array(res * res);
+    var row, col, k, sum;
+    for (row = 0; row < res; row++) {
+      for (col = 0; col < res; col++) {
+        sum = 0;
+        for (k = 0; k < res; k++) {
+          var c = counts[row * res + k];
+          if (c !== 0) sum += c * kx[Math.abs(col - k)];
+        }
+        tmp[row * res + col] = sum;
+      }
+    }
+    for (col = 0; col < res; col++) {
+      for (row = 0; row < res; row++) {
+        sum = 0;
+        for (k = 0; k < res; k++) {
+          var t = tmp[k * res + col];
+          if (t !== 0) sum += t * ky[Math.abs(row - k)];
+        }
+        density[row * res + col] = sum;
+      }
+    }
+    return density;
+  }
+
   global.ScsCanvasCore = {
+    voterDensityGrid: voterDensityGrid,
     asArray: asArray,
     arrayFields: arrayFields,
     isFiniteNumber: isFiniteNumber,

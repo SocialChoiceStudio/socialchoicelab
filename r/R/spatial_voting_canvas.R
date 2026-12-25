@@ -286,7 +286,10 @@ layer_ic <- function(fig,
 
   linear_loss <- make_loss_config("linear")
   fig <- .ensure_layers(fig)
-  curves <- fig$x$layers$ic_curves %||% list()
+  # The new curves are built in a list of their full length. Growing the
+  # list one voter at a time copied it at every step, so the time grew with
+  # the square of the number of voters (review finding S07a-018).
+  new_curves <- vector("list", n_v)
 
   for (i in seq_len(n_v)) {
     vx <- vxy$x[i]
@@ -307,9 +310,9 @@ layer_ic <- function(fig,
       line = line_colors[i],
       fill = if (isTRUE(color_by_voter) || !is.null(fill_color)) fill_colors[i] else NULL
     )
-    curves <- c(curves, list(entry))
+    new_curves[[i]] <- entry
   }
-  fig$x$layers$ic_curves <- curves
+  fig$x$layers$ic_curves <- c(fig$x$layers$ic_curves %||% list(), new_curves)
   fig
 }
 
@@ -352,7 +355,8 @@ layer_preferred_regions <- function(fig,
 
   linear_loss <- make_loss_config("linear")
   fig <- .ensure_layers(fig)
-  regs <- fig$x$layers$preferred_regions %||% list()
+  # Built at full length, as in layer_ic() (review finding S07a-018).
+  new_regs <- vector("list", n_v)
 
   for (i in seq_len(n_v)) {
     vx <- vxy$x[i]
@@ -368,13 +372,15 @@ layer_preferred_regions <- function(fig,
       py   <- c(poly[, 2L], poly[1L, 2L])
     }
     flat <- as.vector(rbind(px, py))
-    regs <- c(regs, list(list(
+    new_regs[[i]] <- list(
       xy   = flat,
       fill = fill_colors[i],
       line = line_colors[i]
-    )))
+    )
   }
-  fig$x$layers$preferred_regions <- regs
+  fig$x$layers$preferred_regions <- c(
+    fig$x$layers$preferred_regions %||% list(), new_regs
+  )
   fig
 }
 

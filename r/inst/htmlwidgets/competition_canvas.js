@@ -984,26 +984,22 @@
     if (vx.length === 0) { this.heatmapCanvas = null; return; }
 
     var kdeRes = Math.min(Math.round(this.plotSide), 160);
+    // The picture depends only on the data and the grid size, so a resize
+    // that keeps the grid size reuses it.
+    if (this.heatmapCanvas && this.heatmapFor === data &&
+        this.heatmapRes === kdeRes) {
+      return;
+    }
     var xRange = data.xlim[1] - data.xlim[0];
     var yRange = data.ylim[1] - data.ylim[0];
+    // The width of the blur is 0.14 of the larger axis range.
     var h      = 0.14 * Math.max(xRange, yRange);
-    var h2inv  = 1 / (2 * h * h);
-    var n      = vx.length;
 
-    var density = new Float32Array(kdeRes * kdeRes);
+    var density = ScsCanvasCore.voterDensityGrid(
+      vx, vy, data.xlim, data.ylim, kdeRes, h);
     var maxD    = 0;
-    for (var py = 0; py < kdeRes; py++) {
-      var yd = data.ylim[0] + (1 - (py + 0.5) / kdeRes) * yRange;
-      for (var px = 0; px < kdeRes; px++) {
-        var xd = data.xlim[0] + (px + 0.5) / kdeRes * xRange;
-        var d  = 0;
-        for (var vi = 0; vi < n; vi++) {
-          var dx = xd - vx[vi], dy = yd - vy[vi];
-          d += Math.exp(-(dx * dx + dy * dy) * h2inv);
-        }
-        density[py * kdeRes + px] = d;
-        if (d > maxD) maxD = d;
-      }
+    for (var di = 0; di < density.length; di++) {
+      if (density[di] > maxD) maxD = density[di];
     }
 
     var imgData = new ImageData(kdeRes, kdeRes);
@@ -1022,6 +1018,8 @@
     tmp.height = kdeRes;
     tmp.getContext("2d").putImageData(imgData, 0, 0);
     this.heatmapCanvas = tmp;
+    this.heatmapFor    = data;
+    this.heatmapRes    = kdeRes;
   };
 
   // ── Static background layer ───────────────────────────────────────────────
