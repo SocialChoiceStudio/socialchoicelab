@@ -57,6 +57,28 @@ raise `ValueError` with a message that states what failed, what was
 provided, and how to fix it, per the project's end-user error message
 rule.
 
+The request is checked strictly:
+
+- A key that is not in the shape above is refused, at the top level
+  and inside `decision_rule`, with the list of allowed keys. A
+  misspelled key is therefore an error, not a silent default.
+- `fraction` is allowed only with `"kind": "supermajority"`, and must
+  be a number greater than 0.5 and at most 1.0 (`True` and `False` are
+  not numbers here).
+- `manual_status_quo` is refused together with `scenario_name`.
+- Each overlay value must be a real `True` or `False`.
+
+### How the voter count `k` is computed
+
+A fraction `f` means "at least `f` of the voters": `k` is the smallest
+whole number with `k / n_voters >= f`. The fraction is read as the
+decimal the caller wrote and the count is computed with exact rational
+arithmetic, so 0.56 of 25 voters is 14 (the floating-point product
+`0.56 * 25` is `14.000000000000002`, which would round up to 15). For
+`"majority"`, `k` is `floor(n_voters / 2) + 1`. In both cases the
+service passes this `k` to `winset_2d`, so the `k` in the summary is
+the `k` the library used.
+
 ### Response shape
 
 ```python

@@ -30,6 +30,7 @@ have the equivalent high-level entry points (`plot_spatial_voting()`,
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -49,6 +50,37 @@ __all__ = ["run_spatial_voting_mvp"]
 
 _VALID_DECISION_RULE_KINDS = ("majority", "supermajority")
 _VALID_OVERLAY_KEYS = ("pareto", "indifference_curves", "preferred_regions")
+_VALID_REQUEST_KEYS = (
+    "scenario_name",
+    "manual_voters",
+    "manual_status_quo",
+    "decision_rule",
+    "overlays",
+    "theme",
+)
+_VALID_DECISION_RULE_KEYS = ("kind", "fraction")
+
+
+def _check_keys(given: Dict[str, Any], allowed, where: str) -> None:
+    """Refuse a key that is not in ``allowed``, naming the allowed keys."""
+    unknown = sorted(str(key) for key in given if key not in allowed)
+    if unknown:
+        raise ValueError(
+            f"run_spatial_voting_mvp: unknown key(s) {unknown} in {where}. "
+            f"The allowed keys are: {', '.join(allowed)}. Check the spelling "
+            "or remove the key."
+        )
+
+
+def _supermajority_count(fraction: float, n_voters: int) -> int:
+    """Smallest whole k with k / n_voters >= fraction, computed exactly.
+
+    The fraction is read as the decimal the caller wrote (0.56 means
+    56/100), not as its binary floating-point value, so 0.56 of 25
+    voters is 14. A floating-point product gives 14.000000000000002,
+    which rounds up to 15.
+    """
+    return math.ceil(Fraction(str(fraction)) * n_voters)
 
 
 def _flat_pairs(points: List[List[float]], field_name: str) -> np.ndarray:
@@ -87,6 +119,14 @@ def _resolve_scenario_or_manual(request: Dict[str, Any]):
         )
 
     if scenario_name is not None:
+        if request.get("manual_status_quo") is not None:
+            raise ValueError(
+                "run_spatial_voting_mvp: 'manual_status_quo' cannot be used "
+                "with 'scenario_name', because a scenario has its own status "
+                f"quo. You provided {request['manual_status_quo']!r} with "
+                f"scenario {scenario_name!r}. Remove 'manual_status_quo', or "
+                "use 'manual_voters' in place of 'scenario_name'."
+            )
         if not isinstance(scenario_name, str):
             raise ValueError(
                 "run_spatial_voting_mvp: 'scenario_name' must be a string. "
@@ -150,7 +190,11 @@ def _resolve_scenario_or_manual(request: Dict[str, Any]):
 
 
 def _resolve_decision_rule(request: Dict[str, Any], n_voters: int):
-    """Return (k_count, rule_summary_dict) for scl.winset_2d's k argument."""
+    """Return (k_count, rule_summary_dict) for scl.winset_2d's k argument.
+
+    The count is always a whole number, so the k in the summary is the
+    k the library is called with.
+    """
     rule = request.get("decision_rule", {"kind": "majority"})
     if not isinstance(rule, dict) or "kind" not in rule:
         raise ValueError(
@@ -158,6 +202,7 @@ def _resolve_decision_rule(request: Dict[str, Any], n_voters: int):
             "'kind' key, e.g. {'kind': 'majority'}. "
             f"You provided {rule!r}."
         )
+    _check_keys(rule, _VALID_DECISION_RULE_KEYS, "'decision_rule'")
     kind = rule["kind"]
     if kind not in _VALID_DECISION_RULE_KINDS:
         raise ValueError(
@@ -165,18 +210,29 @@ def _resolve_decision_rule(request: Dict[str, Any], n_voters: int):
             f"{_VALID_DECISION_RULE_KINDS}. You provided '{kind}'."
         )
     if kind == "majority":
-        return "simple", {"kind": "majority", "k": math.floor(n_voters / 2) + 1}
+        if "fraction" in rule:
+            raise ValueError(
+                "run_spatial_voting_mvp: decision_rule.fraction is used only "
+                "when decision_rule.kind is 'supermajority'. You provided "
+                f"fraction {rule['fraction']!r} with kind 'majority'. Remove "
+                "'fraction', or set kind to 'supermajority'."
+            )
+        k = n_voters // 2 + 1
+        return k, {"kind": "majority", "k": k}
 
     fraction = rule.get("fraction")
-    if not isinstance(fraction, (int, float)) or not (0.5 < fraction <= 1.0):
+    if (
+        isinstance(fraction, bool)
+        or not isinstance(fraction, (int, float))
+        or not (0.5 < fraction <= 1.0)
+    ):
         raise ValueError(
             "run_spatial_voting_mvp: decision_rule.fraction must be a number "
             f"greater than 0.5 and at most 1.0 for a supermajority. You "
             f"provided {fraction!r}. For example, 0.67 means a two-thirds "
             "majority."
         )
-    k = math.ceil(fraction * n_voters)
-    k = min(k, n_voters)
+    k = _supermajority_count(fraction, n_voters)
     return k, {"kind": "supermajority", "fraction": float(fraction), "k": k}
 
 
@@ -193,7 +249,14 @@ def _resolve_overlays(request: Dict[str, Any]) -> Dict[str, bool]:
             f"run_spatial_voting_mvp: unknown overlay key(s) {sorted(unknown)}. "
             f"Valid overlay keys are: {_VALID_OVERLAY_KEYS}."
         )
-    return {key: bool(overlays_in.get(key, False)) for key in _VALID_OVERLAY_KEYS}
+    for key, value in overlays_in.items():
+        if not isinstance(value, bool):
+            raise ValueError(
+                f"run_spatial_voting_mvp: overlay '{key}' must be True or "
+                f"False. You provided {value!r}. Use a real boolean, not "
+                "text or a number."
+            )
+    return {key: overlays_in.get(key, False) for key in _VALID_OVERLAY_KEYS}
 
 
 def run_spatial_voting_mvp(request: Dict[str, Any]) -> Dict[str, Any]:
@@ -224,11 +287,21 @@ def run_spatial_voting_mvp(request: Dict[str, Any]) -> Dict[str, Any]:
         decision_rule (dict, optional):
             ``{"kind": "majority"}`` (default) or
             ``{"kind": "supermajority", "fraction": 0.5 < f <= 1.0}``.
+            A fraction ``f`` means "at least ``f`` of the voters": the
+            count ``k`` is the smallest whole number with
+            ``k / n_voters >= f``, computed exactly from the decimal
+            given (0.56 of 25 voters is 14). ``fraction`` is refused
+            with ``"majority"``. The summary reports the ``k`` that was
+            passed to the library.
         overlays (dict, optional):
             Booleans for ``"pareto"``, ``"indifference_curves"``, and
-            ``"preferred_regions"``. All default to ``False``.
+            ``"preferred_regions"``. All default to ``False``. Each
+            value must be a real ``True`` or ``False``.
         theme (str, optional):
             Passed through to the plot layers. Defaults to ``"dark2"``.
+
+        Any other key, at the top level or inside ``decision_rule``, is
+        refused with the list of allowed keys.
 
     Returns
     -------
@@ -261,6 +334,7 @@ def run_spatial_voting_mvp(request: Dict[str, Any]) -> Dict[str, Any]:
             "run_spatial_voting_mvp: 'request' must be a dict. You provided "
             f"{type(request).__name__}."
         )
+    _check_keys(request, _VALID_REQUEST_KEYS, "the request")
 
     voters_flat, sq, voter_names, dim_names, source_label = _resolve_scenario_or_manual(
         request

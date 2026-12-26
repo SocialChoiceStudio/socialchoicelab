@@ -2,9 +2,11 @@
 
 import json
 
+import numpy as np
 import pytest
 
 import socialchoicelab as scl
+from socialchoicelab import service
 
 
 def test_scenario_mode_returns_json_serializable_result():
@@ -110,3 +112,143 @@ def test_rejects_unknown_overlay_key():
 def test_rejects_non_dict_request():
     with pytest.raises(ValueError, match="dict"):
         scl.run_spatial_voting_mvp("not a dict")
+
+
+# --- F25: exact supermajority count, reported k, strict request checks ---
+
+
+def _square_voters(n):
+    """n voters on a 5-wide grid, as [[x, y], ...]."""
+    return [[float(i % 5), float(i // 5)] for i in range(n)]
+
+
+def test_supermajority_count_is_exact_for_056_of_25_voters():
+    # 0.56 * 25 is 14.000000000000002 in floating point; the count is 14.
+    result = scl.run_spatial_voting_mvp({
+        "manual_voters": _square_voters(25),
+        "manual_status_quo": [2.0, 2.0],
+        "decision_rule": {"kind": "supermajority", "fraction": 0.56},
+    })
+    assert result["summary"]["decision_rule"]["k"] == 14
+
+
+def test_supermajority_count_matches_exact_arithmetic_on_a_grid():
+    # Every slider value 0.51 to 1.00 (step 0.01) with 2 to 5,000 voters.
+    # The exact count is ceil(hundredths * n / 100) in whole numbers.
+    wrong = []
+    for hundredths in range(51, 101):
+        fraction = hundredths / 100
+        for n in range(2, 5001):
+            expected = -(-hundredths * n // 100)
+            got = service._supermajority_count(fraction, n)
+            if got != expected:
+                wrong.append((fraction, n, got, expected))
+    assert wrong == []
+
+
+@pytest.mark.parametrize("fraction, n, expected", [
+    (1, 7, 7),          # a whole number 1 is allowed
+    (1.0, 7, 7),
+    (2 / 3, 3, 2),      # 0.6666666666666666 of 3 is 2, not 3
+    (0.75, 4, 3),
+    (0.501, 1000, 501),
+])
+def test_supermajority_count_named_cases(fraction, n, expected):
+    assert service._supermajority_count(fraction, n) == expected
+
+
+@pytest.mark.parametrize("rule, n", [
+    ({"kind": "majority"}, 4),
+    ({"kind": "majority"}, 5),
+    ({"kind": "supermajority", "fraction": 0.56}, 25),
+    ({"kind": "supermajority", "fraction": 1.0}, 6),
+])
+def test_reported_k_is_the_k_passed_to_the_library(monkeypatch, rule, n):
+    seen = []
+    real_winset_2d = service.winset_2d
+
+    def recording_winset_2d(*args, **kwargs):
+        seen.append(kwargs["k"])
+        return real_winset_2d(*args, **kwargs)
+
+    monkeypatch.setattr(service, "winset_2d", recording_winset_2d)
+    result = scl.run_spatial_voting_mvp({
+        "manual_voters": _square_voters(n),
+        "manual_status_quo": [0.5, 0.5],
+        "decision_rule": rule,
+    })
+    assert len(seen) == 1
+    assert isinstance(seen[0], int) and not isinstance(seen[0], bool)
+    assert result["summary"]["decision_rule"]["k"] == seen[0]
+
+
+@pytest.mark.parametrize("n", [2, 3, 4, 5, 10, 11])
+def test_majority_count_gives_the_library_simple_majority_winset(n):
+    voters = _square_voters(n)
+    sq = [0.5, 0.5]
+    result = scl.run_spatial_voting_mvp({
+        "manual_voters": voters,
+        "manual_status_quo": sq,
+    })
+    k = result["summary"]["decision_rule"]["k"]
+    assert k == n // 2 + 1
+    flat = np.asarray(voters, dtype=float).ravel()
+    with scl.winset_2d(sq, flat, k="simple") as simple, \
+            scl.winset_2d(sq, flat, k=k) as counted:
+        assert simple.is_empty() == counted.is_empty()
+        assert simple.is_empty() == result["summary"]["winset_is_empty"]
+        if not simple.is_empty():
+            assert simple.bbox() == pytest.approx(counted.bbox())
+
+
+def test_rejects_misspelled_top_level_key():
+    with pytest.raises(ValueError) as err:
+        scl.run_spatial_voting_mvp({
+            "scenario_name": "laing_olmsted_bear",
+            "decison_rule": {"kind": "supermajority", "fraction": 1.0},
+        })
+    message = str(err.value)
+    assert "unknown key(s) ['decison_rule'] in the request" in message
+    assert "decision_rule" in message and "overlays" in message
+
+
+def test_rejects_unknown_decision_rule_key():
+    with pytest.raises(ValueError, match=r"unknown key\(s\) \['fracton'\] in 'decision_rule'"):
+        scl.run_spatial_voting_mvp({
+            "scenario_name": "laing_olmsted_bear",
+            "decision_rule": {"kind": "supermajority", "fracton": 0.8},
+        })
+
+
+def test_rejects_fraction_with_majority():
+    with pytest.raises(ValueError, match="fraction 0.9 with kind 'majority'"):
+        scl.run_spatial_voting_mvp({
+            "scenario_name": "laing_olmsted_bear",
+            "decision_rule": {"kind": "majority", "fraction": 0.9},
+        })
+
+
+def test_rejects_manual_status_quo_with_scenario():
+    with pytest.raises(ValueError, match="'manual_status_quo' cannot be used with 'scenario_name'"):
+        scl.run_spatial_voting_mvp({
+            "scenario_name": "laing_olmsted_bear",
+            "manual_status_quo": [0.0, 0.0],
+        })
+
+
+@pytest.mark.parametrize("value", ["False", "true", 1, 0, None, 1.0])
+def test_rejects_overlay_value_that_is_not_a_boolean(value):
+    with pytest.raises(ValueError, match="overlay 'pareto' must be True or False"):
+        scl.run_spatial_voting_mvp({
+            "scenario_name": "laing_olmsted_bear",
+            "overlays": {"pareto": value},
+        })
+
+
+@pytest.mark.parametrize("value", [True, False, "0.8", None])
+def test_rejects_fraction_that_is_not_a_number(value):
+    with pytest.raises(ValueError, match="decision_rule.fraction must be a number"):
+        scl.run_spatial_voting_mvp({
+            "scenario_name": "laing_olmsted_bear",
+            "decision_rule": {"kind": "supermajority", "fraction": value},
+        })
