@@ -17,8 +17,10 @@
 
 FROM debian:bookworm-slim AS build
 
+# ca-certificates: CMake downloads googletest and Eigen with git over
+# https, and git refuses the connection without the certificate list.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential cmake git \
+        build-essential cmake git ca-certificates \
         libcgal-dev libgmp-dev libmpfr-dev \
     && rm -rf /var/lib/apt/lists/*
 
