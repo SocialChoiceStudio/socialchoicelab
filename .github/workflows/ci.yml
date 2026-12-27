@@ -3,7 +3,10 @@
 # Jobs:
 #   core          — builds libscs_api and runs all C++ tests (Ubuntu + macOS)
 #   r-binding     — installs R package against pre-built libscs_api (Ubuntu + macOS)
-#   python-binding — installs Python package against pre-built libscs_api (Ubuntu + macOS)
+#   python-binding — installs Python package against pre-built libscs_api (Ubuntu + macOS);
+#                    also runs the Shiny app's tests (app/tests)
+#   app-image     — builds the Shiny app's container from app/Dockerfile, runs one
+#                   calculation in it and loads the app's page (Ubuntu)
 
 name: CI
 
@@ -21,6 +24,8 @@ on:
       - 'lint.sh'
       - 'r/**'
       - 'python/**'
+      - 'app/**'
+      - '.dockerignore'
   pull_request:
     branches: [main]
     paths:
@@ -34,6 +39,8 @@ on:
       - 'lint.sh'
       - 'r/**'
       - 'python/**'
+      - 'app/**'
+      - '.dockerignore'
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -197,7 +204,63 @@ jobs:
       - name: Run pytest
         run: pytest python/tests/ --tb=short
 
+      - name: Install the app's requirements
+        run: pip install -r app/requirements.txt
+
+      - name: Run the app's tests
+        run: pytest app/tests/ --tb=short
+
       - name: Build mkdocs site (verify only, no deploy)
         run: |
           pip install "mkdocs==1.6.1" "mkdocstrings[python]==1.0.3" "mkdocs-material==9.7.5" "mkdocs-jupyter==0.25.1" "nbconvert==7.17.0" "pymdown-extensions==10.21"
           mkdocs build --config-file docs/mkdocs.yml --strict
+
+  # ---------------------------------------------------------------------------
+  # app-image — build the Shiny app's container and check that it works
+  # ---------------------------------------------------------------------------
+  app-image:
+    name: App container (build and start)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -f app/Dockerfile -t socialchoicelab-mvp .
+
+      - name: The app does not run as root
+        run: |
+          uid="$(docker run --rm socialchoicelab-mvp id -u)"
+          echo "The container runs as user id $uid."
+          test "$uid" != "0"
+
+      - name: Run one calculation inside the container
+        run: |
+          docker run --rm socialchoicelab-mvp python3 -c "
+          import socialchoicelab as scl
+          result = scl.run_spatial_voting_mvp({
+              'manual_voters': [[0.0, 0.0], [2.0, 0.0], [1.0, 2.0]],
+              'manual_status_quo': [1.0, 1.0],
+          })
+          summary = result['summary']
+          print(summary)
+          assert summary['decision_rule'] == {'kind': 'majority', 'k': 2}
+          assert summary['winset_is_empty'] is False
+          "
+
+      - name: Start the app and load its page
+        run: |
+          docker run -d --name mvp -p 8000:8000 socialchoicelab-mvp
+          ok=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o page.html http://localhost:8000/; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs mvp
+          docker rm -f mvp
+          if [ "$ok" != "1" ]; then
+            echo "::error::The app did not answer on port 8000 within 30 seconds."
+            exit 1
+          fi
+          grep -qi "<html" page.html

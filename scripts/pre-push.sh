@@ -9,8 +9,8 @@
 #
 # The check runs when the commits being pushed change anything that
 # check-all.sh tests: the C++ core and C API (src/, include/, tests/,
-# CMakeLists.txt), the bindings (r/, python/) or the check scripts themselves
-# (scripts/, lint.sh). It is skipped for pushes that change only documents.
+# CMakeLists.txt), the bindings (r/, python/), the Shiny app (app/) or the
+# check scripts themselves (scripts/, lint.sh). It is skipped for pushes that change only documents.
 #
 # The hook always checks the checkout it runs in, with that checkout's own
 # build/ and include/. It sets SCS_LIB_PATH and SCS_INCLUDE_PATH itself, so a
@@ -24,7 +24,7 @@ cd "$ROOT"
 
 # Collect all commits being pushed (stdin format: <local-ref> <local-sha> <remote-ref> <remote-sha>)
 CHANGED_CODE=0
-CODE_PATHS='^(src|include|tests|r|python|scripts)/|^(CMakeLists\.txt|lint\.sh)$'
+CODE_PATHS='^(src|include|tests|r|python|scripts|app)/|^(CMakeLists\.txt|lint\.sh)$'
 while read -r local_ref local_sha remote_ref remote_sha; do
   # remote_sha is all-zeros when the remote branch doesn't exist yet.
   if [[ "$remote_sha" == "0000000000000000000000000000000000000000" ]]; then

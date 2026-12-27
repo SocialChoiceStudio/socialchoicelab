@@ -20,7 +20,10 @@ computation, and renders the result via
 `save_plot()` would write, as a browser download.
 
 `app/Dockerfile` — builds the C++ `scs_api` shared library, installs the
-Python bindings and `shiny`, and serves the app on port 8000.
+Python bindings and `shiny`, and serves the app on port 8000 as an ordinary
+account (not root). The GitHub checks build the image on every upload, run
+one calculation inside it and load the app's page. `.dockerignore` at the
+repository root sends only the paths the `Dockerfile` copies to the build.
 
 `app/requirements.txt` — Python dependencies for the app layer
 (`socialchoicelab` itself is installed from the repo's `python/` directory,
@@ -28,7 +31,8 @@ not from this file, since it is not yet published to PyPI).
 
 `app/tests/test_app.py` — smoke tests for the app's pure-logic pieces
 (request building from form inputs, scenario filtering) that run without a
-server or browser.
+server or browser. The GitHub checks and `scripts/check-bindings.sh` run
+them.
 
 ## Verified by local browser testing
 
@@ -66,8 +70,9 @@ This testing found and led to fixing two real bugs (see `CHANGELOG.md`
 ## Not yet done
 
 - **Public deployment.** No hosting provider has been chosen yet. The
-  `Dockerfile` has not been build-verified (no Docker available in the
-  environment this was written in) or deployed to any host.
+  image is built and started by the GitHub checks, but it has not been
+  deployed to any host. The system packages it installs are not pinned to
+  versions.
 - **User pilot.** The plan's step 6 ("validate with real users") has not
   been run. This requires real pilot participants.
 - **Resource limits and abuse protection** for a public deployment (request

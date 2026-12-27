@@ -30,8 +30,11 @@ docker build -f app/Dockerfile -t socialchoicelab-mvp .
 docker run --rm -p 8000:8000 socialchoicelab-mvp
 ```
 
-The `Dockerfile` has not been build-verified in an environment with Docker
-available; verify it builds successfully before relying on it.
+The GitHub checks build this image on every upload, run one calculation
+inside it and load the app's page (job "App container" in
+`.github/workflows/ci.yml`). The container runs the app as an ordinary
+account, not as root. The `.dockerignore` file at the repository root sends
+only the paths the `Dockerfile` copies to the build.
 
 ## Tests
 
@@ -40,5 +43,7 @@ pytest tests/
 ```
 
 These are smoke tests for request-building and scenario-filtering logic.
+The GitHub checks run them in the Python job, and `scripts/check-bindings.sh`
+runs them locally; both need the `shiny` package from `requirements.txt`.
 They do not start a server or browser; see `hosted_mvp_design.md` for the
 manual browser verification already performed.

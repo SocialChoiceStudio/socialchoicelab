@@ -1,0 +1,22 @@
+# What `docker build -f app/Dockerfile .` sends to the build.
+#
+# Everything is left out, then the paths app/Dockerfile copies are let back
+# in. This keeps build folders, local environments and any local settings
+# or credential files away from the build tool, and keeps the upload small.
+# A new COPY of another top-level path in app/Dockerfile needs a line here.
+*
+!CMakeLists.txt
+!include/
+!src/
+!tests/
+!python/
+!app/
+
+# Left out from inside the paths above.
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/*.egg-info/
+python/build/
+python/dist/
+python/tmp/

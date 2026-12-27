@@ -145,6 +145,22 @@ if [[ $RUN_PY -eq 1 ]]; then
     if ! PYTHONPATH="$ROOT/python/src${PYTHONPATH:+:$PYTHONPATH}" $PYTEST python/tests/ --tb=short; then
       PY_RC=1
     fi
+
+    # The Shiny app's tests (app/tests). They need the shiny package; a
+    # missing package is an error, not a skip, so the tests cannot be left
+    # out without anyone noticing.
+    echo "=== pytest (app) ==="
+    PYTEST_PYTHON="python3"
+    if command -v pytest &>/dev/null; then
+      PYTEST_PYTHON="$(head -1 "$(command -v pytest)" | sed 's/^#!//')"
+      [[ -x "$PYTEST_PYTHON" ]] || PYTEST_PYTHON="python3"
+    fi
+    if ! "$PYTEST_PYTHON" -c "import shiny" &>/dev/null; then
+      echo "check-bindings: the app tests need the 'shiny' package, and it is not installed for $PYTEST_PYTHON. Run: $PYTEST_PYTHON -m pip install -r app/requirements.txt" >&2
+      PY_RC=1
+    elif ! PYTHONPATH="$ROOT/python/src${PYTHONPATH:+:$PYTHONPATH}" $PYTEST app/tests/ --tb=short; then
+      PY_RC=1
+    fi
   fi
 fi
 

@@ -252,3 +252,50 @@ def test_rejects_fraction_that_is_not_a_number(value):
             "scenario_name": "laing_olmsted_bear",
             "decision_rule": {"kind": "supermajority", "fraction": value},
         })
+
+
+# --- F26: the service result is checked against numbers known in advance ---
+
+
+def test_unanimity_winset_of_two_voters_is_the_lens_between_their_circles():
+    # Voters at (0, 0) and (2, 0), status quo at (1, 1), both must agree.
+    # Each voter prefers the points closer than the status quo, a disc of
+    # radius sqrt(2) around the voter. The winset is where the two discs
+    # overlap: a lens with corners (1, 1) and (1, -1) that reaches from
+    # x = 2 - sqrt(2) to x = sqrt(2).
+    result = scl.run_spatial_voting_mvp({
+        "manual_voters": [[0.0, 0.0], [2.0, 0.0]],
+        "manual_status_quo": [1.0, 1.0],
+        "decision_rule": {"kind": "supermajority", "fraction": 1.0},
+        "overlays": {"pareto": True},
+    })
+    assert result["summary"]["decision_rule"]["k"] == 2
+    assert result["summary"]["winset_is_empty"] is False
+
+    paths = result["canvas"]["layers"]["winset_paths"]
+    assert len(paths) == 1
+    xy = np.asarray(paths[0]["xy"], dtype=float).reshape(-1, 2)
+    radius = np.sqrt(2.0)
+    # The drawn boundary is a list of sampled points, so its extremes sit a
+    # little inside the exact lens.
+    assert xy[:, 0].min() == pytest.approx(2.0 - radius, abs=0.02)
+    assert xy[:, 0].max() == pytest.approx(radius, abs=0.02)
+    assert xy[:, 1].min() == pytest.approx(-1.0, abs=0.02)
+    assert xy[:, 1].max() == pytest.approx(1.0, abs=0.02)
+    # No boundary point is farther from a voter than the status quo is.
+    for voter in ([0.0, 0.0], [2.0, 0.0]):
+        distance = np.hypot(xy[:, 0] - voter[0], xy[:, 1] - voter[1])
+        assert distance.max() <= radius + 1e-9
+
+
+def test_pareto_overlay_of_a_triangle_is_the_triangle_of_voters():
+    voters = [[0.0, 0.0], [2.0, 0.0], [1.0, 2.0]]
+    result = scl.run_spatial_voting_mvp({
+        "manual_voters": voters,
+        "manual_status_quo": [1.0, 1.0],
+        "overlays": {"pareto": True},
+    })
+    hull = np.asarray(
+        result["canvas"]["layers"]["convex_hull_xy"]["xy"], dtype=float
+    ).reshape(-1, 2)
+    assert {tuple(point) for point in hull.tolist()} == {tuple(v) for v in voters}

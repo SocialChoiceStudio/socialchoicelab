@@ -1,8 +1,10 @@
 """test_app.py — Smoke tests for the hosted Shiny for Python MVP app.
 
 These tests import and exercise app.py's pure-logic pieces (request
-building, scenario filtering) without starting a real server or browser,
-so they run in CI. They do not replace the manual/browser verification
+building, scenario filtering) without starting a real server or browser.
+The GitHub checks run them in the Python job, and scripts/check-bindings.sh
+runs them on a developer's computer; both need the shiny package
+(app/requirements.txt). They do not replace the manual/browser verification
 documented in docs/architecture/hosted_mvp_design.md: Shiny's reactive
 rendering, the iframe-embedded canvas, and the download endpoint are
 only exercised there.
