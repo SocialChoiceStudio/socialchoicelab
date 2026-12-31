@@ -27,7 +27,7 @@ The system is built around a **C++ core** with bindings for **R** and **Python**
 - **R Shiny modules** and **Shiny for Python apps** call their language package (which calls c_api).
 
 ### C) Web app
-- **Shiny for Python deployment**; talks to Python package (cffi → c_api).
+- **The website** (project `socialchoicestudiowebsite`): a FastAPI server that calls the Python package (cffi → c_api) in worker processes with a hard time limit, and a browser app (TypeScript, Vite, Svelte) that draws with the library's canvas files. Decided 2026-12-31; it replaces the earlier plan of a Shiny for Python deployment as the web app. See [website_design.md](website_design.md) for the stack, the features and the limits.
 
 ---
 

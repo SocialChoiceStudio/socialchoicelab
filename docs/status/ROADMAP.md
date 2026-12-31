@@ -42,7 +42,7 @@ High-level direction for the project. This document does not duplicate detail; i
 ## Long-term (6+ months)
 
 - **R and Python packages:** Full-featured `socialchoicelab` packages with ModelConfig-driven repro, `export_script(config, lang="R|python")`, and documentation.
-- **GUI and web:** "GUI-lite" (R Shiny / Shiny for Python) and optional web app (Shiny for Python deployment) as in the [Design Document](../architecture/design_document.md).
+- **GUI and web:** "GUI-lite" (R Shiny / Shiny for Python) as in the [Design Document](../architecture/design_document.md). The web app is the website project (FastAPI server, browser app that uses the library's canvas files), decided 2026-12-31; its stack, features and provisional limits are in [website_design.md](../architecture/website_design.md). The future of the Shiny for Python app in `app/` is not decided.
 - **Layer 7 simulation engines (`0.3.0` track):** ✅ Shipped in `v0.3.0`.
   - **Adaptive candidate / party competition:** multi-candidate spatial competition with Sticker, Hunter, Aggregator, and Predator heuristics; plurality and PR seat conversion; deterministic trace recording; convergence/cycle diagnostics; C API wrappers; R/Python bindings; canvas-based animation (`animate_competition_canvas`).
   - **Experiment runner:** reproducible parameter sweeps and parallel replications built on top of the stable competition engine, using named streams and per-run seeds.
