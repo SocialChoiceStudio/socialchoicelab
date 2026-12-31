@@ -7,7 +7,7 @@ plot_utility_surface(
   ideal_x,
   ideal_y,
   dist_config = NULL,
-  loss_config = make_loss_config("quadratic"),
+  loss_config = make_loss_config(),
   xlim = c(-3, 3),
   ylim = c(-3, 3),
   resolution = 60L,
@@ -25,7 +25,8 @@ plot_utility_surface(
 or \code{NULL} (default) for Euclidean distance with a weight of 1 on
 every dimension. Salience weights, if given, must be 2.}
 
-\item{loss_config}{Loss configuration from \code{\link{make_loss_config}}.}
+\item{loss_config}{Loss configuration from \code{\link{make_loss_config}}.
+The default is quadratic loss.}
 
 \item{xlim, ylim}{Numeric vectors of length 2: policy-space extents.
 Defaults to \code{c(-3, 3)} for both axes.}

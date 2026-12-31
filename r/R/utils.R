@@ -98,8 +98,9 @@ make_dist_config <- function(distance_type    = "euclidean",
 #' configuration. The element order is fixed by contract with
 #' \code{build_loss_config()} in \file{src/scs_r_helpers.h}; do not reorder.
 #'
-#' @param loss_type Character. One of \code{"linear"} (default),
-#'   \code{"quadratic"}, or \code{"gaussian"}.
+#' @param loss_type Character. One of \code{"linear"},
+#'   \code{"quadratic"} (default), or \code{"gaussian"}. Python uses the
+#'   same default.
 #' @param sensitivity Numeric. Scale factor α used by linear and quadratic
 #'   loss.
 #' @param max_loss Numeric. Asymptote α used by Gaussian loss.
@@ -110,17 +111,17 @@ make_dist_config <- function(distance_type    = "euclidean",
 #' @return A named list accepted by all functions that take a loss
 #'   configuration argument.
 #' @examples
-#' # Linear loss (default):
+#' # Quadratic (proximity-squared) loss (default):
 #' cfg <- make_loss_config()
 #'
-#' # Quadratic (proximity-squared) loss:
-#' cfg_q <- make_loss_config(loss_type = "quadratic")
+#' # Linear loss:
+#' cfg_l <- make_loss_config(loss_type = "linear")
 #'
 #' # Gaussian loss with custom parameters:
 #' cfg_g <- make_loss_config(loss_type = "gaussian", max_loss = 2.0,
 #'                           steepness = 0.5)
 #' @export
-make_loss_config <- function(loss_type   = "linear",
+make_loss_config <- function(loss_type   = "quadratic",
                              sensitivity = 1.0,
                              max_loss    = 1.0,
                              steepness   = 1.0) {

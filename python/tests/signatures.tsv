@@ -83,14 +83,13 @@ both	level_set_to_polygon	level_set, num_samples=64
 both	list_scenarios		
 both	load_competition_canvas	path, width=NULL, height=NULL	
 both	load_scenario	name	
-python	LossConfig()	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72). The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28).
+python	LossConfig()	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
 both	majority_prefers_2d	point_a, point_b, voter_ideals, dist_config=NULL, k="simple"	
 both	make_competition_engine_config	seat_count=1, seat_rule="plurality_top_k", step_config=NULL, boundary_policy="project_to_box", objective_kind="vote_share", max_rounds=10, termination=NULL	
 both	make_competition_step_config	kind="fixed", fixed_step_size=1, min_step_size=0, max_step_size=1, proportionality_constant=1, jitter=0	
 both	make_competition_termination_config	stop_on_convergence=FALSE, position_epsilon=1e-08, stop_on_cycle=FALSE, cycle_memory=50, signature_resolution=1e-06, stop_on_no_improvement=FALSE, no_improvement_window=10, objective_epsilon=1e-08	
 both	make_dist_config	distance_type="euclidean", salience_weights=NULL, order_p=2	
-r	make_loss_config	loss_type="linear", sensitivity=1, max_loss=1, steepness=1	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28).
-python	make_loss_config	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28).
+both	make_loss_config	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	
 both	make_voter_sampler	kind="gaussian", mean=0, stddev=1, lo=-1, hi=1	
 both	marginal_median_2d	voter_ideals	
 both	normalize_utility	utility, max_distance, loss_config=NULL	
@@ -98,8 +97,7 @@ both	pairwise_matrix_2d	alts, voter_ideals, dist_config=NULL, k="simple"
 both	pairwise_ranking_from_matrix	pairwise_matrix, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
 both	pareto_set	profile	
 both	plot_spatial_voting	voters, alternatives=NULL, sq=NULL, voter_names=NULL, alt_names=NULL, dim_names=["Dimension 1", "Dimension 2"], title="Spatial Voting Analysis", show_labels=FALSE, layer_toggles=TRUE, xlim=NULL, ylim=NULL, theme="dark2", width=700, height=600	
-r	plot_utility_surface	ideal_x, ideal_y, dist_config=NULL, loss_config=make_loss_config("quadratic"), xlim=[-3, 3], ylim=[-3, 3], resolution=60, n_levels=5, axis_labels=["Dimension 1", "Dimension 2"], title=NULL, width=700, height=580	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28). The other arguments are the same.
-python	plot_utility_surface	ideal_x, ideal_y, dist_config=NULL, loss_config=NULL, xlim=[-3, 3], ylim=[-3, 3], resolution=60, n_levels=5, axis_labels=["Dimension 1", "Dimension 2"], title=NULL, width=700, height=580	The default loss function differs (linear in R, quadratic in Python). Waits for owner question Q62 (review package F28). The other arguments are the same.
+both	plot_utility_surface	ideal_x, ideal_y, dist_config=NULL, loss_config=NULL, xlim=[-3, 3], ylim=[-3, 3], resolution=60, n_levels=5, axis_labels=["Dimension 1", "Dimension 2"], title=NULL, width=700, height=580	
 both	plurality_all_winners	profile	
 both	plurality_one_winner	profile, tie_break="smallest_index", stream_manager=NULL, stream_name=NULL	
 both	plurality_scores	profile	

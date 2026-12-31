@@ -311,3 +311,18 @@ def test_winset_interval_1d_refuses_a_non_finite_seat():
     assert "voter_x: non-finite value at index 0" in _ffi.string(err).decode()
     assert _lib.scs_winset_interval_1d(voters, 3, 1.0, lo, hi, err, 256) == 0
     assert (lo[0], hi[0]) == (1.0, 3.0)
+
+
+def test_1d_ic_without_loss_config_is_the_linear_loss_intervals():
+    # See the 2D test in test_competition_canvas_ic.py (F28).
+    with _trace_1d() as trace:
+        html_default = sclp.animate_competition_canvas(
+            trace, voters=_VOTERS_1D, compute_ic=True
+        )
+        html_linear = sclp.animate_competition_canvas(
+            trace, voters=_VOTERS_1D, compute_ic=True,
+            ic_loss_config=scl.make_loss_config("linear"),
+        )
+    default_ic = _extract_payload(html_default)["indifference_curves"]
+    assert default_ic == _extract_payload(html_linear)["indifference_curves"]
+    assert default_ic

@@ -187,3 +187,21 @@ def test_compute_ic_manhattan_produces_4_vertex_polygon():
     ring = _first_ic_ring(_extract_payload(html))
     # Polygon type returns 4 exact vertices regardless of ic_num_samples.
     assert len(ring) == 4
+
+
+def test_ic_without_loss_config_is_the_linear_loss_curves():
+    # The default of make_loss_config() is quadratic (Q62, F28); the animation
+    # names linear loss itself. The same test is in
+    # r/tests/testthat/test_competition_canvas_ic.R.
+    with _ic_trace_2d() as trace:
+        html_default = sclp.animate_competition_canvas(
+            trace, voters=IC_VOTERS, compute_ic=True, ic_num_samples=16
+        )
+        html_linear = sclp.animate_competition_canvas(
+            trace, voters=IC_VOTERS, compute_ic=True, ic_num_samples=16,
+            ic_loss_config=scl.make_loss_config("linear"),
+        )
+    assert (
+        _extract_payload(html_default)["overlays_frames"]
+        == _extract_payload(html_linear)["overlays_frames"]
+    )

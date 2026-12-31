@@ -78,12 +78,13 @@ calculate_distance <- function(ideal, alt, dist_config = NULL) {
 #' @return Scalar double (≤ 0 for the supported loss functions).
 #' @examples
 #' \dontrun{
-#' # Linear loss: utility at distance 0 is 0; at distance 2 is -2.
+#' # Quadratic loss (the default): utility at distance 0 is 0; at
+#' # distance 2 it is -4.
 #' distance_to_utility(0)
 #' distance_to_utility(2)
 #'
-#' # Quadratic loss:
-#' distance_to_utility(2, make_loss_config("quadratic"))
+#' # Linear loss: utility at distance 2 is -2.
+#' distance_to_utility(2, make_loss_config("linear"))
 #' }
 #' @export
 distance_to_utility <- function(distance, loss_config = make_loss_config()) {
@@ -487,6 +488,7 @@ weighted_majority_prefers_2d <- function(point_a, point_b, voter_ideals,
 #'   every dimension.
 #'   salience weights, if given, must be 2.
 #' @param loss_config Loss configuration from \code{\link{make_loss_config}}.
+#'   The default is quadratic loss.
 #' @param xlim,ylim Numeric vectors of length 2: policy-space extents.
 #'   Defaults to \code{c(-3, 3)} for both axes.
 #' @param resolution Integer: number of grid points per axis. Higher values
@@ -521,7 +523,7 @@ weighted_majority_prefers_2d <- function(point_a, point_b, voter_ideals,
 #' @export
 plot_utility_surface <- function(ideal_x, ideal_y,
                                  dist_config  = NULL,
-                                 loss_config  = make_loss_config("quadratic"),
+                                 loss_config  = make_loss_config(),
                                  xlim         = c(-3, 3),
                                  ylim         = c(-3, 3),
                                  resolution   = 60L,

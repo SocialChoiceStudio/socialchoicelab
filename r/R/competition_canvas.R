@@ -308,7 +308,7 @@ NULL
   if (isTRUE(compute_ic)) {
     n_voters <- length(voters_x)
     if (n_voters == 0L) stop("compute_ic = TRUE requires voters to be provided.")
-    if (is.null(ic_loss_config)) ic_loss_config <- make_loss_config()
+    if (is.null(ic_loss_config)) ic_loss_config <- make_loss_config("linear")
     if (is.null(ic_dist_config)) ic_dist_config <- make_dist_config()
 
     n_frames <- n_rounds + 1L
@@ -717,7 +717,7 @@ animate_competition_canvas <- function(trace,
     if (n_voters == 0L) {
       stop("compute_ic = TRUE requires voters to be provided.")
     }
-    if (is.null(ic_loss_config)) ic_loss_config <- make_loss_config()
+    if (is.null(ic_loss_config)) ic_loss_config <- make_loss_config("linear")
     if (is.null(ic_dist_config)) ic_dist_config <- make_dist_config()
 
     n_frames <- d$n_rounds + 1L

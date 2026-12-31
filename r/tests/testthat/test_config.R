@@ -55,10 +55,11 @@ test_that("make_dist_config has no n_dims: a default configuration follows the d
 })
 
 test_that("make_loss_config returns correct structure for defaults", {
+  # Quadratic is the default in R and Python (owner answer to Q62, F28).
   cfg <- make_loss_config()
   expect_type(cfg, "list")
   expect_named(cfg, c("loss_type", "sensitivity", "max_loss", "steepness"))
-  expect_identical(cfg$loss_type, 0L)   # linear
+  expect_identical(cfg$loss_type, 1L)   # quadratic
   expect_equal(cfg$sensitivity, 1.0)
 })
 

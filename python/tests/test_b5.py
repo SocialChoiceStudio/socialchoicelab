@@ -81,6 +81,17 @@ def test_calculate_distance_positive():
     assert d == pytest.approx(5.0)
 
 
+def test_distance_to_utility_default_is_quadratic():
+    # The same expectation is in r/tests/testthat/test_functions.R (Q62, F28).
+    assert scl.distance_to_utility(2.0) == pytest.approx(-4.0, abs=1e-12)
+    assert scl.distance_to_utility(2.0) == scl.distance_to_utility(
+        2.0, scl.make_loss_config("quadratic")
+    )
+    assert scl.distance_to_utility(
+        2.0, scl.make_loss_config("linear")
+    ) == pytest.approx(-2.0, abs=1e-12)
+
+
 def test_distance_to_utility_monotone():
     u0 = scl.distance_to_utility(0.0)
     u1 = scl.distance_to_utility(1.0)

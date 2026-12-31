@@ -167,3 +167,19 @@ test_that("compute_ic with manhattan dist produces non-circular ICs", {
   # returns exactly 4 vertices regardless of ic_num_samples.
   expect_identical(nrow(w$x$overlays_frames[[1]]$indifference_curves[[1]]$curves[[1]]$ring), 4L)
 })
+
+test_that("indifference curves with no ic_loss_config are the linear-loss curves", {
+  # The default of make_loss_config() is quadratic (Q62, F28); the animation
+  # names linear loss itself, as Python does. The same test is in
+  # python/tests/test_competition_canvas_ic.py.
+  skip_without_lib()
+  trace <- .ic_trace_2d()
+  w_default <- animate_competition_canvas(
+    trace, voters = IC_VOTERS, compute_ic = TRUE, ic_num_samples = 16L
+  )
+  w_linear <- animate_competition_canvas(
+    trace, voters = IC_VOTERS, compute_ic = TRUE, ic_num_samples = 16L,
+    ic_loss_config = make_loss_config("linear")
+  )
+  expect_identical(w_default$x$overlays_frames, w_linear$x$overlays_frames)
+})

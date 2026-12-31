@@ -287,3 +287,19 @@ test_that("compute_winset with a non-finite 1D voter is an error", {
               PACKAGE = "socialchoicelab")
   expect_equal(iv, c(1, 3))
 })
+
+test_that("1D indifference intervals with no ic_loss_config are the linear-loss intervals", {
+  # See the 2D test of the same name in test_competition_canvas_ic.R (F28).
+  skip_without_lib()
+  trace <- .trace_1d()
+  w_default <- animate_competition_canvas(
+    trace, voters = .voters_1d, compute_ic = TRUE
+  )
+  w_linear <- animate_competition_canvas(
+    trace, voters = .voters_1d, compute_ic = TRUE,
+    ic_loss_config = make_loss_config("linear")
+  )
+  expect_identical(w_default$x$indifference_curves,
+                   w_linear$x$indifference_curves)
+  expect_false(is.null(w_default$x$indifference_curves))
+})

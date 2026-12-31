@@ -49,9 +49,19 @@ test_that("calculate_distance is non-negative", {
 # distance_to_utility
 # ---------------------------------------------------------------------------
 
-test_that("distance_to_utility at 0 is 0 under linear loss", {
+test_that("distance_to_utility at 0 is 0 under the default loss", {
   skip_without_lib()
   expect_equal(distance_to_utility(0), 0.0, tolerance = 1e-10)
+})
+
+test_that("distance_to_utility uses quadratic loss when no loss is given", {
+  # The same expectation is in python/tests/test_b5.py (Q62, F28).
+  skip_without_lib()
+  expect_equal(distance_to_utility(2), -4.0, tolerance = 1e-12)
+  expect_equal(distance_to_utility(2),
+               distance_to_utility(2, make_loss_config("quadratic")))
+  expect_equal(distance_to_utility(2, make_loss_config("linear")), -2.0,
+               tolerance = 1e-12)
 })
 
 test_that("distance_to_utility is non-increasing", {

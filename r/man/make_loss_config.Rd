@@ -5,15 +5,16 @@
 \title{Create a loss function configuration}
 \usage{
 make_loss_config(
-  loss_type = "linear",
+  loss_type = "quadratic",
   sensitivity = 1,
   max_loss = 1,
   steepness = 1
 )
 }
 \arguments{
-\item{loss_type}{Character. One of \code{"linear"} (default),
-\code{"quadratic"}, or \code{"gaussian"}.}
+\item{loss_type}{Character. One of \code{"linear"},
+\code{"quadratic"} (default), or \code{"gaussian"}. Python uses the
+same default.}
 
 \item{sensitivity}{Numeric. Scale factor α used by linear and quadratic
 loss.}
@@ -35,11 +36,11 @@ configuration. The element order is fixed by contract with
 \code{build_loss_config()} in \file{src/scs_r_helpers.h}; do not reorder.
 }
 \examples{
-# Linear loss (default):
+# Quadratic (proximity-squared) loss (default):
 cfg <- make_loss_config()
 
-# Quadratic (proximity-squared) loss:
-cfg_q <- make_loss_config(loss_type = "quadratic")
+# Linear loss:
+cfg_l <- make_loss_config(loss_type = "linear")
 
 # Gaussian loss with custom parameters:
 cfg_g <- make_loss_config(loss_type = "gaussian", max_loss = 2.0,

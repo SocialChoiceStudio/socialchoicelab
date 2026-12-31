@@ -44,8 +44,10 @@ def test_make_dist_config_invalid():
 
 
 def test_make_loss_config_defaults():
+    # Quadratic is the default in R and Python (owner answer to Q62, F28).
     lc = scl.make_loss_config()
     assert lc.loss_type == "quadratic"
+    assert scl.LossConfig().loss_type == "quadratic"
 
 
 def test_make_loss_config_invalid():
