@@ -285,6 +285,46 @@ TEST(Integration_PairwiseRanking, ConsistentWithCopelandWinner) {
   EXPECT_TRUE(cop_pt.isApprox(kCondorcetAlts[ranking[0]]));
 }
 
+// pairwise_ranking and copeland_scores are one definition (review findings
+// S02c-002, S04d-005): wins minus losses, and x beats y when more voters
+// prefer x than prefer y.
+
+TEST(Integration_PairwiseRanking, WinsMinusLosses_WhenAPairTies) {
+  // b (index 0) beats c (index 2); a (index 1) beats b; a and c tie.
+  // Scores: b = 0, a = 1, c = -1, so the order is a, b, c. Counting wins
+  // only gave a = 1 and b = 1, and the smaller index put b first.
+  Eigen::MatrixXi m(3, 3);
+  m << 0, -1, 1,  //
+      1, 0, 0,    //
+      -1, 0, 0;
+  EXPECT_EQ(pairwise_ranking(m, TieBreak::kSmallestIndex),
+            (std::vector<int>{1, 0, 2}));
+}
+
+TEST(Integration_PairwiseRanking,
+     SameOrderAsCopelandScores_WithAnEquidistantVoter) {
+  // The review's case: 8 voters, 5 alternatives. Alternative 1 beats
+  // alternative 0 by 4 votes to 3 with one voter equidistant. Copeland
+  // scores are 2, 4, -2, -4, 0 (worked out by hand in test_copeland.cpp), so
+  // the order is 1, 0, 4, 2, 3. Before the fix, ranking by copeland_scores
+  // put alternative 0 first and pairwise_ranking put alternative 1 first.
+  const std::vector<Point2d> voters = {{0.0, -2.0},  {-2.0, 2.0}, {-3.0, 1.0},
+                                       {-3.0, -3.0}, {-3.0, 3.0}, {1.0, -2.0},
+                                       {-2.0, 2.0},  {-2.0, 0.0}};
+  const std::vector<Point2d> alts = {
+    {0.0, 2.0}, {0.0, 0.0}, {2.0, 2.0}, {2.0, 3.0}, {1.0, -1.0}};
+  const auto pm = pairwise_matrix(alts, voters, kEuc);
+  const auto ranking = pairwise_ranking(pm, TieBreak::kSmallestIndex);
+  EXPECT_EQ(ranking, (std::vector<int>{1, 0, 4, 2, 3}));
+
+  const std::vector<int> cop = geometry::copeland_scores(alts, voters, kEuc);
+  const std::vector<double> cop_d(cop.begin(), cop.end());
+  EXPECT_EQ(ranking, socialchoicelab::aggregation::rank_by_scores(
+                         cop_d, TieBreak::kSmallestIndex));
+  const auto winner = geometry::copeland_winner(alts, voters, kEuc);
+  EXPECT_TRUE(winner.isApprox(alts[static_cast<std::size_t>(ranking[0])]));
+}
+
 // ---------------------------------------------------------------------------
 // (g) Uniform spatial profile is well-formed; positional rules run cleanly.
 // ---------------------------------------------------------------------------

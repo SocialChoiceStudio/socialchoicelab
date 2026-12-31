@@ -14,8 +14,27 @@
 
 #' Compute Copeland scores for a set of 2D alternatives
 #'
-#' The Copeland score of alternative \code{i} equals the number of alternatives
-#' it beats in pairwise majority comparisons minus the number it loses to.
+#' The Copeland score of an alternative is the number of alternatives it beats
+#' minus the number that beat it (Zwicker 2016, equation 2.2).
+#'
+#' With \code{k = "simple"}, an alternative beats another when more voters
+#' prefer it than prefer the other. A voter at the same distance from both
+#' counts for neither side (Brams and Fishburn 2002).
+#'
+#' With a whole number \code{k}, an alternative beats another when at least
+#' \code{k} voters prefer it. This is an extension of this package with no
+#' published source. When \code{k} is at or below half the number of voters,
+#' both alternatives of a pair can reach \code{k} voters; the pair then counts
+#' as a win and a loss for each and changes neither score.
+#'
+#' \code{k = "simple"} and the simple-majority number typed as \code{k} (for
+#' example \code{k = 5} with 8 voters) give different scores when 4 voters
+#' prefer one alternative, 3 prefer the other and 1 is at the same distance
+#' from both: \code{"simple"} counts a win, \code{k = 5} counts a tie.
+#'
+#' The ranking from \code{\link{pairwise_ranking_from_matrix}} applied to
+#' \code{\link{pairwise_matrix_2d}} is the order of these scores for
+#' \code{k = "simple"}.
 #'
 #' @param alts Flat numeric vector \code{[x0, y0, ...]} of alternative
 #'   coordinates (length = 2 * n_alts).
@@ -27,6 +46,14 @@
 #'   every dimension.
 #' @param k Majority threshold: \code{"simple"} or a positive integer.
 #' @return Integer vector of length n_alts. Names are \code{"alt1", "alt2", ...}.
+#' @references
+#' Zwicker, W. S. (2016). Introduction to the theory of voting. In
+#' \emph{Handbook of Computational Social Choice}, chapter 2. Cambridge
+#' University Press.
+#'
+#' Brams, S. J. and Fishburn, P. C. (2002). Voting procedures. In
+#' \emph{Handbook of Social Choice and Welfare}, volume 1, chapter 4.
+#' Elsevier.
 #' @examples
 #' \dontrun{
 #' voters <- c(-1, -1, 1, -1, 1, 1)
@@ -50,7 +77,9 @@ copeland_scores_2d <- function(alts, voter_ideals,
 
 #' Find the Copeland winner in a set of 2D alternatives
 #'
-#' Ties are broken by smallest alternative index (1-based).
+#' The Copeland winner is the alternative with the highest Copeland score;
+#' see \code{\link{copeland_scores_2d}} for the definition of the score and
+#' of \code{k}. Ties are broken by smallest alternative index (1-based).
 #'
 #' @inheritParams copeland_scores_2d
 #' @return Integer scalar (1-based alternative index).

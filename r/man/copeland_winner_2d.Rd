@@ -24,7 +24,9 @@ every dimension.}
 Integer scalar (1-based alternative index).
 }
 \description{
-Ties are broken by smallest alternative index (1-based).
+The Copeland winner is the alternative with the highest Copeland score;
+see \code{\link{copeland_scores_2d}} for the definition of the score and
+of \code{k}. Ties are broken by smallest alternative index (1-based).
 }
 \examples{
 \dontrun{

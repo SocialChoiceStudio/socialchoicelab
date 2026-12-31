@@ -403,7 +403,10 @@ of a core, only that none of the tested candidates has an empty winset.
 **File:** `include/socialchoicelab/geometry/copeland.h`
 
 ```cpp
-// Copeland score for each alternative: (wins) − (losses) in pairwise majority.
+// Copeland scores from a pairwise matrix: for row i, (entries > 0) − (entries < 0).
+std::vector<int> copeland_scores_from_pairwise(const Eigen::MatrixXi& pairwise);
+
+// Copeland score for each alternative: (wins) − (losses).
 std::vector<int> copeland_scores(const std::vector<Point2d>& alternatives,
                                  const std::vector<Point2d>& voter_ideals,
                                  const DistConfig& cfg = {}, int k = -1);
@@ -414,7 +417,28 @@ Point2d copeland_winner(const std::vector<Point2d>& alternatives,
                         const DistConfig& cfg = {}, int k = -1);
 ```
 
-**Copeland score:** For alternative i, score = |{j : i beats j}| − |{j : j beats i}|.
+**Copeland score:** For alternative i, score = |{j : i beats j}| − |{j : j beats i}|
+(Zwicker 2016, eq. 2.2; Brams & Fishburn 2002, p. 210).
+
+**What "beats" means:**
+
+- **Simple majority (`k = -1`, `"simple"` in R and Python).** i beats j when more
+  voters prefer i to j than prefer j to i. A voter at the same distance from both
+  counts for neither side (Brams & Fishburn 2002, p. 203: such a voter abstains).
+  `copeland_scores` computes this case as
+  `copeland_scores_from_pairwise(pairwise_matrix(...))`, and
+  `aggregation::pairwise_ranking` calls the same function, so the two give one order.
+- **Whole-number `k`.** i beats j when at least `k` voters prefer i to j. This is a
+  project extension with no published source. For `k` at or below half the voters,
+  i and j can both reach `k`; the pair then counts as a win and a loss for each and
+  changes neither score.
+
+With 8 voters, 4 preferring i, 3 preferring j and 1 equidistant, `k = -1` counts a
+win for i and `k = 5` counts a tie. The Condorcet winner, core and uncovered-set
+functions use `majority_prefers` (at least `k` of all voters) for a simple majority
+as well, so in that case they treat the pair as a tie while the Copeland score
+counts a win.
+
 A Condorcet winner (if it exists) always has the maximum Copeland score. The
 Copeland winner is always in the Uncovered Set (Moulin 1986).
 
@@ -522,7 +546,7 @@ reference, citation status, and notes on additional references.
 | Uncovered set ⊆ Pareto set | Banks (1985); McKelvey (1986) | ✅ Verified | Standard result. |
 | Condorcet winner / core | Plott (1967) | ✅ Verified | Plott (1967) establishes conditions for a Condorcet winner (radial symmetry). |
 | Core (continuous, generic non-existence) | McKelvey (1976) | ✅ Verified | Generic non-existence in ≥2D established here. |
-| Copeland score / strong point | Copeland (1951); Moulin (1986) | ✅ Verified | Copeland (1951) proposes the score. Moulin (1986) proves Copeland winner ∈ Uncovered Set. |
+| Copeland score / strong point | Copeland (1951); Zwicker (2016); Brams & Fishburn (2002); Moulin (1986) | ✅ Verified | Copeland (1951) proposes the score. Zwicker (2016, eq. 2.2) and Brams & Fishburn (2002, pp. 203, 210) give the definition the code follows: wins minus losses, with a pair decided by which alternative more voters prefer. Moulin (1986) proves Copeland winner ∈ Uncovered Set. |
 | Heart | Laffond, Laslier & Le Breton (1993) | ✅ Verified | Heart introduced here; non-emptiness (Thm 1) and Heart ⊆ Uncovered Set proven. |
 | Veto players | Tsebelis (2002) | ✅ Verified | Tsebelis (2002) *Veto Players* is the standard reference for the blocking model. |
 | Weighted voting threshold | standard; see e.g. Banzhaf (1965) | ✅ Verified | The fractional threshold formulation is standard; Banzhaf (1965) is a key early reference for weighted voting power. |
@@ -549,6 +573,8 @@ reference, citation status, and notes on additional references.
   analysis." *Rutgers Law Review* 19, 317–343.
 - **Banks, J. S. (1985).** "Sophisticated voting outcomes and agenda control."
   *Social Choice and Welfare* 1, 295–306.
+- **Brams, S. J. & Fishburn, P. C. (2002).** "Voting procedures." In *Handbook of
+  Social Choice and Welfare*, vol. 1, ch. 4, 173–236. Elsevier.
 - **Copeland, A. H. (1951).** *A 'reasonable' social welfare function.* Seminar
   on Applications of Mathematics to Social Sciences, University of Michigan.
 - **Enelow, J. M. & Hinich, M. J. (1984).** *The Spatial Theory of Voting.*
@@ -578,3 +604,6 @@ reference, citation status, and notes on additional references.
   Georgia Tech. (Published as Tovey 1992 in *Mathematical Social Sciences*.)
 - **Tsebelis, G. (2002).** *Veto Players: How Political Institutions Work.*
   Princeton University Press.
+- **Zwicker, W. S. (2016).** "Introduction to the theory of voting." In
+  F. Brandt, V. Conitzer, U. Endriss, J. Lang & A. D. Procaccia (eds.),
+  *Handbook of Computational Social Choice*, ch. 2. Cambridge University Press.

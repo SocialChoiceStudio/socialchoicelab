@@ -47,8 +47,27 @@ def copeland_scores_2d(
 ) -> np.ndarray:
     """Compute Copeland scores for each alternative.
 
-    The Copeland score of alternative i is the number of alternatives it
-    beats in pairwise comparisons minus the number it loses to.
+    The Copeland score of an alternative is the number of alternatives it
+    beats minus the number that beat it (Zwicker 2016, equation 2.2).
+
+    With ``k="simple"``, an alternative beats another when more voters
+    prefer it than prefer the other. A voter at the same distance from both
+    counts for neither side (Brams and Fishburn 2002).
+
+    With a whole number ``k``, an alternative beats another when at least
+    ``k`` voters prefer it. This is an extension of this package with no
+    published source. When ``k`` is at or below half the number of voters,
+    both alternatives of a pair can reach ``k`` voters; the pair then counts
+    as a win and a loss for each and changes neither score.
+
+    ``k="simple"`` and the simple-majority number typed as ``k`` (for
+    example ``k=5`` with 8 voters) give different scores when 4 voters
+    prefer one alternative, 3 prefer the other and 1 is at the same distance
+    from both: ``"simple"`` counts a win, ``k=5`` counts a tie.
+
+    The ranking from :func:`~socialchoicelab.pairwise_ranking_from_matrix`
+    applied to :func:`~socialchoicelab.pairwise_matrix_2d` is the order of
+    these scores for ``k="simple"``.
 
     Parameters
     ----------
@@ -61,12 +80,22 @@ def copeland_scores_2d(
     dist_config:
         Distance configuration.  ``None`` defaults to Euclidean.
     k:
-        Majority threshold: ``"simple"`` (default) for a simple majority, or a
-        whole number of at least 1.
+        Majority threshold: ``"simple"`` (default; more voters prefer the one
+        alternative than the other) or a whole number of at least 1 (at
+        least ``k`` voters prefer it). See above.
 
     Returns
     -------
     numpy.ndarray of shape ``(n_alts,)`` and dtype ``int32``.
+
+    References
+    ----------
+    Zwicker, W. S. (2016). Introduction to the theory of voting. In
+    *Handbook of Computational Social Choice*, chapter 2. Cambridge
+    University Press.
+
+    Brams, S. J. and Fishburn, P. C. (2002). Voting procedures. In
+    *Handbook of Social Choice and Welfare*, volume 1, chapter 4. Elsevier.
     """
     k = resolve_k(k, "copeland_scores_2d")
     cfg, ka = _dist2(dist_config)
@@ -90,7 +119,9 @@ def copeland_winner_2d(
 ) -> int:
     """Find the 0-based index of the Copeland winner.
 
-    Ties are broken by smallest alternative index.
+    The Copeland winner is the alternative with the highest Copeland score;
+    see :func:`~socialchoicelab.copeland_scores_2d` for the definition of
+    the score and of ``k``. Ties are broken by smallest alternative index.
 
     Parameters
     ----------

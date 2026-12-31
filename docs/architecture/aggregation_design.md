@@ -211,7 +211,12 @@ std::vector<int> pairwise_ranking(const Eigen::MatrixXi& pairwise,
 Ties within a score group are ordered by `tie_break`.
 
 `pairwise_ranking` computes Copeland scores from the geometry-layer pairwise
-matrix (`pairwise(i,j) > 0` → i beats j) and delegates to `rank_by_scores`.
+matrix and delegates to `rank_by_scores`. The score of alternative i is wins
+minus losses (Zwicker 2016, eq. 2.2): the number of j with `pairwise(i,j) > 0`
+minus the number of j with `pairwise(i,j) < 0`; a tie changes neither count.
+The scores come from `geometry::copeland_scores_from_pairwise()`, the function
+`geometry::copeland_scores()` uses under simple majority, so
+`pairwise_ranking(pairwise_matrix(...))` is the order of those scores.
 The pairwise matrix is obtained from `geometry::pairwise_matrix()`.
 
 ---
@@ -418,3 +423,6 @@ least 1.
 - **Sen, A. K. (1970).** *Collective Choice and Social Welfare.* Holden-Day.
 - **Young, H. P. (1975).** "Social choice scoring functions." *SIAM Journal on
   Applied Mathematics* 28(4), 824–838.
+- **Zwicker, W. S. (2016).** "Introduction to the theory of voting." In
+  F. Brandt, V. Conitzer, U. Endriss, J. Lang & A. D. Procaccia (eds.),
+  *Handbook of Computational Social Choice*, ch. 2. Cambridge University Press.

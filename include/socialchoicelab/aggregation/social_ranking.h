@@ -9,10 +9,12 @@
 //   rank_by_scores()   — sort alternatives by descending score; ties broken
 //                        by tie_break.  Applies to any numeric score vector
 //                        from V1–V5 or from geometry/copeland.
-//   pairwise_ranking() — sort by Copeland score derived from a geometry-layer
-//                        pairwise matrix; delegates to copeland_scores().
+//   pairwise_ranking() — sort by Copeland score (wins minus losses) derived
+//                        from a geometry-layer pairwise matrix; the scores
+//                        come from geometry::copeland_scores_from_pairwise().
 
 #include <socialchoicelab/aggregation/tie_break.h>
+#include <socialchoicelab/geometry/copeland.h>
 #include <socialchoicelab/geometry/majority.h>
 
 #include <Eigen/Dense>
@@ -88,27 +90,28 @@ namespace socialchoicelab::aggregation {
 /**
  * @brief Sort alternatives by Copeland score derived from a pairwise matrix.
  *
- * Copeland score for alternative i = number of j where pairwise(i, j) > 0
- * (i.e. the number of alternatives that i beats by strict majority).
+ * Copeland score for alternative i = (number of j with pairwise(i, j) > 0)
+ * − (number of j with pairwise(i, j) < 0): wins minus losses (Zwicker 2016,
+ * eq. 2.2). A tie, pairwise(i, j) == 0, changes neither count. The scores
+ * come from geometry::copeland_scores_from_pairwise(), the same code that
+ * geometry::copeland_scores() uses under simple majority.
  *
- * The pairwise_matrix entry M(i, j) gives the margin by which i beats j;
- * see geometry/majority.h — pairwise_matrix().
+ * The pairwise_matrix entry M(i, j) gives the margin by which i beats j:
+ * the number of voters who prefer i minus the number who prefer j; see
+ * geometry/majority.h — pairwise_matrix().
  *
  * @param pairwise   Pairwise preference margin matrix (square, m × m).
  * @param tie_break  Policy for ordering tied alternatives (default: kRandom).
  * @param prng       Required when tie_break == kRandom; ignored otherwise.
  * @return           Alternative indices in descending Copeland-score order.
+ * @throws std::invalid_argument if the matrix is not square.
  */
 [[nodiscard]] inline std::vector<int> pairwise_ranking(
     const Eigen::MatrixXi& pairwise, TieBreak tie_break = TieBreak::kRandom,
     core::rng::PRNG* prng = nullptr) {
-  const int m = static_cast<int>(pairwise.rows());
-  std::vector<double> scores(m, 0.0);
-  for (int i = 0; i < m; ++i) {
-    for (int j = 0; j < m; ++j) {
-      if (i != j && pairwise(i, j) > 0) scores[i] += 1.0;
-    }
-  }
+  const std::vector<int> copeland =
+      geometry::copeland_scores_from_pairwise(pairwise);
+  const std::vector<double> scores(copeland.begin(), copeland.end());
   return rank_by_scores(scores, tie_break, prng);
 }
 

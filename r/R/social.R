@@ -42,6 +42,12 @@ rank_by_scores <- function(scores,
 
 #' Rank alternatives by Copeland score derived from a pairwise matrix
 #'
+#' The Copeland score of an alternative is the number of wins in its row of
+#' the matrix minus the number of losses (Zwicker 2016, equation 2.2). A tie
+#' changes neither count. For the matrix from
+#' \code{\link{pairwise_matrix_2d}} the ranking is the order of the scores
+#' from \code{\link{copeland_scores_2d}} with \code{k = "simple"}.
+#'
 #' @param pairwise_matrix Square matrix (n_alts × n_alts) of pairwise results.
 #'   Typically the output of \code{\link{pairwise_matrix_2d}}.
 #'   Values: \code{1} = WIN, \code{0} = TIE, \code{-1} = LOSS. Any other
@@ -52,6 +58,10 @@ rank_by_scores <- function(scores,
 #' @param stream_name Character.
 #' @return Integer vector of 1-based alternative indices, best (highest
 #'   Copeland score) first.
+#' @references
+#' Zwicker, W. S. (2016). Introduction to the theory of voting. In
+#' \emph{Handbook of Computational Social Choice}, chapter 2. Cambridge
+#' University Press.
 #' @examples
 #' \dontrun{
 #' voters <- c(-1, -1, 1, -1, 1, 1)

@@ -13,9 +13,11 @@
 
 using socialchoicelab::core::types::Point2d;
 using socialchoicelab::geometry::copeland_scores;
+using socialchoicelab::geometry::copeland_scores_from_pairwise;
 using socialchoicelab::geometry::copeland_winner;
 using socialchoicelab::geometry::DistConfig;
 using socialchoicelab::geometry::majority_prefers;
+using socialchoicelab::geometry::pairwise_matrix;
 using socialchoicelab::geometry::weighted_majority_prefers;
 
 static const DistConfig kEuc{};
@@ -59,15 +61,122 @@ TEST(CopelandScores, CondorcetCycle_AllScoresZero) {
 
 TEST(CopelandScores, CondorcetWinner_HasMaxScore) {
   // Two voters clustered near A=(0,0); one near B=(5,5).
-  // A beats B and C under simple majority → score(A) = 2, others ≤ 0.
+  // A beats B (2 to 1) and C (3 to 0). The two voters on the x-axis are at
+  // the same distance from B and C, and the third prefers B, so B beats C
+  // 1 to 0 (an equidistant voter counts for neither side).
   const std::vector<Point2d> alts = {{0.0, 0.0}, {5.0, 5.0}, {5.0, -5.0}};
   const std::vector<Point2d> voters = {{0.1, 0.0}, {-0.1, 0.0}, {5.1, 5.0}};
   auto scores = copeland_scores(alts, voters);
-  ASSERT_EQ(scores.size(), 3u);
-  // A beats B and C.
-  EXPECT_EQ(scores[0], 2);   // A
-  EXPECT_LE(scores[1], 0);   // B
-  EXPECT_LE(scores[2], -1);  // C
+  EXPECT_EQ(scores, (std::vector<int>{2, 0, -2}));
+}
+
+// ---------------------------------------------------------------------------
+// The one definition (review findings S02c-002, S04b-014): wins minus
+// losses; under simple majority x beats y when more voters prefer x than
+// prefer y. Expected values were worked out by hand from the vote counts in
+// the comments.
+// ---------------------------------------------------------------------------
+
+// 8 voters, 5 alternatives (the review's case). Voters preferring the row
+// alternative : voters preferring the column alternative, per pair:
+//   0-1 3:4 (one voter equidistant)   0-2 7:0   0-3 8:0   0-4 5:3
+//   1-2 8:0   1-3 8:0   1-4 6:2   2-3 7:1   2-4 3:5   3-4 3:5
+static const std::vector<Point2d> kEightVoters = {
+  {0.0, -2.0}, {-2.0, 2.0}, {-3.0, 1.0}, {-3.0, -3.0},
+  {-3.0, 3.0}, {1.0, -2.0}, {-2.0, 2.0}, {-2.0, 0.0}};
+static const std::vector<Point2d> kFiveAlts = {
+  {0.0, 2.0}, {0.0, 0.0}, {2.0, 2.0}, {2.0, 3.0}, {1.0, -1.0}};
+
+TEST(CopelandScores, SimpleMajority_MoreVotersPreferDecidesThePair) {
+  // Alternative 1 beats alternative 0 by 4 votes to 3 with one voter
+  // equidistant. Under "a majority of all voters" (5 of 8) the pair was a
+  // tie and the scores were 3, 3, -2, -4, 0.
+  EXPECT_EQ(copeland_scores(kFiveAlts, kEightVoters, kEuc, -1),
+            (std::vector<int>{2, 4, -2, -4, 0}));
+}
+
+TEST(CopelandScores, SimpleMajority_EqualsScoresFromPairwiseMatrix) {
+  const auto pm = pairwise_matrix(kFiveAlts, kEightVoters, kEuc);
+  EXPECT_EQ(copeland_scores_from_pairwise(pm),
+            copeland_scores(kFiveAlts, kEightVoters, kEuc, -1));
+}
+
+TEST(CopelandScores, WholeNumberK_NeedsAtLeastKVoters) {
+  // k = 5: the 4-to-3 pair is a tie. k = 6: only pairs won with 6 or more
+  // votes count. k = 8: only the unanimous pairs (0-3, 1-2, 1-3) count.
+  EXPECT_EQ(copeland_scores(kFiveAlts, kEightVoters, kEuc, 5),
+            (std::vector<int>{3, 3, -2, -4, 0}));
+  EXPECT_EQ(copeland_scores(kFiveAlts, kEightVoters, kEuc, 6),
+            (std::vector<int>{2, 3, -1, -3, -1}));
+  EXPECT_EQ(copeland_scores(kFiveAlts, kEightVoters, kEuc, 8),
+            (std::vector<int>{1, 2, -1, -2, 0}));
+}
+
+TEST(CopelandScores, WholeNumberK_BothSidesReachK_PairNetsToZero) {
+  // k = 1: in the pairs 0-1, 0-4, 1-4, 2-3, 2-4 and 3-4 both alternatives
+  // have at least one voter, so each gets a win and a loss (net 0). Only
+  // the unanimous pairs 0-2, 0-3, 1-2 and 1-3 count.
+  EXPECT_EQ(copeland_scores(kFiveAlts, kEightVoters, kEuc, 1),
+            (std::vector<int>{2, 2, -2, -2, 0}));
+  // The scores do not depend on the order of the list: one voter at each
+  // alternative, k = 1, either order.
+  const std::vector<Point2d> voters = {{0.0, 0.0}, {2.0, 0.0}};
+  EXPECT_EQ(copeland_scores({{0.0, 0.0}, {2.0, 0.0}}, voters, kEuc, 1),
+            (std::vector<int>{0, 0}));
+  EXPECT_EQ(copeland_scores({{2.0, 0.0}, {0.0, 0.0}}, voters, kEuc, 1),
+            (std::vector<int>{0, 0}));
+}
+
+TEST(CopelandScores, EquidistantVoterCountsForNeitherSide) {
+  // 4 voters at x, 3 at y, 1 at the same distance from both.
+  const std::vector<Point2d> alts = {{0.0, 0.0}, {2.0, 0.0}};
+  const std::vector<Point2d> voters = {{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0},
+                                       {0.0, 0.0}, {2.0, 0.0}, {2.0, 0.0},
+                                       {2.0, 0.0}, {1.0, 5.0}};
+  // Simple majority: 4 > 3, so x beats y.
+  EXPECT_EQ(copeland_scores(alts, voters, kEuc, -1), (std::vector<int>{1, -1}));
+  // k = 5 (the simple-majority number typed as a whole number): 4 < 5, tie.
+  EXPECT_EQ(copeland_scores(alts, voters, kEuc, 5), (std::vector<int>{0, 0}));
+  // k = 4: x reaches 4, y does not.
+  EXPECT_EQ(copeland_scores(alts, voters, kEuc, 4), (std::vector<int>{1, -1}));
+}
+
+TEST(CopelandScores, DistanceMetricDecidesThePair) {
+  // Voter at the origin; x = (1, 1), y = (1.7, 0).
+  // Euclidean: |x| = 1.414 < 1.7, the voter prefers x.
+  // Manhattan: |x| = 2 > 1.7, the voter prefers y.
+  const std::vector<Point2d> alts = {{1.0, 1.0}, {1.7, 0.0}};
+  const std::vector<Point2d> voters = {{0.0, 0.0}};
+  const DistConfig manhattan{
+    socialchoicelab::preference::distance::DistanceType::MANHATTAN,
+    1.0,
+    {1.0, 1.0}};
+  EXPECT_EQ(copeland_scores(alts, voters, kEuc, -1), (std::vector<int>{1, -1}));
+  EXPECT_EQ(copeland_scores(alts, voters, manhattan, -1),
+            (std::vector<int>{-1, 1}));
+}
+
+TEST(CopelandScoresFromPairwise, WinsMinusLosses_TiesChangeNothing) {
+  // b (index 0) beats c; a (index 1) beats b; a and c tie.
+  // Wins only gave a = 1, b = 1, c = 0. Wins minus losses: b = 0, a = 1,
+  // c = -1.
+  Eigen::MatrixXi m(3, 3);
+  m << 0, -1, 1,  //
+      1, 0, 0,    //
+      -1, 0, 0;
+  EXPECT_EQ(copeland_scores_from_pairwise(m), (std::vector<int>{0, 1, -1}));
+  // Only the sign of an entry is read: margins give the same scores.
+  Eigen::MatrixXi margins(3, 3);
+  margins << 0, -5, 3,  //
+      5, 0, 0,          //
+      -3, 0, 0;
+  EXPECT_EQ(copeland_scores_from_pairwise(margins),
+            (std::vector<int>{0, 1, -1}));
+}
+
+TEST(CopelandScoresFromPairwise, NotSquare_Throws) {
+  Eigen::MatrixXi m = Eigen::MatrixXi::Zero(2, 3);
+  EXPECT_THROW(copeland_scores_from_pairwise(m), std::invalid_argument);
 }
 
 TEST(CopelandScores, ScoresSumIsZero) {

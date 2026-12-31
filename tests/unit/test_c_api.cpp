@@ -2585,8 +2585,86 @@ TEST(CApi_Copeland, Scores_CondorcetWinnerHasMaxScore) {
   int rc = scs_copeland_scores_2d(kC4Alts, 3, kC4Voters, 3, &dc,
                                   SCS_MAJORITY_SIMPLE, scores, 3, err, 256);
   ASSERT_EQ(rc, SCS_OK) << err;
-  EXPECT_GT(scores[0], scores[1]);
-  EXPECT_GT(scores[0], scores[2]);
+  EXPECT_EQ(scores[0], 2);
+  EXPECT_EQ(scores[1], 0);
+  EXPECT_EQ(scores[2], -2);
+}
+
+// Review findings S02c-002 and S04b-014. 4 voters at x, 3 at y and 1 at the
+// same distance from both: under a simple majority x beats y (4 > 3); with
+// k = 5 typed as a whole number the pair is a tie (4 < 5).
+TEST(CApi_Copeland, Scores_EquidistantVoterCountsForNeitherSide) {
+  SCS_DistanceConfig dc = make_euc2d();
+  const double alts[] = {0.0, 0.0, 2.0, 0.0};
+  const double voters[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                           2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 1.0, 5.0};
+  int scores[2] = {};
+  char err[256] = {};
+  ASSERT_EQ(scs_copeland_scores_2d(alts, 2, voters, 8, &dc, SCS_MAJORITY_SIMPLE,
+                                   scores, 2, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_EQ(scores[0], 1);
+  EXPECT_EQ(scores[1], -1);
+  ASSERT_EQ(
+      scs_copeland_scores_2d(alts, 2, voters, 8, &dc, 5, scores, 2, err, 256),
+      SCS_OK)
+      << err;
+  EXPECT_EQ(scores[0], 0);
+  EXPECT_EQ(scores[1], 0);
+  int idx = -1;
+  ASSERT_EQ(scs_copeland_winner_2d(alts, 2, voters, 8, &dc, SCS_MAJORITY_SIMPLE,
+                                   &idx, err, 256),
+            SCS_OK)
+      << err;
+  EXPECT_EQ(idx, 0);
+}
+
+// The review's 8-voter case: the matrix from scs_pairwise_matrix_2d, ranked
+// by scs_pairwise_ranking_from_matrix, gives the order of the scores from
+// scs_copeland_scores_2d (2, 4, -2, -4, 0, so 1, 0, 4, 2, 3). A whole-number
+// k keeps "at least k voters prefer"; with k = 1 a pair in which both sides
+// reach k nets to 0.
+TEST(CApi_Copeland, Scores_AgreeWithPairwiseRanking) {
+  SCS_DistanceConfig dc = make_euc2d();
+  const double voters[] = {0.0,  -2.0, -2.0, 2.0,  -3.0, 1.0, -3.0, -3.0,
+                           -3.0, 3.0,  1.0,  -2.0, -2.0, 2.0, -2.0, 0.0};
+  const double alts[] = {0.0, 2.0, 0.0, 0.0, 2.0, 2.0, 2.0, 3.0, 1.0, -1.0};
+  char err[256] = {};
+  int scores[5] = {};
+  ASSERT_EQ(scs_copeland_scores_2d(alts, 5, voters, 8, &dc, SCS_MAJORITY_SIMPLE,
+                                   scores, 5, err, 256),
+            SCS_OK)
+      << err;
+  const int expected_simple[5] = {2, 4, -2, -4, 0};
+  for (int i = 0; i < 5; ++i) EXPECT_EQ(scores[i], expected_simple[i]) << i;
+
+  SCS_PairwiseResult mat[25] = {};
+  ASSERT_EQ(scs_pairwise_matrix_2d(alts, 5, voters, 8, &dc, SCS_MAJORITY_SIMPLE,
+                                   mat, 25, err, 256),
+            SCS_OK)
+      << err;
+  int ranking[5] = {};
+  ASSERT_EQ(
+      scs_pairwise_ranking_from_matrix(mat, 5, SCS_TIEBREAK_SMALLEST_INDEX,
+                                       nullptr, nullptr, ranking, 5, err, 256),
+      SCS_OK)
+      << err;
+  const int expected_ranking[5] = {1, 0, 4, 2, 3};
+  for (int i = 0; i < 5; ++i) EXPECT_EQ(ranking[i], expected_ranking[i]) << i;
+
+  ASSERT_EQ(
+      scs_copeland_scores_2d(alts, 5, voters, 8, &dc, 5, scores, 5, err, 256),
+      SCS_OK)
+      << err;
+  const int expected_k5[5] = {3, 3, -2, -4, 0};
+  for (int i = 0; i < 5; ++i) EXPECT_EQ(scores[i], expected_k5[i]) << i;
+  ASSERT_EQ(
+      scs_copeland_scores_2d(alts, 5, voters, 8, &dc, 1, scores, 5, err, 256),
+      SCS_OK)
+      << err;
+  const int expected_k1[5] = {2, 2, -2, -2, 0};
+  for (int i = 0; i < 5; ++i) EXPECT_EQ(scores[i], expected_k1[i]) << i;
 }
 
 TEST(CApi_Copeland, WinnerIndex_CondorcetWinner) {
@@ -3705,10 +3783,31 @@ TEST(CApi_PairwiseRanking, CorrectOrder) {
                                        nullptr, nullptr, ranking, 3, err, 256),
       SCS_OK)
       << err;
-  // Copeland scores: A=2, B=1, C=0
+  // Copeland scores (wins minus losses): A=2, B=0, C=-2
   EXPECT_EQ(ranking[0], 0);  // A first
   EXPECT_EQ(ranking[1], 1);  // B second
   EXPECT_EQ(ranking[2], 2);  // C last
+}
+
+// Review finding S02c-002: the score is wins minus losses. b (index 0) beats
+// c; a (index 1) beats b; a and c tie. Scores b = 0, a = 1, c = -1, so the
+// order is a, b, c. Counting wins only put b first.
+TEST(CApi_PairwiseRanking, WinsMinusLosses_WhenAPairTies) {
+  char err[256] = {};
+  SCS_PairwiseResult mat[9] = {
+    SCS_PAIRWISE_TIE,  SCS_PAIRWISE_LOSS, SCS_PAIRWISE_WIN,  // b
+    SCS_PAIRWISE_WIN,  SCS_PAIRWISE_TIE,  SCS_PAIRWISE_TIE,  // a
+    SCS_PAIRWISE_LOSS, SCS_PAIRWISE_TIE,  SCS_PAIRWISE_TIE   // c
+  };
+  int ranking[3] = {};
+  ASSERT_EQ(
+      scs_pairwise_ranking_from_matrix(mat, 3, SCS_TIEBREAK_SMALLEST_INDEX,
+                                       nullptr, nullptr, ranking, 3, err, 256),
+      SCS_OK)
+      << err;
+  EXPECT_EQ(ranking[0], 1);
+  EXPECT_EQ(ranking[1], 0);
+  EXPECT_EQ(ranking[2], 2);
 }
 
 TEST(CApi_PairwiseRanking, NullMatrix_ReturnsError) {

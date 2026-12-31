@@ -100,6 +100,13 @@ def pairwise_ranking_from_matrix(
 ) -> np.ndarray:
     """Rank alternatives by Copeland score derived from a pairwise matrix.
 
+    The Copeland score of an alternative is the number of wins in its row of
+    the matrix minus the number of losses (Zwicker 2016, equation 2.2). A tie
+    changes neither count. For the matrix from
+    :func:`~socialchoicelab.pairwise_matrix_2d` the ranking is the order of
+    the scores from :func:`~socialchoicelab.copeland_scores_2d` with
+    ``k="simple"``.
+
     Parameters
     ----------
     pairwise_matrix:
@@ -119,6 +126,12 @@ def pairwise_ranking_from_matrix(
     ------
     ValueError
         If the matrix is not square, or holds a value other than -1, 0 or 1.
+
+    References
+    ----------
+    Zwicker, W. S. (2016). Introduction to the theory of voting. In
+    *Handbook of Computational Social Choice*, chapter 2. Cambridge
+    University Press.
     """
     fn = "pairwise_ranking_from_matrix"
     # The values are checked before any conversion to 32-bit integers: the

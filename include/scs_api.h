@@ -140,7 +140,7 @@ typedef int32_t SCS_PairwiseResult;
 
 /** Candidate A loses to candidate B under the given majority rule. */
 #define SCS_PAIRWISE_LOSS ((SCS_PairwiseResult) - 1)
-/** Candidates A and B tie (neither achieves the required majority). */
+/** Candidates A and B tie (equal numbers of voters prefer each). */
 #define SCS_PAIRWISE_TIE ((SCS_PairwiseResult)0)
 /** Candidate A beats candidate B under the given majority rule. */
 #define SCS_PAIRWISE_WIN ((SCS_PairwiseResult)1)
@@ -1070,7 +1070,18 @@ SCS_API SCS_Winset* scs_winset_clone(const SCS_Winset* ws, char* err_buf,
  * @brief Compute Copeland scores for each alternative.
  *
  * The Copeland score of alternative i is the number of alternatives it beats
- * in pairwise majority comparisons minus the number it loses to.
+ * minus the number that beat it (Zwicker 2016, eq. 2.2).
+ *
+ * With k = SCS_MAJORITY_SIMPLE, i beats j when more voters prefer i to j
+ * than prefer j to i; a voter at the same distance from both counts for
+ * neither side (Brams and Fishburn 2002). These are the scores that
+ * scs_pairwise_ranking_from_matrix ranks by when given the matrix from
+ * scs_pairwise_matrix_2d.
+ *
+ * With k in 1..n_voters (a project extension with no published source),
+ * i beats j when at least k voters prefer i to j. When both i and j reach k
+ * voters, which is possible only for k at or below half the voters, the pair
+ * counts as a win and a loss for each and changes neither score.
  *
  * @param alt_xy            Flat [x0,y0,...] array, length 2*n_alts.
  * @param n_alts            Number of alternatives (>= 1).
@@ -1091,6 +1102,7 @@ SCS_API int scs_copeland_scores_2d(const double* alt_xy, int n_alts,
 /**
  * @brief Find the 0-based index of the Copeland winner.
  *
+ * The winner has the highest score from scs_copeland_scores_2d (same k).
  * Ties are broken by smallest alternative index.
  *
  * @param[out] out_winner_idx  0-based index of the winning alternative.
@@ -1850,7 +1862,11 @@ SCS_API int scs_rank_by_scores(const double* scores, int n_alts,
  * @brief Rank alternatives by Copeland score derived from a pairwise matrix.
  *
  * The Copeland score of alternative i is the number of alternatives j for
- * which @p pairwise_matrix[i * n_alts + j] == SCS_PAIRWISE_WIN.
+ * which @p pairwise_matrix[i * n_alts + j] == SCS_PAIRWISE_WIN minus the
+ * number for which it is SCS_PAIRWISE_LOSS (wins minus losses; Zwicker 2016,
+ * eq. 2.2). SCS_PAIRWISE_TIE changes neither count. For the matrix from
+ * scs_pairwise_matrix_2d the ranking is the order of the scores from
+ * scs_copeland_scores_2d with k = SCS_MAJORITY_SIMPLE.
  *
  * The typical input is the matrix produced by @c scs_pairwise_matrix_2d,
  * but any conforming SCS_PairwiseResult matrix is accepted.

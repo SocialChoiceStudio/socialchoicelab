@@ -29,7 +29,11 @@ Integer vector of 1-based alternative indices, best (highest
 Copeland score) first.
 }
 \description{
-Rank alternatives by Copeland score derived from a pairwise matrix
+The Copeland score of an alternative is the number of wins in its row of
+the matrix minus the number of losses (Zwicker 2016, equation 2.2). A tie
+changes neither count. For the matrix from
+\code{\link{pairwise_matrix_2d}} the ranking is the order of the scores
+from \code{\link{copeland_scores_2d}} with \code{k = "simple"}.
 }
 \examples{
 \dontrun{
@@ -38,4 +42,9 @@ alts   <- c(0, 0, 2, 0, -2, 0)
 mat    <- pairwise_matrix_2d(alts, voters)
 pairwise_ranking_from_matrix(mat)
 }
+}
+\references{
+Zwicker, W. S. (2016). Introduction to the theory of voting. In
+\emph{Handbook of Computational Social Choice}, chapter 2. Cambridge
+University Press.
 }
