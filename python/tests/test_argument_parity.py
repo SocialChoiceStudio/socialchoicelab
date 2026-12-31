@@ -141,7 +141,14 @@ def test_an_option_name_in_capital_letters_is_refused():
     )
     assert _message(lambda: scl.make_competition_step_config("FIXED")) == _unknown(
         "make_competition_step_config", "kind", "FIXED",
-        ["fixed", "random_uniform", "share_delta_proportional"],
+        ["fixed", "random_uniform"],
+    )
+    # The share-delta step was removed in fix package F31 (owner question Q32).
+    assert _message(
+        lambda: scl.make_competition_step_config("share_delta_proportional")
+    ) == (
+        "make_competition_step_config: unknown kind 'share_delta_proportional'. "
+        "Choose one of: fixed, random_uniform."
     )
     fn = "make_competition_engine_config"
     assert _message(

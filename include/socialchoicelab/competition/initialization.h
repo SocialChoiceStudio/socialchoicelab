@@ -90,8 +90,6 @@ inline void validate_heading(const PointNd& heading, int dimension,
                                                   config.max_step_size);
       return dist(prng.engine());
     }
-    case StepPolicyKind::kShareDeltaProportional:
-      return 0.0;
   }
   return 0.0;
 }

@@ -151,7 +151,13 @@ test_that("an option name in capital letters is refused", {
   expect_identical(
     .p19_err(make_competition_step_config("FIXED")),
     .p19_unknown("make_competition_step_config", "kind", "FIXED",
-                 c("fixed", "random_uniform", "share_delta_proportional"))
+                 c("fixed", "random_uniform"))
+  )
+  # The share-delta step was removed in fix package F31 (owner question Q32).
+  expect_identical(
+    .p19_err(make_competition_step_config("share_delta_proportional")),
+    paste0("make_competition_step_config: unknown kind ",
+           "'share_delta_proportional'. Choose one of: fixed, random_uniform.")
   )
   fn <- "make_competition_engine_config"
   expect_identical(

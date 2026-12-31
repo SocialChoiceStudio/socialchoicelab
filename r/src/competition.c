@@ -58,16 +58,14 @@ static SCS_CompetitionStepConfig build_competition_step_config(SEXP cfg_s) {
     static const char *what = "competition step configuration";
     static const char *ctor = "make_competition_step_config";
     SCS_CompetitionStepConfig cfg;
-    scs_cfg_list(cfg_s, 6, what, ctor);
+    scs_cfg_list(cfg_s, 5, what, ctor);
     cfg.kind = (SCS_CompetitionStepPolicyKind)scs_cfg_int(cfg_s, 0, what,
                                                           "kind", ctor);
     cfg.fixed_step_size =
         scs_cfg_real(cfg_s, 1, what, "fixed_step_size", ctor);
     cfg.min_step_size = scs_cfg_real(cfg_s, 2, what, "min_step_size", ctor);
     cfg.max_step_size = scs_cfg_real(cfg_s, 3, what, "max_step_size", ctor);
-    cfg.proportionality_constant =
-        scs_cfg_real(cfg_s, 4, what, "proportionality_constant", ctor);
-    cfg.jitter = scs_cfg_real(cfg_s, 5, what, "jitter", ctor);
+    cfg.jitter = scs_cfg_real(cfg_s, 4, what, "jitter", ctor);
     return cfg;
 }
 

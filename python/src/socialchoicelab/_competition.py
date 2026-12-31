@@ -48,7 +48,6 @@ _EXPERIMENT_STRATEGIES = _RUN_STRATEGIES[:4]
 _STEP_POLICY_INT = {
     "fixed": 0,
     "random_uniform": 1,
-    "share_delta_proportional": 2,
 }
 
 _SEAT_RULE_INT = {
@@ -98,7 +97,6 @@ class CompetitionStepConfig:
     fixed_step_size: float = 1.0
     min_step_size: float = 0.0
     max_step_size: float = 1.0
-    proportionality_constant: float = 1.0
     jitter: float = 0.0
 
 
@@ -151,7 +149,6 @@ def make_competition_step_config(
     fixed_step_size: float = 1.0,
     min_step_size: float = 0.0,
     max_step_size: float = 1.0,
-    proportionality_constant: float = 1.0,
     jitter: float = 0.0,
 ) -> CompetitionStepConfig:
     """Create a :class:`CompetitionStepConfig`, checking it at once.
@@ -165,9 +162,6 @@ def make_competition_step_config(
         fixed_step_size=_number(fixed_step_size, "fixed_step_size", fn),
         min_step_size=_number(min_step_size, "min_step_size", fn),
         max_step_size=_number(max_step_size, "max_step_size", fn),
-        proportionality_constant=_number(
-            proportionality_constant, "proportionality_constant", fn
-        ),
         jitter=_number(jitter, "jitter", fn),
     )
 
@@ -244,9 +238,6 @@ def _to_cffi_step_config(cfg: CompetitionStepConfig):
     out.fixed_step_size = _number(cfg.fixed_step_size, "fixed_step_size", where)
     out.min_step_size = _number(cfg.min_step_size, "min_step_size", where)
     out.max_step_size = _number(cfg.max_step_size, "max_step_size", where)
-    out.proportionality_constant = _number(
-        cfg.proportionality_constant, "proportionality_constant", where
-    )
     out.jitter = _number(cfg.jitter, "jitter", where)
     return out
 

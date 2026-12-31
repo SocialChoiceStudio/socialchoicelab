@@ -29,9 +29,9 @@ _SIZES = {
     "SCS_LevelSet2d": 120,
     "SCS_Yolk2d": 24,
     "SCS_VoronoiCellsHeap": 32,
-    "SCS_CompetitionStepConfig": 48,
+    "SCS_CompetitionStepConfig": 40,
     "SCS_CompetitionTerminationConfig": 48,
-    "SCS_CompetitionEngineConfig": 120,
+    "SCS_CompetitionEngineConfig": 112,
     "SCS_VoterSamplerConfig": 24,
 }
 

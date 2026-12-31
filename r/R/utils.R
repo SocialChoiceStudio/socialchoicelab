@@ -152,12 +152,9 @@ make_loss_config <- function(loss_type   = "quadratic",
 #' greater, and \code{jitter} must be from 0 to 1. Other values are an error
 #' when the run starts.
 #'
-#' @param kind Character. One of \code{"fixed"}, \code{"random_uniform"}, or
-#'   \code{"share_delta_proportional"}.
+#' @param kind Character. One of \code{"fixed"} or \code{"random_uniform"}.
 #' @param fixed_step_size Numeric. Used when \code{kind = "fixed"}.
 #' @param min_step_size,max_step_size Numeric. Bounds for random-uniform steps.
-#' @param proportionality_constant Numeric. Scale for share-delta-proportional
-#'   step sizing.
 #' @param jitter Numeric. Uniform noise magnitude added to each step after
 #'   the primary step size is computed. Default \code{0.0} (no jitter).
 #'
@@ -169,24 +166,21 @@ make_competition_step_config <- function(kind = "fixed",
                                          fixed_step_size = 1.0,
                                          min_step_size = 0.0,
                                          max_step_size = 1.0,
-                                         proportionality_constant = 1.0,
                                          jitter = 0.0) {
   kind_int <- .check_choice(
     kind, "kind", "make_competition_step_config",
-    c("fixed", "random_uniform", "share_delta_proportional")
+    c("fixed", "random_uniform")
   ) - 1L
   fn <- "make_competition_step_config"
   .check_number(fixed_step_size, "fixed_step_size", fn)
   .check_number(min_step_size, "min_step_size", fn)
   .check_number(max_step_size, "max_step_size", fn)
-  .check_number(proportionality_constant, "proportionality_constant", fn)
   .check_number(jitter, "jitter", fn)
   list(
     kind = kind_int,
     fixed_step_size = as.double(fixed_step_size),
     min_step_size = as.double(min_step_size),
     max_step_size = as.double(max_step_size),
-    proportionality_constant = as.double(proportionality_constant),
     jitter = as.double(jitter)
   )
 }

@@ -17,7 +17,7 @@ struct MotionResult {
 [[nodiscard]] inline MotionResult advance_competitor(
     const CompetitorState& competitor, const StrategyDecision& decision,
     const CompetitionBounds& bounds, const StepPolicyConfig& step_policy,
-    BoundaryPolicyKind boundary_policy, CompetitionObjectiveKind objective_kind,
+    BoundaryPolicyKind boundary_policy,
     core::rng::StreamManager* stream_manager) {
   validate_bounds(bounds);
   const int dimension = competition_dimension(bounds);
@@ -44,8 +44,7 @@ struct MotionResult {
   }
 
   result.applied_heading = detail::normalize_or_zero(decision.next_heading);
-  result.applied_step_size = resolve_step_size(competitor, step_policy,
-                                               objective_kind, stream_manager);
+  result.applied_step_size = resolve_step_size(step_policy, stream_manager);
 
   if (result.applied_heading.norm() == 0.0 || result.applied_step_size == 0.0) {
     result.next_position = competitor.position;
@@ -62,11 +61,11 @@ struct MotionResult {
 [[nodiscard]] inline CompetitorState advance_competitor_state(
     const CompetitorState& competitor, const StrategyDecision& decision,
     const CompetitionBounds& bounds, const StepPolicyConfig& step_policy,
-    BoundaryPolicyKind boundary_policy, CompetitionObjectiveKind objective_kind,
+    BoundaryPolicyKind boundary_policy,
     core::rng::StreamManager* stream_manager) {
   const auto motion =
       advance_competitor(competitor, decision, bounds, step_policy,
-                         boundary_policy, objective_kind, stream_manager);
+                         boundary_policy, stream_manager);
   CompetitorState updated = competitor;
   updated.position = motion.next_position;
   updated.heading = motion.applied_heading;

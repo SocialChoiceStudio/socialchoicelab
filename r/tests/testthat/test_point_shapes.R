@@ -451,7 +451,7 @@ test_that("a number is not read as the position of an option name", {
   expect_identical(
     .f17_err(make_competition_step_config(kind = 1)),
     paste0("make_competition_step_config: unknown kind 1. Choose one of: ",
-           "fixed, random_uniform, share_delta_proportional.")
+           "fixed, random_uniform.")
   )
   expect_identical(
     .f17_err(make_competition_engine_config(seat_rule = 1)),
@@ -486,10 +486,10 @@ test_that("a number is not read as the position of an option name", {
     0:2
   )
   expect_identical(
-    vapply(c("fixed", "random_uniform", "share_delta_proportional"),
+    vapply(c("fixed", "random_uniform"),
            function(x) make_competition_step_config(x)$kind, integer(1),
            USE.NAMES = FALSE),
-    0:2
+    0:1
   )
   cfg <- make_competition_engine_config(
     seat_rule = "hare_largest_remainder", boundary_policy = "reflect",

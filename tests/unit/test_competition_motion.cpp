@@ -21,8 +21,6 @@ using socialchoicelab::competition::advance_competitor_state;
 using socialchoicelab::competition::apply_boundary_policy;
 using socialchoicelab::competition::BoundaryPolicyKind;
 using socialchoicelab::competition::CompetitionBounds;
-using socialchoicelab::competition::CompetitionObjectiveKind;
-using socialchoicelab::competition::CompetitorRoundMetrics;
 using socialchoicelab::competition::CompetitorState;
 using socialchoicelab::competition::CompetitorStrategyKind;
 using socialchoicelab::competition::kMotionStepSizesStreamName;
@@ -54,12 +52,6 @@ CompetitorState competitor(PointNd position, PointNd heading = point({0.0})) {
   return state;
 }
 
-CompetitorRoundMetrics metrics(double vote_share) {
-  CompetitorRoundMetrics result;
-  result.vote_share = vote_share;
-  return result;
-}
-
 }  // namespace
 
 TEST(CompetitionMotion, FixedStepMovesAlongHeadingInOneDimension) {
@@ -68,9 +60,9 @@ TEST(CompetitionMotion, FixedStepMovesAlongHeadingInOneDimension) {
   const StrategyDecision decision{point({1.0})};
   const StepPolicyConfig policy{StepPolicyKind::kFixed, 1.5};
 
-  const auto motion = advance_competitor(
-      state, decision, bounds, policy, BoundaryPolicyKind::kProjectToBox,
-      CompetitionObjectiveKind::kVoteShare, nullptr);
+  const auto motion =
+      advance_competitor(state, decision, bounds, policy,
+                         BoundaryPolicyKind::kProjectToBox, nullptr);
 
   EXPECT_DOUBLE_EQ(motion.next_position[0], 1.5);
   EXPECT_DOUBLE_EQ(motion.applied_step_size, 1.5);
@@ -85,43 +77,12 @@ TEST(CompetitionMotion, RandomUniformStepIsSeededAndReproducible) {
   streams_a.register_streams({kMotionStepSizesStreamName});
   streams_b.register_streams({kMotionStepSizesStreamName});
 
-  const double step_a = resolve_step_size(
-      state, policy, CompetitionObjectiveKind::kVoteShare, &streams_a);
-  const double step_b = resolve_step_size(
-      state, policy, CompetitionObjectiveKind::kVoteShare, &streams_b);
+  const double step_a = resolve_step_size(policy, &streams_a);
+  const double step_b = resolve_step_size(policy, &streams_b);
 
   EXPECT_DOUBLE_EQ(step_a, step_b);
   EXPECT_GE(step_a, 0.25);
   EXPECT_LE(step_a, 0.75);
-}
-
-TEST(CompetitionMotion, ProportionalStepUsesObjectiveDelta) {
-  CompetitorState state = competitor(point({0.0}), point({1.0}));
-  state.previous_round_metrics = metrics(0.2);
-  state.current_round_metrics = metrics(0.5);
-  const StepPolicyConfig policy{StepPolicyKind::kShareDeltaProportional, 0.0,
-                                0.0, 0.0, 2.0};
-
-  const double step = resolve_step_size(
-      state, policy, CompetitionObjectiveKind::kVoteShare, nullptr);
-  EXPECT_DOUBLE_EQ(step, 0.6);
-}
-
-// On round 1, a competitor has no previous_round_metrics, so the objective
-// delta is undefined (treated as zero). kShareDeltaProportional must return
-// step size 0, leaving the competitor stationary. This prevents a spurious
-// large first step if the implementation were to subtract from an uninitialised
-// value or treat the absence of history as a large improvement.
-TEST(CompetitionMotion, ProportionalStepIsZeroOnFirstRound) {
-  // No previous_round_metrics set — simulates the state at round 1.
-  CompetitorState state = competitor(point({0.0}), point({1.0}));
-  state.current_round_metrics = metrics(0.5);
-  const StepPolicyConfig policy{StepPolicyKind::kShareDeltaProportional, 0.0,
-                                0.0, 0.0, 2.0};
-
-  const double step = resolve_step_size(
-      state, policy, CompetitionObjectiveKind::kVoteShare, nullptr);
-  EXPECT_DOUBLE_EQ(step, 0.0);
 }
 
 TEST(CompetitionMotion, ProjectToBoxClampsOutOfBoundsMove) {
@@ -152,9 +113,9 @@ TEST(CompetitionMotion, AdvanceCompetitorStateNormalizesHeading) {
   const StrategyDecision decision{point({3.0, 4.0})};
   const StepPolicyConfig policy{StepPolicyKind::kFixed, 2.0};
 
-  const auto updated = advance_competitor_state(
-      state, decision, bounds, policy, BoundaryPolicyKind::kProjectToBox,
-      CompetitionObjectiveKind::kVoteShare, nullptr);
+  const auto updated =
+      advance_competitor_state(state, decision, bounds, policy,
+                               BoundaryPolicyKind::kProjectToBox, nullptr);
 
   EXPECT_NEAR(updated.heading[0], 0.6, 1e-12);
   EXPECT_NEAR(updated.heading[1], 0.8, 1e-12);
@@ -269,9 +230,9 @@ TEST(CompetitionMotion, TargetPositionMovesTheWholeWayAndIgnoresStepPolicy) {
   const StrategyDecision decision{point({0.6, 0.8}), point({3.0, 4.0})};
   const StepPolicyConfig policy{StepPolicyKind::kFixed, 0.1};
 
-  const auto updated = advance_competitor_state(
-      state, decision, bounds, policy, BoundaryPolicyKind::kProjectToBox,
-      CompetitionObjectiveKind::kVoteShare, nullptr);
+  const auto updated =
+      advance_competitor_state(state, decision, bounds, policy,
+                               BoundaryPolicyKind::kProjectToBox, nullptr);
 
   EXPECT_DOUBLE_EQ(updated.position[0], 3.0);
   EXPECT_DOUBLE_EQ(updated.position[1], 4.0);
@@ -286,9 +247,9 @@ TEST(CompetitionMotion, TargetAtCurrentPositionDoesNotMove) {
   const StrategyDecision decision{point({0.0}), point({2.0})};
   const StepPolicyConfig policy{StepPolicyKind::kFixed, 1.0};
 
-  const auto updated = advance_competitor_state(
-      state, decision, bounds, policy, BoundaryPolicyKind::kProjectToBox,
-      CompetitionObjectiveKind::kVoteShare, nullptr);
+  const auto updated =
+      advance_competitor_state(state, decision, bounds, policy,
+                               BoundaryPolicyKind::kProjectToBox, nullptr);
   EXPECT_DOUBLE_EQ(updated.position[0], 2.0);
   EXPECT_DOUBLE_EQ(updated.current_step_size, 0.0);
 }
@@ -322,10 +283,6 @@ TEST(CompetitionMotion, StepPolicyAcceptsValidSettings) {
   uniform.min_step_size = 0.5;
   uniform.max_step_size = 0.5;
   EXPECT_EQ(step_policy_error(uniform), "");
-
-  StepPolicyConfig proportional{StepPolicyKind::kShareDeltaProportional};
-  proportional.proportionality_constant = 2.0;
-  EXPECT_EQ(step_policy_error(proportional), "");
 }
 
 TEST(CompetitionMotion, StepPolicyRejectsBadFixedStepSize) {
@@ -378,15 +335,4 @@ TEST(CompetitionMotion, StepPolicyRejectsBadRandomUniformBounds) {
   const std::string message = step_policy_error(swapped);
   EXPECT_NE(message.find("min_step_size = 2"), std::string::npos) << message;
   EXPECT_NE(message.find("max_step_size = 1"), std::string::npos) << message;
-}
-
-TEST(CompetitionMotion, StepPolicyRejectsBadProportionalityConstant) {
-  for (const double bad : {kNaN, kInf, -kInf, -1.0}) {
-    StepPolicyConfig config{StepPolicyKind::kShareDeltaProportional};
-    config.proportionality_constant = bad;
-    EXPECT_NE(step_policy_error(config).find(
-                  "proportionality_constant must be a finite number"),
-              std::string::npos)
-        << "value " << bad << ": " << step_policy_error(config);
-  }
 }

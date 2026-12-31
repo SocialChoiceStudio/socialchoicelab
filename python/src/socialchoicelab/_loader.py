@@ -154,7 +154,6 @@ _DECLARATIONS = """
         double fixed_step_size;
         double min_step_size;
         double max_step_size;
-        double proportionality_constant;
         double jitter;
     } SCS_CompetitionStepConfig;
 

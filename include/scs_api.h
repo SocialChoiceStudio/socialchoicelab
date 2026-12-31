@@ -1359,8 +1359,6 @@ typedef int32_t SCS_CompetitionStepPolicyKind;
 
 #define SCS_COMPETITION_STEP_FIXED ((SCS_CompetitionStepPolicyKind)0)
 #define SCS_COMPETITION_STEP_RANDOM_UNIFORM ((SCS_CompetitionStepPolicyKind)1)
-#define SCS_COMPETITION_STEP_SHARE_DELTA_PROPORTIONAL \
-  ((SCS_CompetitionStepPolicyKind)2)
 
 typedef int32_t SCS_CompetitionBoundaryPolicy;
 
@@ -1401,7 +1399,6 @@ typedef struct {
   double fixed_step_size;
   double min_step_size;
   double max_step_size;
-  double proportionality_constant;
   double jitter;
 } SCS_CompetitionStepConfig;
 

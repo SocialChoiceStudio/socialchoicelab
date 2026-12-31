@@ -35,7 +35,7 @@ both	CompetitionExperiment.run_round_counts
 both	CompetitionExperiment.run_terminated_early_flags		
 both	CompetitionExperiment.run_termination_reasons		
 both	CompetitionExperiment.summary		
-python	CompetitionStepConfig()	kind="fixed", fixed_step_size=1, min_step_size=0, max_step_size=1, proportionality_constant=1, jitter=0	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
+python	CompetitionStepConfig()	kind="fixed", fixed_step_size=1, min_step_size=0, max_step_size=1, jitter=0	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
 python	CompetitionTerminationConfig()	stop_on_convergence=FALSE, position_epsilon=1e-08, stop_on_cycle=FALSE, cycle_memory=50, signature_resolution=1e-06, stop_on_no_improvement=FALSE, no_improvement_window=10, objective_epsilon=1e-08	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
 both	CompetitionTrace()	ptr	
 r	CompetitionTrace.clone	deep=FALSE	R6's built-in clone(). It shares the C handle with the original (noted in review stage 5b). Profile and Winset switched it off in F19 and have copy().
@@ -86,7 +86,7 @@ both	load_scenario	name
 python	LossConfig()	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	Python has a class for each kind of settings; R builds the same settings with the make_ function of the same name. Waits for owner question Q46 (finding S06a-003, review package F72).
 both	majority_prefers_2d	point_a, point_b, voter_ideals, dist_config=NULL, k="simple"	
 both	make_competition_engine_config	seat_count=1, seat_rule="plurality_top_k", step_config=NULL, boundary_policy="project_to_box", objective_kind="vote_share", max_rounds=10, termination=NULL	
-both	make_competition_step_config	kind="fixed", fixed_step_size=1, min_step_size=0, max_step_size=1, proportionality_constant=1, jitter=0	
+both	make_competition_step_config	kind="fixed", fixed_step_size=1, min_step_size=0, max_step_size=1, jitter=0	
 both	make_competition_termination_config	stop_on_convergence=FALSE, position_epsilon=1e-08, stop_on_cycle=FALSE, cycle_memory=50, signature_resolution=1e-06, stop_on_no_improvement=FALSE, no_improvement_window=10, objective_epsilon=1e-08	
 both	make_dist_config	distance_type="euclidean", salience_weights=NULL, order_p=2	
 both	make_loss_config	loss_type="quadratic", sensitivity=1, max_loss=1, steepness=1	

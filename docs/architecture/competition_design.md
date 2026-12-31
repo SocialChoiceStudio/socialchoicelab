@@ -187,6 +187,14 @@ initialization without implementing adaptation yet.
     of times; the result is computed directly, so its cost does not grow with
     the length of the move. The heading is not changed by a bounce (owner
     question Q30).
+- There are two step-size policies: a fixed step (with optional jitter) and a
+  step drawn uniformly between a minimum and a maximum. In the sources the
+  step is a constant: a "unit move" in Laver (2005) and Fowler & Laver (2008),
+  and a constant speed per party in Laver & Sergenti (2012, ch. 7, p. 138).
+  No source defines a step that depends on vote share; Laver & Sergenti
+  (ch. 7, note 9) mention a speed that increases with the level of reward and
+  leave it for future work. A share-dependent step that existed here until
+  fix package F31 was removed for that reason (owner question Q32).
 - Step sizes and stopping thresholds must be finite. They are checked when the
   run starts, and the error names the setting and the value entered.
 - Random step sizes use a dedicated `StreamManager` stream:

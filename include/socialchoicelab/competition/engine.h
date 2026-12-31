@@ -287,7 +287,7 @@ inline void validate_engine_inputs(
     const auto decision = strategy->adapt(competitor, context);
     next_competitors[i] = advance_competitor_state(
         competitor, decision, config.bounds, config.step_policy,
-        config.boundary_policy, config.objective_kind, stream_manager);
+        config.boundary_policy, stream_manager);
   }
 
   CompetitionRoundStepResult result;

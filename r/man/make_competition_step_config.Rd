@@ -9,20 +9,15 @@ make_competition_step_config(
   fixed_step_size = 1,
   min_step_size = 0,
   max_step_size = 1,
-  proportionality_constant = 1,
   jitter = 0
 )
 }
 \arguments{
-\item{kind}{Character. One of \code{"fixed"}, \code{"random_uniform"}, or
-\code{"share_delta_proportional"}.}
+\item{kind}{Character. One of \code{"fixed"} or \code{"random_uniform"}.}
 
 \item{fixed_step_size}{Numeric. Used when \code{kind = "fixed"}.}
 
 \item{min_step_size, max_step_size}{Numeric. Bounds for random-uniform steps.}
-
-\item{proportionality_constant}{Numeric. Scale for share-delta-proportional
-step sizing.}
 
 \item{jitter}{Numeric. Uniform noise magnitude added to each step after
 the primary step size is computed. Default \code{0.0} (no jitter).

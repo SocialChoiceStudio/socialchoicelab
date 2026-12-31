@@ -71,7 +71,6 @@ enum class HeadingInitializationMode {
 enum class StepPolicyKind {
   kFixed,
   kRandomUniform,
-  kShareDeltaProportional,
 };
 
 enum class BoundaryPolicyKind {
@@ -90,7 +89,6 @@ struct StepPolicyConfig {
   double fixed_step_size = 0.0;
   double min_step_size = 0.0;
   double max_step_size = 0.0;
-  double proportionality_constant = 1.0;
   double jitter = 0.0;
 };
 
@@ -177,10 +175,6 @@ inline void validate_step_policy(const StepPolicyConfig& config) {
             " and max_step_size = " +
             detail::format_double(config.max_step_size) + ".");
       }
-      return;
-    case StepPolicyKind::kShareDeltaProportional:
-      detail::require_finite_non_negative(config.proportionality_constant,
-                                          where, "proportionality_constant");
       return;
   }
 }

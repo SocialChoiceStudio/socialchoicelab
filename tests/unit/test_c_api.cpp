@@ -5773,6 +5773,19 @@ TEST(CApi_Options, UnknownCompetitionOptionsAreRefused) {
       f13_expect_message(err, "scs_competition_run_experiment", f.setting, bad);
     }
   }
+  // Step kind 2 was the share-delta step, removed in fix package F31 (owner
+  // question Q32). It is refused like any other unknown value, and the message
+  // lists the two kinds that remain.
+  {
+    SCS_CompetitionEngineConfig cfg = good();
+    cfg.step_config.kind = static_cast<SCS_CompetitionStepPolicyKind>(2);
+    EXPECT_EQ(scs_competition_run(pos, nullptr, stickers, 2, voters, 4, 2, &dc,
+                                  &cfg, nullptr, err, 256),
+              nullptr);
+    EXPECT_STREQ(err,
+                 "scs_competition_run: engine_cfg->step_config.kind is 2, but "
+                 "it must be 0 (fixed) or 1 (random_uniform).");
+  }
   for (int bad : f13_bad) {
     SCOPED_TRACE(bad);
     SCS_CompetitionEngineConfig cfg = good();
@@ -5813,9 +5826,9 @@ TEST(CApi_Options, OptionTypesAre32BitAndStructSizesAreFixed) {
   EXPECT_EQ(sizeof(SCS_LevelSet2d), 120u);
   EXPECT_EQ(sizeof(SCS_Yolk2d), 24u);
   EXPECT_EQ(sizeof(SCS_VoronoiCellsHeap), 32u);
-  EXPECT_EQ(sizeof(SCS_CompetitionStepConfig), 48u);
+  EXPECT_EQ(sizeof(SCS_CompetitionStepConfig), 40u);
   EXPECT_EQ(sizeof(SCS_CompetitionTerminationConfig), 48u);
-  EXPECT_EQ(sizeof(SCS_CompetitionEngineConfig), 120u);
+  EXPECT_EQ(sizeof(SCS_CompetitionEngineConfig), 112u);
   EXPECT_EQ(sizeof(SCS_VoterSamplerConfig), 24u);
 }
 
@@ -5851,7 +5864,6 @@ SCS_CompetitionEngineConfig f14_engine() {
   cfg.step_config.fixed_step_size = 0.1;
   cfg.step_config.min_step_size = 0.05;
   cfg.step_config.max_step_size = 0.2;
-  cfg.step_config.proportionality_constant = 1.0;
   cfg.step_config.jitter = 0.0;
   cfg.boundary_policy = SCS_COMPETITION_BOUNDARY_REFLECT;
   cfg.objective_kind = SCS_COMPETITION_OBJECTIVE_VOTE_SHARE;
@@ -5999,10 +6011,6 @@ TEST(CApi_CompetitionInputs, NonFiniteStepAndStoppingValuesAreRefused) {
     jit.cfg.step_config.kind = SCS_COMPETITION_STEP_FIXED;
     jit.cfg.step_config.jitter = bad;
     f14_expect_both_refused(jit, "jitter");
-    F14Inputs prop;
-    prop.cfg.step_config.kind = SCS_COMPETITION_STEP_SHARE_DELTA_PROPORTIONAL;
-    prop.cfg.step_config.proportionality_constant = bad;
-    f14_expect_both_refused(prop, "proportionality_constant");
   }
 }
 

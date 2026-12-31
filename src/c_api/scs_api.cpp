@@ -166,7 +166,7 @@ struct OptionValues {
   static constexpr const char* kSeatRuleValues =
       "0 (plurality_top_k) or 1 (hare_largest_remainder)";
   static constexpr const char* kStepKindValues =
-      "0 (fixed), 1 (random_uniform) or 2 (share_delta_proportional)";
+      "0 (fixed) or 1 (random_uniform)";
   static constexpr const char* kBoundaryPolicyValues =
       "0 (project_to_box), 1 (stay_put) or 2 (reflect)";
   static constexpr const char* kObjectiveKindValues =
@@ -593,9 +593,6 @@ socialchoicelab::competition::StepPolicyConfig to_cpp_step_config(
     case SCS_COMPETITION_STEP_RANDOM_UNIFORM:
       out.kind = K::kRandomUniform;
       break;
-    case SCS_COMPETITION_STEP_SHARE_DELTA_PROPORTIONAL:
-      out.kind = K::kShareDeltaProportional;
-      break;
     default:
       throw std::invalid_argument(
           unknown_option_message(fn, "engine_cfg->step_config.kind", cfg.kind,
@@ -604,7 +601,6 @@ socialchoicelab::competition::StepPolicyConfig to_cpp_step_config(
   out.fixed_step_size = cfg.fixed_step_size;
   out.min_step_size = cfg.min_step_size;
   out.max_step_size = cfg.max_step_size;
-  out.proportionality_constant = cfg.proportionality_constant;
   out.jitter = cfg.jitter;
   return out;
 }
