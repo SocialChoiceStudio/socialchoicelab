@@ -641,8 +641,8 @@ def test_is_majority_consistent_type(ic_profile):
     assert isinstance(result, bool)
 
 
-def test_condorcet_majority_consistent_agreement(ic_profile):
-    """When a Condorcet winner exists, both predicates must agree on it."""
+def test_condorcet_winner_is_majority_consistent(ic_profile):
+    """A Condorcet winner passes both predicates (the fixture may have none)."""
     w = scl.condorcet_winner_profile(ic_profile)
     if w is not None:
         assert scl.is_condorcet_consistent(ic_profile, w)
@@ -671,12 +671,62 @@ def test_predicates_reject_an_alternative_that_does_not_exist(spatial_profile, f
         )
 
 
-def test_the_two_predicates_differ_when_there_is_no_condorcet_winner():
+# The majority criterion (Felsenthal 2012, section 3.2.1.3; owner decision Q28):
+# an alternative ranked first by more than half of the voters must win.
+
+
+def _no_first_majority_profile():
+    """2 voters B>A>C, 2 voters C>A>B, 1 voter A>B>C.
+
+    A is the Condorcet winner and no alternative is first for more than half
+    of the voters (review finding S02c-003). This profile tells the two
+    predicates apart.
+    """
+    return scl.profile_from_utility_matrix(
+        [2, 3, 1, 2, 3, 1, 2, 1, 3, 2, 1, 3, 3, 2, 1], n_voters=5, n_alts=3
+    )
+
+
+def test_is_majority_consistent_is_true_only_for_a_first_place_majority_alternative():
+    # Voters 0 and 2 rank A first, voter 1 ranks B first: A has 2 of 3.
+    prof = scl.profile_from_utility_matrix([3, 2, 1, 2, 3, 1, 3, 2, 1], n_voters=3, n_alts=3)
+    assert scl.is_majority_consistent(prof, 0) is True
+    assert scl.is_majority_consistent(prof, 1) is False
+    assert scl.is_majority_consistent(prof, 2) is False
+
+
+def test_both_predicates_pass_every_alternative_on_a_cycle():
     prof = _cycle_profile()
     assert scl.condorcet_winner_profile(prof) is None
     for alt in range(3):
         assert scl.is_condorcet_consistent(prof, alt) is True
-        assert scl.is_majority_consistent(prof, alt) is False
+        assert scl.is_majority_consistent(prof, alt) is True
+
+
+def test_the_two_predicates_differ_when_the_condorcet_winner_has_no_first_place_majority():
+    prof = _no_first_majority_profile()
+    assert scl.condorcet_winner_profile(prof) == 0
+    assert scl.is_condorcet_consistent(prof, 0) is True
+    assert scl.is_condorcet_consistent(prof, 1) is False
+    assert scl.is_condorcet_consistent(prof, 2) is False
+    for alt in range(3):
+        assert scl.is_majority_consistent(prof, alt) is True
+
+
+def test_exactly_half_of_the_voters_is_not_a_first_place_majority():
+    # Voters 0 and 1 A>B>C, voter 2 B>C>A, voter 3 C>B>A: A is first for 2 of 4.
+    prof = scl.profile_from_utility_matrix(
+        [3, 2, 1, 3, 2, 1, 1, 3, 2, 1, 2, 3], n_voters=4, n_alts=3
+    )
+    for alt in range(3):
+        assert scl.is_majority_consistent(prof, alt) is True
+
+
+def test_is_condorcet_consistent_implies_is_majority_consistent(spatial_profile):
+    for prof in (spatial_profile, _cycle_profile(), _no_first_majority_profile()):
+        for alt in range(3):
+            if scl.is_condorcet_consistent(prof, alt):
+                assert scl.is_majority_consistent(prof, alt)
 
 
 # ---------------------------------------------------------------------------

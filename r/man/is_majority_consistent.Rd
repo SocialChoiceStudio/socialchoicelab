@@ -16,13 +16,23 @@ is_majority_consistent(profile, alt_index)
 Logical scalar.
 }
 \description{
-An alternative is majority-consistent iff it IS the Condorcet winner (i.e.
-it beats every other alternative by strict majority). Returns \code{FALSE}
-for every candidate when no Condorcet winner exists.
+The majority criterion says that an alternative ranked first by more than
+half of the voters must win (Felsenthal 2012, section 3.2.1.3). If some
+alternative is ranked first by more than half of the voters, the result is
+\code{TRUE} only for that alternative. If no alternative is ranked first by
+more than half of the voters, the result is \code{TRUE} for every
+alternative. The majority criterion is weaker than Condorcet consistency:
+every alternative for which \code{\link{is_condorcet_consistent}} is
+\code{TRUE} also gives \code{TRUE} here.
 }
 \examples{
 \dontrun{
 prof <- profile_build_spatial(c(0, 0, 2, 0, -2, 0), c(-1, -1, 1, -1, 1, 1))
 is_majority_consistent(prof, 1L)
 }
+}
+\references{
+Felsenthal, D. S. (2012). Review of paradoxes afflicting
+procedures for electing a single candidate. In D. S. Felsenthal and
+M. Machover (eds.), \emph{Electoral Systems}. Springer.
 }

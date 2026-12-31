@@ -267,32 +267,69 @@ test_that("is_majority_consistent errors on out-of-range alt", {
   }
 })
 
-test_that("the two predicates differ when there is no Condorcet winner", {
+# The majority criterion (Felsenthal 2012, section 3.2.1.3; owner decision Q28):
+# an alternative ranked first by more than half of the voters must win.
+
+# 2 voters B>A>C, 2 voters C>A>B, 1 voter A>B>C. A is the Condorcet winner and
+# no alternative is first for more than half of the voters (review finding
+# S02c-003). This profile tells the two predicates apart.
+.no_first_majority_prof <- function() {
+  profile_from_utility_matrix(
+    c(2, 3, 1, 2, 3, 1, 2, 1, 3, 2, 1, 3, 3, 2, 1),
+    n_voters = 5L, n_alts = 3L
+  )
+}
+
+test_that("is_majority_consistent is TRUE only for a first-place majority alternative", {
+  skip_without_lib()
+  # Voters 1 and 3 rank A first, voter 2 ranks B first: A has 2 of 3.
+  prof <- profile_from_utility_matrix(c(3, 2, 1, 2, 3, 1, 3, 2, 1),
+                                      n_voters = 3L, n_alts = 3L)
+  expect_true(is_majority_consistent(prof, 1L))
+  expect_false(is_majority_consistent(prof, 2L))
+  expect_false(is_majority_consistent(prof, 3L))
+})
+
+test_that("both predicates pass every alternative on a cycle", {
   skip_without_lib()
   prof <- .cycle_prof()
   expect_true(is.na(condorcet_winner_profile(prof)))
   for (i in 1:3) {
     expect_true(is_condorcet_consistent(prof, i))
-    expect_false(is_majority_consistent(prof, i))
+    expect_true(is_majority_consistent(prof, i))
   }
 })
 
-test_that("is_majority_consistent implies is_condorcet_consistent", {
+test_that("the two predicates differ when the Condorcet winner has no first-place majority", {
   skip_without_lib()
-  prof <- .prof()
+  prof <- .no_first_majority_prof()
+  expect_identical(condorcet_winner_profile(prof), 1L)
+  expect_true(is_condorcet_consistent(prof, 1L))
+  expect_false(is_condorcet_consistent(prof, 2L))
+  expect_false(is_condorcet_consistent(prof, 3L))
   for (i in 1:3) {
-    if (is_majority_consistent(prof, i)) {
-      expect_true(is_condorcet_consistent(prof, i))
-    }
+    expect_true(is_majority_consistent(prof, i))
   }
 })
 
-test_that("if Condorcet winner exists, it is majority-consistent", {
+test_that("exactly half of the voters is not a first-place majority", {
   skip_without_lib()
-  prof <- .prof()
-  w    <- condorcet_winner_profile(prof)
-  if (!is.na(w)) {
-    expect_true(is_majority_consistent(prof, w))
+  # Voters 1 and 2 A>B>C, voter 3 B>C>A, voter 4 C>B>A: A is first for 2 of 4.
+  prof <- profile_from_utility_matrix(c(3, 2, 1, 3, 2, 1, 1, 3, 2, 1, 2, 3),
+                                      n_voters = 4L, n_alts = 3L)
+  for (i in 1:3) {
+    expect_true(is_majority_consistent(prof, i))
+  }
+})
+
+test_that("is_condorcet_consistent implies is_majority_consistent", {
+  skip_without_lib()
+  for (prof in list(.prof(), .cycle_prof(), .no_first_majority_prof())) {
+    for (i in 1:3) {
+      if (is_condorcet_consistent(prof, i)) {
+        expect_true(is_majority_consistent(prof, i))
+      }
+    }
   }
 })
 

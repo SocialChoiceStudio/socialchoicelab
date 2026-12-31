@@ -221,21 +221,38 @@ TEST(CondorcetConsistency, IsCondorcetConsistent_TrueForAnyone_NoCW) {
   EXPECT_TRUE(is_condorcet_consistent(p, 2));
 }
 
-TEST(CondorcetConsistency, IsMajorityConsistent_TrueForCW) {
-  // The Condorcet winner is majority consistent.
+// The majority criterion (Felsenthal 2012, section 3.2.1.3; owner decision
+// Q28): an alternative ranked first by more than half of the voters must win.
+TEST(CondorcetConsistency, IsMajorityConsistent_TrueForFirstPlaceMajority) {
+  // A is first for 2 of the 3 voters.
   EXPECT_TRUE(is_majority_consistent(make_condorcet_profile(), 0));
 }
 
-TEST(CondorcetConsistency, IsMajorityConsistent_FalseForNonCW) {
+TEST(CondorcetConsistency, IsMajorityConsistent_FalseForOthers) {
+  // A is first for 2 of the 3 voters, so B and C contradict the criterion.
   EXPECT_FALSE(is_majority_consistent(make_condorcet_profile(), 1));
+  EXPECT_FALSE(is_majority_consistent(make_condorcet_profile(), 2));
 }
 
-TEST(CondorcetConsistency, IsMajorityConsistent_FalseForAll_Cycle) {
-  // No Condorcet winner in a cycle → no candidate is majority consistent.
+TEST(CondorcetConsistency,
+     IsMajorityConsistent_TrueForAll_NoFirstPlaceMajority) {
+  // Each alternative is first for 1 of the 3 voters: no first-place majority,
+  // so the criterion asks nothing and every alternative passes.
   const auto p = make_cycle_profile();
-  EXPECT_FALSE(is_majority_consistent(p, 0));
-  EXPECT_FALSE(is_majority_consistent(p, 1));
-  EXPECT_FALSE(is_majority_consistent(p, 2));
+  EXPECT_TRUE(is_majority_consistent(p, 0));
+  EXPECT_TRUE(is_majority_consistent(p, 1));
+  EXPECT_TRUE(is_majority_consistent(p, 2));
+}
+
+TEST(CondorcetConsistency, IsMajorityConsistent_ExactlyHalfIsNotAMajority) {
+  // A is first for 2 of 4 voters. Half is not more than half.
+  Profile p;
+  p.n_voters = 4;
+  p.n_alts = 3;
+  p.rankings = {{0, 1, 2}, {0, 1, 2}, {1, 2, 0}, {2, 1, 0}};
+  EXPECT_TRUE(is_majority_consistent(p, 0));
+  EXPECT_TRUE(is_majority_consistent(p, 1));
+  EXPECT_TRUE(is_majority_consistent(p, 2));
 }
 
 // An index that names no alternative is refused, with or without a Condorcet
@@ -270,32 +287,51 @@ TEST(CondorcetConsistency, OutOfRange_MessageNamesTheValueAndTheRange) {
   }
 }
 
-TEST(CondorcetConsistency, MajorityConsistency_ImpliesCondorcetConsistency) {
-  // If is_majority_consistent(p, w) then is_condorcet_consistent(p, w).
-  const auto p = make_condorcet_profile();
-  for (int w = 0; w < p.n_alts; ++w) {
-    if (is_majority_consistent(p, w)) {
-      EXPECT_TRUE(is_condorcet_consistent(p, w));
+// The profile that tells the two properties apart (review finding S02c-003):
+//   2 voters: B > A > C   2 voters: C > A > B   1 voter: A > B > C
+// A is the Condorcet winner (A beats B 3-2 and C 3-2). No alternative is
+// first for more than half of the voters (A 1, B 2, C 2).
+static Profile make_condorcet_winner_without_first_place_majority() {
+  Profile p;
+  p.n_voters = 5;
+  p.n_alts = 3;
+  p.rankings = {{1, 0, 2}, {1, 0, 2}, {2, 0, 1}, {2, 0, 1}, {0, 1, 2}};
+  return p;
+}
+
+TEST(CondorcetConsistency, MajorityAndCondorcetConsistency_Differ) {
+  const auto p = make_condorcet_winner_without_first_place_majority();
+  EXPECT_TRUE(is_condorcet_consistent(p, 0));
+  EXPECT_FALSE(is_condorcet_consistent(p, 1));
+  EXPECT_FALSE(is_condorcet_consistent(p, 2));
+  // Plurality satisfies the majority criterion and may elect B or C here.
+  EXPECT_TRUE(is_majority_consistent(p, 0));
+  EXPECT_TRUE(is_majority_consistent(p, 1));
+  EXPECT_TRUE(is_majority_consistent(p, 2));
+}
+
+TEST(CondorcetConsistency, CondorcetConsistency_ImpliesMajorityConsistency) {
+  // An alternative first for more than half of the voters is the Condorcet
+  // winner, so is_condorcet_consistent(p, w) implies
+  // is_majority_consistent(p, w). The reverse fails on the third profile.
+  for (const auto& p : {make_condorcet_profile(), make_cycle_profile(),
+                        make_condorcet_winner_without_first_place_majority()}) {
+    for (int w = 0; w < p.n_alts; ++w) {
+      if (is_condorcet_consistent(p, w)) {
+        EXPECT_TRUE(is_majority_consistent(p, w));
+      }
     }
   }
 }
 
-TEST(CondorcetConsistency, PluralityWinner_NeedNotBeMajorityConsistent) {
-  // Build a profile where the plurality winner is NOT majority consistent.
-  //   V1,V2: A > B > C   (A has 2 first-place votes)
-  //   V3:    B > C > A   (B has 1 first-place vote)
-  // Plurality winner = A.  But B beats A (2 vs 1) — wait let me recalc:
-  // B beats A: V3 prefers B, V1 and V2 prefer A. So A beats B 2-1.
-  // A beats C: 3-0.  A is actually Condorcet winner AND majority consistent.
-  // Need a different example. Use the plurality_vs_condorcet profile.
-  //   V1,V2: A > B > C   V3,V4: B > C > A   V5: C > B > A
-  //   Plurality: A=2, B=2, C=1.  After kSmallestIndex, plurality winner = A.
-  //   Majority: B beats A (3-2), so A is NOT majority consistent.
-  Profile p;
-  p.n_voters = 5;
-  p.n_alts = 3;
-  p.rankings = {{0, 1, 2}, {0, 1, 2}, {1, 2, 0}, {1, 2, 0}, {2, 1, 0}};
-  const int plur_w = plurality_one_winner(p, TieBreak::kSmallestIndex);
-  EXPECT_EQ(plur_w, 0);                             // A wins plurality
-  EXPECT_FALSE(is_majority_consistent(p, plur_w));  // A not majority consistent
+TEST(CondorcetConsistency, PluralityWinner_IsMajorityConsistent) {
+  // Plurality satisfies the majority criterion: its winner has the most
+  // first places, so it is the first-place majority alternative when one
+  // exists. Checked on a profile with a first-place majority and on two
+  // without one.
+  for (const auto& p : {make_condorcet_profile(), make_cycle_profile(),
+                        make_condorcet_winner_without_first_place_majority()}) {
+    const int plur_w = plurality_one_winner(p, TieBreak::kSmallestIndex);
+    EXPECT_TRUE(is_majority_consistent(p, plur_w));
+  }
 }

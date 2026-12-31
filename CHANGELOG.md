@@ -28,6 +28,7 @@ All notable changes to SocialChoiceLab are documented in this file. The format i
 
 ### Changed
 
+- **`is_majority_consistent` tests the majority criterion** (R, Python, C API `scs_is_selected_by_majority_consistent_rules`): an alternative ranked first by more than half of the voters must win (Felsenthal 2012, section 3.2.1.3). When some alternative is ranked first by more than half of the voters, the result is true only for that alternative; when none is, the result is true for every alternative. Before, the function was true only for the Condorcet winner, and its help text called the property stronger than Condorcet consistency; the majority criterion is the weaker of the two. Use `condorcet_winner_profile()` to ask which alternative is the Condorcet winner.
 #### Static spatial plots (R and Python) — canvas migration
 
 - **Renderer:** `plot_spatial_voting()` and all `layer_*()` now build a **canvas**

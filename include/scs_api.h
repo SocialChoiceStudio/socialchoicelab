@@ -1963,12 +1963,16 @@ SCS_API int scs_is_selected_by_condorcet_consistent_rules(const SCS_Profile* p,
                                                           int err_buf_len);
 
 /**
- * @brief Check whether a given alternative is majority-consistent.
+ * @brief Check whether a given alternative is consistent with the majority
+ *        criterion.
  *
- * An alternative is majority-consistent iff it beats every other alternative
- * by strict majority (i.e. it IS the Condorcet winner).  This is a stronger
- * condition than Condorcet consistency: if no Condorcet winner exists, this
- * returns 0 for every candidate.
+ * The majority criterion (Felsenthal 2012, section 3.2.1.3): an alternative
+ * ranked first by more than half of the voters must be the winner.  If some
+ * alternative is ranked first by more than half of the voters, out is 1 only
+ * for that alternative.  If no alternative is ranked first by more than half
+ * of the voters, out is 1 for every alternative.  This is a weaker condition
+ * than Condorcet consistency: every alternative that is Condorcet-consistent
+ * is also majority-consistent.
  *
  * @param alt_idx   0-based index of the alternative to test.
  * @param[out] out  Set to 1 if majority-consistent, 0 otherwise.

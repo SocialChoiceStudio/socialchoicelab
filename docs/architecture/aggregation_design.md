@@ -262,10 +262,20 @@ rank a ahead of b (integer division, equivalent to count > floor(n/2)).
 **`is_condorcet_consistent(p, w)`:** true when (a) no Condorcet winner exists
 (vacuously true), or (b) a Condorcet winner exists and w is that winner.
 
-**`is_majority_consistent(p, w)`:** true iff w beats every other alternative
-by strict majority.  Stronger than Condorcet consistency; implies it.
+**`is_majority_consistent(p, w)`:** the majority criterion of Felsenthal
+(2012, section 3.2.1.3). True when (a) no alternative is ranked first by more
+than half of the voters (vacuously true), or (b) such an alternative exists and
+w is that alternative. Weaker than Condorcet consistency: an alternative ranked
+first by more than half of the voters is the Condorcet winner, so
+`is_condorcet_consistent(p, w)` implies `is_majority_consistent(p, w)`, and the
+reverse does not hold. Decided by the owner on 2026-12-31 (review question
+Q28); until then the function tested "w is the Condorcet winner".
 
-**References:** Condorcet (1785); Arrow (1951).
+**References:** Condorcet (1785); Arrow (1951); Felsenthal (2012), "Review of
+paradoxes afflicting procedures for electing a single candidate", in Felsenthal
+and Machover (eds.), *Electoral Systems*, Springer; Kondratev and Nesterov
+(2020), "Measuring majority power and veto power of voting rules", *Public
+Choice* 183, 187-210.
 
 ---
 

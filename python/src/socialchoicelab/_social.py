@@ -319,9 +319,18 @@ def is_condorcet_consistent(profile, alt_index: int) -> bool:
 def is_majority_consistent(profile, alt_index: int) -> bool:
     """Check whether an alternative is majority-consistent.
 
-    Returns ``True`` only if the alternative IS the Condorcet winner.
-    Unlike :func:`is_condorcet_consistent`, this returns ``False`` for
-    every candidate when no Condorcet winner exists.
+    The majority criterion says that an alternative ranked first by more
+    than half of the voters must win (Felsenthal 2012, section 3.2.1.3). If
+    some alternative is ranked first by more than half of the voters, the
+    result is ``True`` only for that alternative. If no alternative is ranked
+    first by more than half of the voters, the result is ``True`` for every
+    alternative. The majority criterion is weaker than Condorcet consistency:
+    every alternative for which :func:`is_condorcet_consistent` is ``True``
+    also gives ``True`` here.
+
+    Reference: Felsenthal, D. S. (2012). Review of paradoxes afflicting
+    procedures for electing a single candidate. In D. S. Felsenthal and
+    M. Machover (eds.), *Electoral Systems*. Springer.
 
     Parameters
     ----------

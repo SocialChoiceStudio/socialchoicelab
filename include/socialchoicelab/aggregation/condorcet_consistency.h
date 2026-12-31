@@ -18,12 +18,18 @@
 //   condorcet_winner_profile()      — return the CW index, or nullopt.
 //                                     Category 2: no tie-breaking.
 //   is_condorcet_consistent()       — does winner equal the CW (if one exists)?
-//   is_majority_consistent()        — does winner beat every other alternative
-//                                     by strict majority?
+//   is_majority_consistent()        — does winner equal the alternative ranked
+//                                     first by more than half of the voters
+//                                     (if one exists)?
 //
 // References:
 //   Condorcet, M. J. A. N. de (1785). Essai sur l'Application …
 //   Arrow, K. J. (1951). Social Choice and Individual Values.
+//   Felsenthal, D. S. (2012). Review of paradoxes afflicting procedures for
+//     electing a single candidate. In Felsenthal & Machover (eds.), Electoral
+//     Systems, Springer, section 3.2.1.3.
+//   Kondratev, A. Y. & Nesterov, A. S. (2020). Measuring majority power and
+//     veto power of voting rules. Public Choice 183, 187-210, section 2.1.
 
 #include <socialchoicelab/aggregation/profile.h>
 
@@ -138,27 +144,39 @@ inline void require_alternative_index(const Profile& profile, int winner,
 }
 
 /**
- * @brief Check whether a given alternative beats every other by strict
- *        majority.
+ * @brief Check whether a given winner is consistent with the majority
+ *        criterion.
  *
- * Majority consistency is a stronger condition than Condorcet consistency:
- * it requires the winner to be the Condorcet winner AND for one to exist.
- * If no Condorcet winner exists this returns false for every candidate.
+ * The majority criterion (Felsenthal 2012, section 3.2.1.3, "absolute majority
+ * paradox"; Kondratev and Nesterov 2020, section 2.1): an alternative ranked
+ * first by more than half of the voters must be the winner.
+ *
+ * Returns true in two cases:
+ *   (a) No alternative is ranked first by more than half of the voters
+ *       (vacuously consistent: any winner is ok).
+ *   (b) Some alternative is ranked first by more than half of the voters and
+ *       winner == that alternative.
+ *
+ * The majority criterion is weaker than Condorcet consistency: an alternative
+ * ranked first by more than half of the voters is the Condorcet winner, so
+ * is_condorcet_consistent(p, w) implies is_majority_consistent(p, w). The
+ * reverse does not hold.
  *
  * @param profile  Well-formed preference profile.
  * @param winner   Index of the candidate to test (0-based).
- * @return         true iff winner beats every other alternative by strict
- *                 majority.
+ * @return         true iff winner is consistent with the majority criterion.
  * @throws std::invalid_argument if winner is out of [0, n_alts).
  */
 [[nodiscard]] inline bool is_majority_consistent(const Profile& profile,
                                                  int winner) {
   detail::require_alternative_index(profile, winner, "is_majority_consistent");
-  for (int b = 0; b < profile.n_alts; ++b) {
-    if (b == winner) continue;
-    if (!detail::majority_prefers_ordinal(profile, winner, b)) return false;
+  std::vector<int> first_count(profile.n_alts, 0);
+  for (const auto& r : profile.rankings) ++first_count[r[0]];
+  for (int a = 0; a < profile.n_alts; ++a) {
+    // At most one alternative can be first for more than half of the voters.
+    if (2 * first_count[a] > profile.n_voters) return a == winner;
   }
-  return true;
+  return true;  // no first-place majority: vacuously consistent
 }
 
 }  // namespace socialchoicelab::aggregation

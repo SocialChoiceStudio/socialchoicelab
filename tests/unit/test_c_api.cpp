@@ -3710,7 +3710,7 @@ TEST(CApi_ApprovalTopK, InvalidK_ReturnsError) {
 //   Pareto set:          {A, B}  (C is dominated by both A and B)
 //   Pareto-efficient:    A=yes, B=yes, C=no
 //   Condorcet-consistent: A=yes, B=no (CW exists and B≠CW), C=no
-//   Majority-consistent:  A=yes only (A is the CW)
+//   Majority-consistent:  A=yes only (A is first for 2 of the 3 voters)
 //   Borda scores [5,4,0] ranked → [A, B, C] = [0, 1, 2]
 // ===========================================================================
 
@@ -3947,7 +3947,7 @@ TEST(CApi_CondorcetProfile, CondorcetConsistent_OnlyWinnerPasses) {
   scs_profile_destroy(p);
 }
 
-TEST(CApi_CondorcetProfile, MajorityConsistent_OnlyCWPasses) {
+TEST(CApi_CondorcetProfile, MajorityConsistent_OnlyFirstPlaceMajorityPasses) {
   char err[256] = {};
   SCS_Profile* p = make_three_voter_profile(err, 256);
   ASSERT_NE(p, nullptr) << err;
@@ -3956,12 +3956,12 @@ TEST(CApi_CondorcetProfile, MajorityConsistent_OnlyCWPasses) {
   ASSERT_EQ(scs_is_selected_by_majority_consistent_rules(p, 0, &out, err, 256),
             SCS_OK)
       << err;
-  EXPECT_EQ(out, 1);  // A beats all by majority
+  EXPECT_EQ(out, 1);  // A is first for 2 of the 3 voters
 
   ASSERT_EQ(scs_is_selected_by_majority_consistent_rules(p, 1, &out, err, 256),
             SCS_OK)
       << err;
-  EXPECT_EQ(out, 0);  // B does not beat A by majority
+  EXPECT_EQ(out, 0);  // A has a first-place majority and B is not A
 
   scs_profile_destroy(p);
 }
@@ -4004,9 +4004,9 @@ TEST(CApi_CondorcetProfile, Predicates_OutOfRangeIndex_ReturnsError) {
   scs_profile_destroy(p);
 }
 
-// With no Condorcet winner the two predicates give opposite answers, so a
-// test on this profile tells them apart; a profile with a winner cannot.
-TEST(CApi_CondorcetProfile, Predicates_DifferOnACycle) {
+// With no Condorcet winner and no first-place majority, both predicates pass
+// every alternative.
+TEST(CApi_CondorcetProfile, Predicates_BothPassEveryAlternativeOnACycle) {
   char err[256] = {};
   // V0: A>B>C, V1: B>C>A, V2: C>A>B.
   double u_cycle[] = {3, 2, 1, 1, 3, 2, 2, 1, 3};
@@ -4026,7 +4026,37 @@ TEST(CApi_CondorcetProfile, Predicates_DifferOnACycle) {
         scs_is_selected_by_majority_consistent_rules(p, alt, &out, err, 256),
         SCS_OK)
         << err;
-    EXPECT_EQ(out, 0) << "no alternative beats every other by majority";
+    EXPECT_EQ(out, 1) << "no first-place majority: every alternative passes";
+  }
+
+  scs_profile_destroy(p);
+}
+
+// The profile that tells the two predicates apart (review finding S02c-003,
+// owner decision Q28): A is the Condorcet winner, and no alternative is first
+// for more than half of the voters.
+TEST(CApi_CondorcetProfile, Predicates_DifferWithoutAFirstPlaceMajority) {
+  char err[256] = {};
+  // 2 voters: B>A>C, 2 voters: C>A>B, 1 voter: A>B>C (5 voters, 3 alts).
+  double u[] = {2, 3, 1, 2, 3, 1, 2, 1, 3, 2, 1, 3, 3, 2, 1};
+  SCS_Profile* p = scs_profile_from_utility_matrix(u, 5, 3, err, 256);
+  ASSERT_NE(p, nullptr) << err;
+
+  const int expected_condorcet[] = {1, 0, 0};
+  for (int alt = 0; alt < 3; ++alt) {
+    int out = -1;
+    ASSERT_EQ(
+        scs_is_selected_by_condorcet_consistent_rules(p, alt, &out, err, 256),
+        SCS_OK)
+        << err;
+    EXPECT_EQ(out, expected_condorcet[alt]) << "alt = " << alt;
+
+    out = -1;
+    ASSERT_EQ(
+        scs_is_selected_by_majority_consistent_rules(p, alt, &out, err, 256),
+        SCS_OK)
+        << err;
+    EXPECT_EQ(out, 1) << "no first-place majority: every alternative passes";
   }
 
   scs_profile_destroy(p);
