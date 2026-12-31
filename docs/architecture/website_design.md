@@ -132,6 +132,28 @@ To be tested on the real host before they are fixed.
 - Only as many calculations run at once as the server has processor cores. A further
   request waits briefly and then gets a "busy, try again" message.
 
+## Rules for the browser app (from the October 2026 review)
+
+The review found three faults in the plain JavaScript page of March 2026. The owner
+decided on 2026-12-31 not to repair that page, because the browser app of this design
+replaces it. The browser app must meet these rules instead:
+
+1. **A refused request is shown in words** (finding S08-002). The server answers a
+   refused request with a list; each item names the field (`loc`), says what was
+   wrong (`msg`) and states the value entered (`input`). The page shows one sentence
+   per item, next to the field it names. It never shows "[object Object]". An answer
+   that is not JSON is shown as "server error" with its status number (the page half
+   of finding S08-009).
+2. **The page checks a form before sending it** (finding S08-022). An empty number
+   box is an error that names the box; it is never sent as 0. A seed is a whole
+   number from 0 to 2^53 - 1, the range the library accepts and the largest whole
+   number JavaScript holds exactly. An empty heading is sent as "no heading", never
+   as a heading of (0, 0).
+3. **The reason a run ended is shown in words,** not as the library's code
+   (`max_rounds`, `converged`, `cycle_detected`, `no_improvement_window`) (finding
+   S08-024). What the page labels "final vote shares" follows the answer to owner
+   question Q34.
+
 ## What exists today
 
 The website folder holds a first slice from March 2026: a FastAPI app with one
@@ -148,6 +170,8 @@ the installed library.
   decision. Feature 1 covers the app's one workflow.
 - **Who can reach the website** (owner question Q49) and the final limits (Q50).
 - **The host.**
-- Fix packages F27, F61 and F76 were written before this decision. The page that F27
-  repairs is the plain JavaScript page, which the browser app of this design
-  replaces.
+- Fix packages F61 and F76 were written before this decision, and the parts of them
+  that edit the plain JavaScript page will change shape. Fix package F27 was settled
+  on 2026-12-31: its two server findings (S08-009, S08-023) were fixed in the
+  server, and its three page findings became the section "Rules for the browser
+  app".
